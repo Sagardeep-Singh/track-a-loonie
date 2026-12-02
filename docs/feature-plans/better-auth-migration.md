@@ -34,6 +34,7 @@ The decisions below were the plan. Implementation kept Better Auth's footprint s
 - **`getServerAuthSession` reads cookies through `cookies()`**, not the raw Cookie header. Right after the sign-in action redirects, the dashboard renders in the same response and only `cookies()` already holds the new session cookie.
 - **`BETTER_AUTH_URL` replaces `NEXTAUTH_URL`** in `lib/http/appUrl.ts`, which is also passed to Better Auth as `baseURL`.
 - **`User.name` stays nullable.** `getSession` returns a null name fine.
+- **Follow-up migration `20261202220000_verify_google_only_users`** marks every account without a password row as verified. Google users created before `emailVerified` existed (Sep 24) had it null, which became `false`, so Better Auth refused to link their Google sign-in and they had no password to fall back on.
 - **Google errors** come back as `/login?error=<code>`. The login page shows a specific message for `account_not_linked` (open question 1, accepted) and for a cancelled sign-in, and a generic one otherwise.
 
 ## Decisions
