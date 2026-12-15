@@ -15,6 +15,7 @@ import { todayDateKey } from '@/lib/date';
 import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendCategory } from '@/lib/services/categories';
 import type { FrontendTransaction } from '@/lib/services/transactions';
+import { NoAccountsNotice } from '@/components/onboarding/no-accounts-notice';
 
 export const TransactionForm = ({
   transaction,
@@ -128,6 +129,11 @@ export const TransactionForm = ({
     });
     if (ok) onDone();
   };
+
+  // an edit always has its own account; a new transaction needs one to exist
+  if (!transaction && accounts.length === 0) {
+    return <NoAccountsNotice />;
+  }
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4">
