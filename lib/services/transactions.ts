@@ -352,6 +352,12 @@ export const updateTransaction = async (
     );
   }
 
+  if (input.reimbursementExpectedAmount != null && !resultingIsReimbursable) {
+    throw new ServiceValidationError(
+      'A non-reimbursable expense cannot have an expected reimbursement amount',
+    );
+  }
+
   if (input.reimbursementCompleted === true && !resultingIsReimbursable) {
     throw new ServiceValidationError('Only a reimbursable expense can be marked fully reimbursed');
   }
