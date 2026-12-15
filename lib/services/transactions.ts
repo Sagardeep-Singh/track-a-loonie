@@ -386,6 +386,12 @@ export const updateTransaction = async (
     }
   }
 
+  // A row leaves its matched pair once it's neither a transfer nor a card
+  // payment. A paired card payment keeps isPayment and isTransfer false, so an
+  // edit-form save that sends isTransfer: false must not break its pair.
+  const leavesPair =
+    existing.transferMatchId !== null && !resultingIsTransfer && !resultingIsPayment;
+
   const updateRow = prisma.transaction.update({
     where: { id: transactionId },
     data: {
@@ -398,9 +404,9 @@ export const updateTransaction = async (
       note: input.note,
       isPayment: input.isPayment,
       isTransfer: input.isTransfer,
-      // un-marking a transfer drops the correlation id too; the partner leg is
+      // leaving the pair drops the correlation id too; the partner leg is
       // unlinked below so the pair never ends up half-excluded
-      transferMatchId: input.isTransfer === false ? null : undefined,
+      transferMatchId: leavesPair ? null : undefined,
       isReimbursable: input.isReimbursable,
       reimbursementExpectedAmount:
         input.isReimbursable === false ? null : input.reimbursementExpectedAmount,
@@ -417,7 +423,7 @@ export const updateTransaction = async (
 
   // A matched pair is one transfer: un-marking either leg un-marks both, so a
   // bad auto-match is fixed in one step and both legs can be re-matched later.
-  if (input.isTransfer === false && existing.transferMatchId) {
+  if (leavesPair) {
     const [, transaction] = await prisma.$transaction([
       prisma.transaction.updateMany({
         where: { userId, transferMatchId: existing.transferMatchId, id: { not: transactionId } },

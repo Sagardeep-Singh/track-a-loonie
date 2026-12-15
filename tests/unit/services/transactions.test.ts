@@ -365,6 +365,43 @@ describe('updateTransaction isTransfer', () => {
 
     expect(prismaMock.transaction.updateMany).not.toHaveBeenCalled();
   });
+
+  it('keeps a paired card payment paired when the edit form saves it with isTransfer false', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      isPayment: true,
+      transferMatchId: 'match-1',
+    });
+    prismaMock.transaction.update.mockResolvedValue({ ...baseTx });
+
+    await updateTransaction('user-1', 'tx-1', {
+      note: 'paid from chequing',
+      isPayment: true,
+      isTransfer: false,
+      isReimbursable: false,
+    });
+
+    expect(prismaMock.transaction.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.update.mock.calls[0][0].data.transferMatchId).toBeUndefined();
+  });
+
+  it('un-marks the bank leg when a paired card payment is un-marked as a payment', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      isPayment: true,
+      transferMatchId: 'match-1',
+    });
+    prismaMock.transaction.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, isPayment: false });
+
+    await updateTransaction('user-1', 'tx-1', { isPayment: false });
+
+    expect(prismaMock.transaction.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', transferMatchId: 'match-1', id: { not: 'tx-1' } },
+      data: { isTransfer: false, transferMatchId: null },
+    });
+    expect(prismaMock.transaction.update.mock.calls[0][0].data.transferMatchId).toBeNull();
+  });
 });
 
 describe('skipTransaction', () => {

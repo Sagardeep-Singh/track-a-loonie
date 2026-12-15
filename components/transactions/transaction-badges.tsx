@@ -52,7 +52,8 @@ export const TransactionBadges = ({
       </Badge>,
     );
   }
-  // a card payment is also flagged as a transfer once matched; one label is enough
+  // a matched card payment keeps isPayment and only shares the bank leg's
+  // transferMatchId; checking isPayment first keeps it to one label either way
   if (t.isPayment) {
     badges.push(
       <Badge key="payment" icon={CreditCard} className="bg-iris-soft text-iris">

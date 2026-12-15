@@ -19,6 +19,7 @@ type Row = {
   amount: number;
   type: 'INCOME' | 'EXPENSE';
   date: Date;
+  isPayment: boolean;
 };
 
 const row = (
@@ -27,7 +28,8 @@ const row = (
   amount: number,
   type: Row['type'],
   dayOfMonth: number,
-): Row => ({ id, accountId, amount, type, date: day(dayOfMonth) });
+  isPayment = false,
+): Row => ({ id, accountId, amount, type, date: day(dayOfMonth), isPayment });
 
 /** ids passed to `transaction.update`, in call order */
 const updatedIds = (): string[] =>
@@ -54,7 +56,8 @@ describe('matchTransfers', () => {
         where: {
           userId: 'user-1',
           isTransfer: false,
-          isPayment: false,
+          transferMatchId: null,
+          OR: [{ isPayment: false }, { type: 'INCOME' }],
           isReimbursable: false,
           spreadMonths: null,
           reimbursementExpenseLinks: { none: {} },
@@ -144,7 +147,8 @@ describe('matchTransfers', () => {
         where: {
           userId: 'user-1',
           isTransfer: false,
-          isPayment: false,
+          transferMatchId: null,
+          OR: [{ isPayment: false }, { type: 'INCOME' }],
           isReimbursable: false,
           spreadMonths: null,
           reimbursementExpenseLinks: { none: {} },
@@ -207,5 +211,36 @@ describe('matchTransfers', () => {
     expect(ids[0]).toBe(ids[1]);
     expect(ids[2]).toBe(ids[3]);
     expect(ids[0]).not.toBe(ids[2]);
+  });
+
+  it('pairs the bank leg with a card payment, flagging only the bank leg as a transfer', async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([
+      row('exp-1', 'checking', 500, 'EXPENSE', 10),
+      row('pay-1', 'visa', 500, 'INCOME', 11, true),
+    ]);
+
+    expect(await matchTransfers('user-1')).toEqual({ matched: 1 });
+    expect(updatedIds()).toEqual(['exp-1', 'pay-1']);
+
+    const [expenseUpdate, paymentUpdate] = prismaMock.transaction.update.mock.calls;
+    expect(expenseUpdate[0].data).toEqual({
+      isTransfer: true,
+      transferMatchId: expect.any(String),
+    });
+    expect(paymentUpdate[0].data).toEqual({
+      transferMatchId: expenseUpdate[0].data.transferMatchId,
+    });
+  });
+
+  it('still requires a card payment to be on a different account and inside the window', async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([
+      row('exp-1', 'visa', 500, 'EXPENSE', 10),
+      row('pay-1', 'visa', 500, 'INCOME', 11, true),
+      row('exp-2', 'checking', 300, 'EXPENSE', 1),
+      row('pay-2', 'visa', 300, 'INCOME', 20, true),
+    ]);
+
+    expect(await matchTransfers('user-1')).toEqual({ matched: 0 });
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 });
