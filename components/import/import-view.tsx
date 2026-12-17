@@ -24,6 +24,7 @@ import {
   type CsvDateFormat,
 } from '@/lib/import';
 import type { FrontendAccount } from '@/lib/services/accounts';
+import { NoAccountsNotice } from '@/components/onboarding/no-accounts-notice';
 import type { FrontendCategory } from '@/lib/services/categories';
 import type { FrontendImportBatch } from '@/lib/services/importBatches';
 
@@ -287,6 +288,16 @@ export const ImportView = ({
   const skippedDuplicateCount = preview
     ? preview.filter((r) => !r.include && r.duplicate).length
     : 0;
+
+  if (accounts.length === 0) {
+    return (
+      <div className="mt-6">
+        <Card>
+          <NoAccountsNotice />
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-6 flex flex-col gap-6">
