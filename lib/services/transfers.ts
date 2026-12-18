@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { prisma } from '@/lib/db/prisma';
+import { isLiabilityAccountType } from '@/lib/account-types';
 
 /**
  * How far apart the two legs of one transfer may post. Bank and card postings
@@ -33,9 +34,10 @@ const amountKey = (amount: unknown): string => Number(amount).toFixed(2);
  * Each transaction is consumed at most once per run: for every expense the
  * nearest-dated remaining income candidate wins, and both rows share a
  * `transferMatchId` in one database transaction. The expense is flagged
- * `isTransfer`. So is the income, unless it's a card payment: a payment can't
- * also be a transfer, so the card leg keeps `isPayment` and only takes the
- * shared id, which is enough for the bank leg to stop counting as spending.
+ * `isTransfer`. So is the income, unless it lands on a credit card or line of
+ * credit: that leg is a card payment, and a payment can't also be a transfer,
+ * so it's flagged `isPayment` (if it wasn't already) and takes the shared id,
+ * which is enough for the bank leg to stop counting as spending.
  */
 export const matchTransfers = async (
   userId: string,
@@ -75,7 +77,15 @@ export const matchTransfers = async (
         },
       }),
     },
-    select: { id: true, accountId: true, amount: true, type: true, date: true, isPayment: true },
+    select: {
+      id: true,
+      accountId: true,
+      amount: true,
+      type: true,
+      date: true,
+      isPayment: true,
+      account: { select: { type: true } },
+    },
     orderBy: { date: 'asc' },
   });
 
@@ -88,7 +98,10 @@ export const matchTransfers = async (
       accountId: row.accountId,
       amountKey: amountKey(row.amount),
       time: row.date.getTime(),
-      isPayment: row.isPayment,
+      // income on a liability account is the card side of a payment, whether
+      // or not the user has flagged it yet
+      isPayment:
+        row.isPayment || (row.type === 'INCOME' && isLiabilityAccountType(row.account.type)),
     };
     if (row.type === 'EXPENSE') {
       expenses.push(candidate);
@@ -136,7 +149,9 @@ export const matchTransfers = async (
           }),
           prisma.transaction.update({
             where: { id: income.id },
-            data: income.isPayment ? { transferMatchId } : { isTransfer: true, transferMatchId },
+            data: income.isPayment
+              ? { isPayment: true, transferMatchId }
+              : { isTransfer: true, transferMatchId },
           }),
         ];
       }),

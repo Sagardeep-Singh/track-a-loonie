@@ -969,6 +969,7 @@ export const TransactionsView = ({
         onClose={() => setMatchDialogOpen(false)}
         onConfirm={handleMatchTransfers}
         pending={matchPending}
+        viewFrom={filters.from}
       />
 
       <div

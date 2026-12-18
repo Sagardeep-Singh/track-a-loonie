@@ -26,30 +26,51 @@ const presetFrom = (preset: Exclude<Preset, 'CUSTOM'>, todayKey: string): string
   return toDateKey(from);
 };
 
+/** First and last day of the calendar month holding `dateKey`, or null for
+ * a missing or malformed key. */
+const monthOf = (dateKey: string | null): { from: string; to: string } | null => {
+  const date = dateKey ? fromDateKey(dateKey) : null;
+  if (!date) return null;
+  const first = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
+  return { from: toDateKey(first), to: toDateKey(last) };
+};
+
 export const MatchTransfersDialog = ({
   open,
   onClose,
   onConfirm,
   pending,
+  viewFrom,
 }: {
   open: boolean;
   onClose: () => void;
   onConfirm: (range: { from: Date; to: Date }) => void;
   pending: boolean;
+  /** start (yyyy-mm-dd) of the period the transactions list is showing */
+  viewFrom: string | null;
 }): React.ReactElement => {
-  // Defaults to the last month, per the feature's ask; re-seeded fresh on
-  // every open by the caller remounting this component (`key`), matching
-  // this codebase's existing dialog-draft convention.
+  // "Month" is the month the list is showing (so picking November and
+  // matching covers November), or the last month when no period is picked.
+  // Re-seeded fresh on every open by the caller remounting this component
+  // (`key`), matching this codebase's existing dialog-draft convention.
   const [preset, setPreset] = useState<Preset>('MONTH');
   const today = todayDateKey();
-  const [customFrom, setCustomFrom] = useState(presetFrom('MONTH', today));
-  const [customTo, setCustomTo] = useState(today);
+  const viewedMonth = monthOf(viewFrom);
+  const [customFrom, setCustomFrom] = useState(viewedMonth?.from ?? presetFrom('MONTH', today));
+  const [customTo, setCustomTo] = useState(viewedMonth?.to ?? today);
 
   const customRangeValid = customFrom !== '' && customTo !== '' && customFrom <= customTo;
   const canConfirm = preset !== 'CUSTOM' || customRangeValid;
 
   const handleConfirm = (): void => {
     if (!canConfirm) return;
+    if (preset === 'MONTH' && viewedMonth) {
+      const from = fromDateKey(viewedMonth.from);
+      const to = fromDateKey(viewedMonth.to);
+      if (from && to) onConfirm({ from, to });
+      return;
+    }
     const toKey = preset === 'CUSTOM' ? customTo : todayDateKey();
     const fromKey = preset === 'CUSTOM' ? customFrom : presetFrom(preset, toKey);
     const from = fromDateKey(fromKey);
