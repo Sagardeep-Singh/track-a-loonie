@@ -66,14 +66,13 @@ export const getCategorizeQueue = async (
     orderBy: { priority: 'asc' },
   });
   const transactions = await prisma.transaction.findMany({
-    // a transfer leg or a card payment isn't spending or income — it never
+    // a transfer leg isn't spending or income — it never
     // needs a category, so keep it out of the triage queue entirely
     where: {
       userId,
       categoryId: null,
       skippedAt: null,
       isTransfer: false,
-      isPayment: false,
       ...(date.gte || date.lt ? { date } : {}),
     },
     include: { account: { select: { name: true } } },
@@ -107,9 +106,9 @@ export const getCategorizeQueueStats = async (userId: string): Promise<Categoriz
       select: { categoryId: true, matchText: true, priority: true },
     }),
     prisma.transaction.findMany({
-      // a transfer leg or a card payment isn't spending or income — it never
+      // a transfer leg isn't spending or income — it never
       // needs a category, so keep it out of the triage queue entirely
-      where: { userId, categoryId: null, skippedAt: null, isTransfer: false, isPayment: false },
+      where: { userId, categoryId: null, skippedAt: null, isTransfer: false },
       select: { payee: true, note: true },
     }),
   ]);

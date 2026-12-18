@@ -131,8 +131,8 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
       statementDay: 15,
     })
   ).id;
-  // a liability, so its card-payment fixtures pass the server's isPayment guard;
-  // not CREDIT_CARD, so the page shows no statement-period UI for it
+  // a liability, like a card the payment fixtures pay down; not CREDIT_CARD,
+  // so the page shows no statement-period UI for it
   ids.chips = (
     await post<{ id: string }>('/api/accounts', { name: names.chips, type: 'LINE_OF_CREDIT' })
   ).id;
@@ -187,7 +187,6 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
     amount: 300,
     date: days.monthPrevious,
     payee: `Mixed Card Payment ${stamp}`,
-    isPayment: true,
     categoryId: ids.category,
   });
   await createTx({
@@ -203,9 +202,9 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
   const chip = (data: Record<string, unknown>): Promise<{ id: string }> =>
     createTx({ accountId: ids.chips, date: '2026-01-20', ...data });
   await chip({ type: 'INCOME', amount: 100, payee: `Chips Salary ${stamp}` });
-  await chip({ type: 'INCOME', amount: 200, payee: `Chips Payment ${stamp}`, isPayment: true });
-  // a payment can't also be a transfer, so this is a second plain payment
-  await chip({ type: 'INCOME', amount: 30, payee: `Chips Payment 2 ${stamp}`, isPayment: true });
+  // card payments are plain transfers
+  await chip({ type: 'INCOME', amount: 200, payee: `Chips Payment ${stamp}`, isTransfer: true });
+  await chip({ type: 'INCOME', amount: 30, payee: `Chips Payment 2 ${stamp}`, isTransfer: true });
   await chip({ amount: 50, payee: `Chips Transfer ${stamp}`, isTransfer: true });
   const expense = await chip({
     amount: 40,
@@ -428,13 +427,6 @@ test('4. every filter type narrows server-side, then widens again', async () => 
   await applyFilters((d) => d.getByLabel('Hide transfers').uncheck());
   await expect(transfer).toBeVisible();
 
-  // hidePayments
-  await applyFilters((d) => d.getByLabel('Hide card payments').check());
-  await expect(payment).toBeHidden();
-  await expect(transfer).toBeVisible();
-  await applyFilters((d) => d.getByLabel('Hide card payments').uncheck());
-  await expect(payment).toBeVisible();
-
   // uncategorizedOnly
   await applyFilters((d) => d.getByLabel('Uncategorized only').check());
   await expect(groceries).toBeVisible();
@@ -479,29 +471,27 @@ test('6. By statement places rows on each side of the close date correctly', asy
   await expect(inCurrent).toBeHidden();
 });
 
-test('8. totals card keeps bucket precedence, counts reimbursements as credit and toggles payments/transfers', async () => {
+test('8. totals card keeps bucket precedence, counts reimbursements as credit and toggles transfers', async () => {
   await visit([ids.chips]);
   const bar = summary();
   await expect(bar).toContainText('6 transactions');
   const stat = (label: string): Locator =>
     bar.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
   const toggle = (label: string): Locator => bar.getByRole('button', { name: label });
-  // both payments (200 + 30)
-  await expect(toggle('Payments')).toContainText('$230.00');
-  await expect(toggle('Transfers')).toContainText('$50.00');
+  // both card payments (200 + 30) and the $50 transfer out
+  await expect(toggle('Payments')).toHaveCount(0);
+  await expect(toggle('Transfers')).toContainText('$280.00');
   // by default the $40 payback is ordinary credit, so nothing is kept out
   await expect(bar.getByText('Not in totals: Reimbursements')).toHaveCount(0);
 
-  // included by default: $230 of payment income in Credit, the $50 transfer out in Debit
-  await expect(toggle('Payments')).toHaveAttribute('aria-pressed', 'true');
+  // included by default: $230 of transfer income in Credit, the $50 transfer out in Debit
   await expect(toggle('Transfers')).toHaveAttribute('aria-pressed', 'true');
   await expect(stat('Credit')).toContainText('370.00');
   await expect(stat('Debit')).toContainText('90.00');
   await expect(stat('Net')).toContainText('280.00');
 
-  await toggle('Payments').click();
   await toggle('Transfers').click();
-  await expect(toggle('Payments')).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle('Transfers')).toHaveAttribute('aria-pressed', 'false');
   // the $40 payback is credit when it arrives and the $40 lunch stays in full
   // in Debit, in the month it was incurred
   await expect(stat('Credit')).toContainText('140.00');
@@ -509,13 +499,13 @@ test('8. totals card keeps bucket precedence, counts reimbursements as credit an
   await expect(stat('Net')).toContainText('100.00');
 });
 
-test('8c. rows carry Reimbursement, Payment, Transfer and Reimbursable badges', async () => {
+test('8c. rows carry Reimbursement, Transfer and Reimbursable badges', async () => {
   await visit([ids.chips]);
   const badges = (payee: string): Locator =>
     row(`${payee} ${stamp}`).getByTestId('transaction-badge');
   await expect(badges('Chips Payback')).toHaveText(['Reimbursement']);
-  await expect(badges('Chips Payment')).toHaveText(['Payment']);
-  await expect(badges('Chips Payment 2')).toHaveText(['Payment']);
+  await expect(badges('Chips Payment')).toHaveText(['Transfer']);
+  await expect(badges('Chips Payment 2')).toHaveText(['Transfer']);
   await expect(badges('Chips Transfer')).toHaveText(['Transfer']);
   await expect(badges('Chips Work Lunch')).toHaveText(['Reimbursable · reimbursed']);
   await expect(badges('Chips Salary')).toHaveCount(0);

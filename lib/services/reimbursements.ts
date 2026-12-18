@@ -252,7 +252,6 @@ export const listReimbursementCandidates = async (
       userId,
       type: 'INCOME',
       isTransfer: false,
-      isPayment: false,
       ...(options.search ? {} : { date: { gte: expense.date } }),
       reimbursementIncomeLinks: { none: { expenseTransactionId } },
       ...(searchTokens.length > 0 ? { AND: searchTokens.map(buildSearchClause) } : {}),
@@ -435,7 +434,6 @@ const assertLinkable = async (
       amount: true,
       isReimbursable: true,
       isTransfer: true,
-      isPayment: true,
     },
   });
   const expense = rows.find((r) => r.id === expenseTransactionId);
@@ -448,15 +446,15 @@ const assertLinkable = async (
       'Mark this expense as reimbursable before linking income to it',
     );
   }
-  if (expense.isTransfer || expense.isPayment) {
+  if (expense.isTransfer) {
     throw new ServiceValidationError('This expense cannot be linked to a reimbursement');
   }
   if (income.type !== 'INCOME') {
     throw new ServiceValidationError('Only an income transaction can reimburse an expense');
   }
-  if (income.isTransfer || income.isPayment) {
+  if (income.isTransfer) {
     throw new ServiceValidationError(
-      'This income is a transfer or card payment and cannot be linked as a reimbursement',
+      'This income is a transfer and cannot be linked as a reimbursement',
     );
   }
   return { expenseAmountCents: toCents(expense.amount), incomeAmountCents: toCents(income.amount) };

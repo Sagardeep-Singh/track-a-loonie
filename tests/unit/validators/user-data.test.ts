@@ -31,7 +31,6 @@ const EXPENSE = {
   payee: 'Store',
   note: null,
   importBatchId: null,
-  isPayment: false,
   isTransfer: false,
   transferMatchId: null,
   isReimbursable: true,
@@ -437,6 +436,18 @@ describe('userDataFileSchema savings goals', () => {
     expect(
       userDataFileSchema.safeParse(withGoals([{ ...GOAL, startingAmount: '3000.00' }])).success,
     ).toBe(false);
+  });
+});
+
+describe('userDataFileSchema card payments', () => {
+  it('still accepts a v4 file whose transactions carry isPayment', () => {
+    const file = validFile() as {
+      formatVersion: number;
+      data: { transactions: Record<string, unknown>[] };
+    };
+    file.formatVersion = 4;
+    for (const t of file.data.transactions) t.isPayment = false;
+    expect(userDataFileSchema.safeParse(file).success).toBe(true);
   });
 });
 
