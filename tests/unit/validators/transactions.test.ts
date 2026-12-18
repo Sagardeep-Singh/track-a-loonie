@@ -122,12 +122,29 @@ describe('createTransactionSchema reimbursement rules', () => {
 });
 
 describe('updateTransactionSchema stays fully partial', () => {
-  it('accepts an empty object (the three boolean flags still resolve to their defaults, pre-existing behavior)', () => {
+  it('accepts an empty object and adds no flags, so the service keeps the stored ones', () => {
     const result = updateTransactionSchema.safeParse({});
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data).toEqual({ isPayment: false, isTransfer: false, isReimbursable: false });
+      expect(result.data).toEqual({});
     }
+  });
+
+  it('leaves the flags out of a category-only PATCH (the Categorize screen sends just this)', () => {
+    const result = updateTransactionSchema.safeParse({ categoryId: 'cat-1' });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toEqual({ categoryId: 'cat-1' });
+      expect(result.data.isReimbursable).toBeUndefined();
+      expect(result.data.isTransfer).toBeUndefined();
+      expect(result.data.isPayment).toBeUndefined();
+    }
+  });
+
+  it('still passes an explicit false through, so the edit form can un-mark a flag', () => {
+    const result = updateTransactionSchema.safeParse({ isReimbursable: false });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.isReimbursable).toBe(false);
   });
 
   it('accepts a single unrelated field on its own', () => {

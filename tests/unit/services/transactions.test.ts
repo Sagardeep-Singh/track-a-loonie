@@ -986,3 +986,57 @@ describe('balance-tracked accounts', () => {
     expect(prismaMock.transaction.update).not.toHaveBeenCalled();
   });
 });
+
+describe('updateTransaction partial edits keep stored flags', () => {
+  it('a categoryId-only PATCH leaves the reimbursable, transfer and payment flags alone', async () => {
+    const { updateTransactionSchema } = await import('@/lib/validators/transactions');
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      type: 'EXPENSE',
+      isPayment: false,
+      isReimbursable: true,
+      reimbursementExpectedAmount: 20,
+      reimbursementExpenseLinks: [{ amount: 10 }],
+    });
+    prismaMock.category.findFirst.mockResolvedValue({ id: 'cat-1' });
+    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, type: 'EXPENSE' });
+
+    const input = updateTransactionSchema.parse({ categoryId: 'cat-1' });
+    await updateTransaction('user-1', 'tx-1', input);
+
+    const data = prismaMock.transaction.update.mock.calls[0][0].data;
+    expect(data.isReimbursable).toBeUndefined();
+    expect(data.isTransfer).toBeUndefined();
+    expect(data.isPayment).toBeUndefined();
+    expect(data.reimbursementExpectedAmount).toBeUndefined();
+  });
+
+  it('a note-only PATCH on a linked reimbursable expense is not refused', async () => {
+    const { updateTransactionSchema } = await import('@/lib/validators/transactions');
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      type: 'EXPENSE',
+      isPayment: false,
+      isReimbursable: true,
+      reimbursementExpectedAmount: 20,
+      reimbursementExpenseLinks: [{ amount: 10 }],
+    });
+    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, type: 'EXPENSE' });
+
+    const input = updateTransactionSchema.parse({ note: 'dinner with Sam' });
+    await expect(updateTransaction('user-1', 'tx-1', input)).resolves.toBeDefined();
+  });
+
+  it('refuses an expected amount on a row that stays non-reimbursable', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      type: 'EXPENSE',
+      isPayment: false,
+      amount: 50,
+    });
+
+    await expect(
+      updateTransaction('user-1', 'tx-1', { reimbursementExpectedAmount: 20 }),
+    ).rejects.toThrow(ServiceValidationError);
+  });
+});

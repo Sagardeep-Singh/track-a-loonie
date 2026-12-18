@@ -5,6 +5,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Drawer } from '@/components/ui/drawer';
 import { TransactionForm } from '@/components/transactions/transaction-form';
 import { LogASpendMobile } from '@/components/transactions/log-a-spend-mobile';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { NoAccountsNotice } from '@/components/onboarding/no-accounts-notice';
 import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendCategory } from '@/lib/services/categories';
 
@@ -49,7 +51,13 @@ export const AddTransactionOverlay = ({
         </Drawer>
       </div>
       <div className="lg:hidden">
-        {open && <LogASpendMobile accounts={accounts} categories={categories} onDone={close} />}
+        {accounts.length === 0 ? (
+          <BottomSheet open={open} onClose={close} title="Log a transaction">
+            <NoAccountsNotice />
+          </BottomSheet>
+        ) : (
+          open && <LogASpendMobile accounts={accounts} categories={categories} onDone={close} />
+        )}
       </div>
     </>
   );

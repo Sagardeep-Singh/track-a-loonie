@@ -7,6 +7,12 @@ import { TRANSACTIONS_PAGE_SIZE } from '@/lib/transactions/transactions-page-que
 
 export const transactionTypeSchema = z.enum(['INCOME', 'EXPENSE']);
 
+/**
+ * Field shapes shared by create and update. The three flags carry no
+ * `.default()` here: Zod 4 keeps a default through `.partial()`, so a PATCH
+ * that only sends `{ categoryId }` would come out with every flag `false` and
+ * silently un-mark a reimbursable expense. Create adds the defaults below.
+ */
 const transactionFieldsSchema = z.object({
   accountId: z.string().min(1),
   categoryId: z.string().min(1).nullable().optional(),
@@ -15,9 +21,9 @@ const transactionFieldsSchema = z.object({
   date: calendarDateSchema,
   payee: z.string().trim().max(120).optional(),
   note: z.string().trim().max(280).optional(),
-  isPayment: z.coerce.boolean().default(false),
-  isTransfer: z.coerce.boolean().default(false),
-  isReimbursable: z.coerce.boolean().default(false),
+  isPayment: z.coerce.boolean().optional(),
+  isTransfer: z.coerce.boolean().optional(),
+  isReimbursable: z.coerce.boolean().optional(),
   reimbursementExpectedAmount: z.coerce.number().positive().nullable().optional(),
   reimbursementCompleted: z.coerce.boolean().optional(),
   spreadStartMonth: z.coerce
@@ -96,6 +102,19 @@ const refineReimbursable = (
       code: 'custom',
       path: ['reimbursementExpectedAmount'],
       message: 'A non-reimbursable expense cannot have an expected reimbursement amount',
+    });
+  } else if (
+    v.isReimbursable === undefined &&
+    v.amount !== undefined &&
+    v.reimbursementExpectedAmount != null &&
+    v.reimbursementExpectedAmount > v.amount
+  ) {
+    // partial PATCH that leaves the flag alone: the stored flag decides the
+    // rest in the service, but a payload that contradicts itself fails here
+    ctx.addIssue({
+      code: 'custom',
+      path: ['reimbursementExpectedAmount'],
+      message: 'The expected reimbursement cannot exceed the expense amount',
     });
   }
 
@@ -196,6 +215,11 @@ const refinePaymentTransfer = (
 };
 
 export const createTransactionSchema = transactionFieldsSchema
+  .extend({
+    isPayment: z.coerce.boolean().default(false),
+    isTransfer: z.coerce.boolean().default(false),
+    isReimbursable: z.coerce.boolean().default(false),
+  })
   .superRefine(refineReimbursable)
   .superRefine(refineSpread)
   .superRefine(refinePaymentTransfer);
