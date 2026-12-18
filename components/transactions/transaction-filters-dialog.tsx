@@ -6,15 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/field';
 import { MoneyInput } from '@/components/ui/money-input';
 import { MultiSelect } from '@/components/ui/multi-select';
+import { Switch } from '@/components/ui/switch';
 import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendCategory } from '@/lib/services/categories';
 import {
   DEFAULT_TRANSACTION_FILTERS,
   type TransactionFilters,
 } from '@/lib/transactions/transaction-filters';
-
-const checkboxRow = 'text-ink flex items-center gap-2 text-sm';
-const checkboxInput = 'accent-iris h-4 w-4 shrink-0';
 
 export const TransactionFiltersDialog = ({
   open,
@@ -135,42 +133,26 @@ export const TransactionFiltersDialog = ({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className={checkboxRow}>
-            <input
-              type="checkbox"
-              className={checkboxInput}
-              checked={draft.hideTransfers}
-              onChange={(e) => setDraft({ ...draft, hideTransfers: e.target.checked })}
-            />
+          <Switch
+            checked={draft.hideTransfers}
+            onCheckedChange={(checked) => setDraft({ ...draft, hideTransfers: checked })}
+          >
             Hide transfers
-          </label>
-          <label className={checkboxRow}>
-            <input
-              type="checkbox"
-              className={checkboxInput}
-              checked={draft.hidePayments}
-              onChange={(e) => setDraft({ ...draft, hidePayments: e.target.checked })}
-            />
-            Hide card payments
-          </label>
-          <label className={checkboxRow}>
-            <input
-              type="checkbox"
-              className={checkboxInput}
-              checked={draft.uncategorizedOnly}
-              onChange={(e) => setDraft({ ...draft, uncategorizedOnly: e.target.checked })}
-            />
+          </Switch>
+          <Switch
+            checked={draft.uncategorizedOnly}
+            onCheckedChange={(checked) => setDraft({ ...draft, uncategorizedOnly: checked })}
+          >
             Uncategorized only
-          </label>
-          <label className={checkboxRow}>
-            <input
-              type="checkbox"
-              className={checkboxInput}
-              checked={draft.pendingReimbursementsOnly}
-              onChange={(e) => setDraft({ ...draft, pendingReimbursementsOnly: e.target.checked })}
-            />
+          </Switch>
+          <Switch
+            checked={draft.pendingReimbursementsOnly}
+            onCheckedChange={(checked) =>
+              setDraft({ ...draft, pendingReimbursementsOnly: checked })
+            }
+          >
             Pending reimbursements only
-          </label>
+          </Switch>
         </div>
 
         <div className="mt-1 flex items-center justify-between gap-3">

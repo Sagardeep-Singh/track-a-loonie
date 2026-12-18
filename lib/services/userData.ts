@@ -72,7 +72,6 @@ export const exportUserData = async (userId: string): Promise<UserDataFile> => {
         payee: true,
         note: true,
         importBatchId: true,
-        isPayment: true,
         isTransfer: true,
         transferMatchId: true,
         isReimbursable: true,
@@ -184,7 +183,6 @@ export const exportUserData = async (userId: string): Promise<UserDataFile> => {
         payee: t.payee,
         note: t.note,
         importBatchId: t.importBatchId,
-        isPayment: t.isPayment,
         isTransfer: t.isTransfer,
         transferMatchId: t.transferMatchId,
         isReimbursable: t.isReimbursable,
@@ -399,8 +397,8 @@ export const importUserData = async (
             note: t.note,
             importBatchId:
               t.importBatchId === null ? null : (importBatchIds.get(t.importBatchId) ?? null),
-            isPayment: t.isPayment,
-            isTransfer: t.isTransfer,
+            // a card payment from an older export is a transfer now
+            isTransfer: t.isTransfer || t.isPayment === true,
             transferMatchId:
               t.transferMatchId === null ? null : (transferMatchIds.get(t.transferMatchId) ?? null),
             isReimbursable: t.isReimbursable,

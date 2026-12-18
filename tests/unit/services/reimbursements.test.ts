@@ -183,7 +183,6 @@ const expenseRow = (overrides: Record<string, unknown> = {}): Record<string, unk
   amount: 100,
   isReimbursable: true,
   isTransfer: false,
-  isPayment: false,
   ...overrides,
 });
 
@@ -192,7 +191,6 @@ const incomeRow = (overrides: Record<string, unknown> = {}): Record<string, unkn
   type: 'INCOME',
   amount: 100,
   isTransfer: false,
-  isPayment: false,
   ...overrides,
 });
 
@@ -305,21 +303,6 @@ describe('createReimbursementLink', () => {
     prismaMock.transaction.findMany.mockResolvedValue([
       expenseRow(),
       incomeRow({ isTransfer: true }),
-    ]);
-
-    await expect(
-      createReimbursementLink('user-1', {
-        expenseTransactionId: 'exp-1',
-        incomeTransactionId: 'inc-1',
-        amount: 10,
-      }),
-    ).rejects.toThrow(ServiceValidationError);
-  });
-
-  it('rejects an income that is a card payment', async () => {
-    prismaMock.transaction.findMany.mockResolvedValue([
-      expenseRow(),
-      incomeRow({ isPayment: true }),
     ]);
 
     await expect(

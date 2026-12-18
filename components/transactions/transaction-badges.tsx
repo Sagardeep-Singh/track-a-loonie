@@ -1,11 +1,10 @@
-import { ArrowLeftRight, CreditCard, HandCoins, Undo2, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, HandCoins, Undo2, type LucideIcon } from 'lucide-react';
 import { Money } from '@/components/ui/money';
 import { cn } from '@/lib/cn';
 import type { FrontendTransaction } from '@/lib/services/transactions';
 
 type BadgeTransaction = Pick<
   FrontendTransaction,
-  | 'isPayment'
   | 'isTransfer'
   | 'isReimbursable'
   | 'isReimbursementIncome'
@@ -35,7 +34,7 @@ const Badge = ({
 );
 
 /** Small labels for transactions that count differently from plain spending
- * or income: reimbursements, card payments, transfers, and reimbursable
+ * or income: reimbursements, transfers, and reimbursable
  * expenses (with what's still owed). Renders nothing for an ordinary row. */
 export const TransactionBadges = ({
   transaction: t,
@@ -52,15 +51,7 @@ export const TransactionBadges = ({
       </Badge>,
     );
   }
-  // a matched card payment keeps isPayment and only shares the bank leg's
-  // transferMatchId; checking isPayment first keeps it to one label either way
-  if (t.isPayment) {
-    badges.push(
-      <Badge key="payment" icon={CreditCard} className="bg-iris-soft text-iris">
-        Payment
-      </Badge>,
-    );
-  } else if (t.isTransfer) {
+  if (t.isTransfer) {
     badges.push(
       <Badge key="transfer" icon={ArrowLeftRight} className="bg-paper-sunk text-ink-muted">
         Transfer

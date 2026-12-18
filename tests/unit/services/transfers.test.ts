@@ -19,13 +19,7 @@ type Row = {
   amount: number;
   type: 'INCOME' | 'EXPENSE';
   date: Date;
-  isPayment: boolean;
-  account: { type: string };
 };
-
-/** `visa` stands in for a credit card; every other account is a bank account */
-const accountType = (accountId: string): string =>
-  accountId === 'visa' ? 'CREDIT_CARD' : 'CHECKING';
 
 const row = (
   id: string,
@@ -33,16 +27,7 @@ const row = (
   amount: number,
   type: Row['type'],
   dayOfMonth: number,
-  isPayment = false,
-): Row => ({
-  id,
-  accountId,
-  amount,
-  type,
-  date: day(dayOfMonth),
-  isPayment,
-  account: { type: accountType(accountId) },
-});
+): Row => ({ id, accountId, amount, type, date: day(dayOfMonth) });
 
 /** ids passed to `transaction.update`, in call order */
 const updatedIds = (): string[] =>
@@ -58,7 +43,7 @@ describe('matchTransfers', () => {
   it('pairs an equal-amount expense and income on different accounts inside the window', async () => {
     prismaMock.transaction.findMany.mockResolvedValue([
       row('exp-1', 'checking', 250, 'EXPENSE', 10),
-      row('inc-1', 'savings', 250, 'INCOME', 12),
+      row('inc-1', 'visa', 250, 'INCOME', 12),
     ]);
 
     const result = await matchTransfers('user-1');
@@ -69,8 +54,6 @@ describe('matchTransfers', () => {
         where: {
           userId: 'user-1',
           isTransfer: false,
-          transferMatchId: null,
-          OR: [{ isPayment: false }, { type: 'INCOME' }],
           isReimbursable: false,
           spreadMonths: null,
           reimbursementExpenseLinks: { none: {} },
@@ -160,8 +143,6 @@ describe('matchTransfers', () => {
         where: {
           userId: 'user-1',
           isTransfer: false,
-          transferMatchId: null,
-          OR: [{ isPayment: false }, { type: 'INCOME' }],
           isReimbursable: false,
           spreadMonths: null,
           reimbursementExpenseLinks: { none: {} },
@@ -224,57 +205,5 @@ describe('matchTransfers', () => {
     expect(ids[0]).toBe(ids[1]);
     expect(ids[2]).toBe(ids[3]);
     expect(ids[0]).not.toBe(ids[2]);
-  });
-
-  it('pairs the bank leg with a card payment, flagging only the bank leg as a transfer', async () => {
-    prismaMock.transaction.findMany.mockResolvedValue([
-      row('exp-1', 'checking', 500, 'EXPENSE', 10),
-      row('pay-1', 'visa', 500, 'INCOME', 11, true),
-    ]);
-
-    expect(await matchTransfers('user-1')).toEqual({ matched: 1 });
-    expect(updatedIds()).toEqual(['exp-1', 'pay-1']);
-
-    const [expenseUpdate, paymentUpdate] = prismaMock.transaction.update.mock.calls;
-    expect(expenseUpdate[0].data).toEqual({
-      isTransfer: true,
-      transferMatchId: expect.any(String),
-    });
-    expect(paymentUpdate[0].data).toEqual({
-      isPayment: true,
-      transferMatchId: expenseUpdate[0].data.transferMatchId,
-    });
-  });
-
-  it('flags an unflagged income on a credit card as the card payment when it pairs', async () => {
-    prismaMock.transaction.findMany.mockResolvedValue([
-      row('exp-1', 'checking', 156, 'EXPENSE', 10),
-      row('inc-1', 'visa', 156, 'INCOME', 12),
-    ]);
-
-    expect(await matchTransfers('user-1')).toEqual({ matched: 1 });
-
-    const [expenseUpdate, cardUpdate] = prismaMock.transaction.update.mock.calls;
-    expect(expenseUpdate[0].data).toEqual({
-      isTransfer: true,
-      transferMatchId: expect.any(String),
-    });
-    expect(cardUpdate[0].where.id).toBe('inc-1');
-    expect(cardUpdate[0].data).toEqual({
-      isPayment: true,
-      transferMatchId: expenseUpdate[0].data.transferMatchId,
-    });
-  });
-
-  it('still requires a card payment to be on a different account and inside the window', async () => {
-    prismaMock.transaction.findMany.mockResolvedValue([
-      row('exp-1', 'visa', 500, 'EXPENSE', 10),
-      row('pay-1', 'visa', 500, 'INCOME', 11, true),
-      row('exp-2', 'checking', 300, 'EXPENSE', 1),
-      row('pay-2', 'visa', 300, 'INCOME', 20, true),
-    ]);
-
-    expect(await matchTransfers('user-1')).toEqual({ matched: 0 });
-    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,5 @@
 import { randomUUID } from 'crypto';
 import { prisma } from '@/lib/db/prisma';
-import { isLiabilityAccountType } from '@/lib/account-types';
 
 /**
  * How far apart the two legs of one transfer may post. Bank and card postings
@@ -16,7 +15,6 @@ type Candidate = {
   accountId: string;
   amountKey: string;
   time: number;
-  isPayment: boolean;
 };
 
 /**
@@ -32,12 +30,8 @@ const amountKey = (amount: unknown): string => Number(amount).toFixed(2);
  * between the user's own accounts (e.g. paying a credit card from checking).
  *
  * Each transaction is consumed at most once per run: for every expense the
- * nearest-dated remaining income candidate wins, and both rows share a
- * `transferMatchId` in one database transaction. The expense is flagged
- * `isTransfer`. So is the income, unless it lands on a credit card or line of
- * credit: that leg is a card payment, and a payment can't also be a transfer,
- * so it's flagged `isPayment` (if it wasn't already) and takes the shared id,
- * which is enough for the bank leg to stop counting as spending.
+ * nearest-dated remaining income candidate wins, and both rows are flagged
+ * `isTransfer` with a shared `transferMatchId` in one database transaction.
  */
 export const matchTransfers = async (
   userId: string,
@@ -57,15 +51,10 @@ export const matchTransfers = async (
     // invariant with no user action and no error (the caller swallows
     // failures from this function). A spread expense is excluded for the same
     // reason: it's real spending by definition, and flagging it a transfer
-    // would break the spread/transfer exclusion. A card payment (always
-    // income on a liability account) stays a candidate for the bank leg that
-    // paid it; once paired it carries a transferMatchId, which takes it out
-    // of later runs.
+    // would break the spread/transfer exclusion.
     where: {
       userId,
       isTransfer: false,
-      transferMatchId: null,
-      OR: [{ isPayment: false }, { type: 'INCOME' }],
       isReimbursable: false,
       spreadMonths: null,
       reimbursementExpenseLinks: { none: {} },
@@ -77,15 +66,7 @@ export const matchTransfers = async (
         },
       }),
     },
-    select: {
-      id: true,
-      accountId: true,
-      amount: true,
-      type: true,
-      date: true,
-      isPayment: true,
-      account: { select: { type: true } },
-    },
+    select: { id: true, accountId: true, amount: true, type: true, date: true },
     orderBy: { date: 'asc' },
   });
 
@@ -98,10 +79,6 @@ export const matchTransfers = async (
       accountId: row.accountId,
       amountKey: amountKey(row.amount),
       time: row.date.getTime(),
-      // income on a liability account is the card side of a payment, whether
-      // or not the user has flagged it yet
-      isPayment:
-        row.isPayment || (row.type === 'INCOME' && isLiabilityAccountType(row.account.type)),
     };
     if (row.type === 'EXPENSE') {
       expenses.push(candidate);
@@ -113,7 +90,7 @@ export const matchTransfers = async (
   }
 
   const consumed = new Set<string>();
-  const pairs: Array<[string, Candidate]> = [];
+  const pairs: Array<[string, string]> = [];
 
   for (const expense of expenses) {
     const bucket = incomeByAmount.get(expense.amountKey);
@@ -135,12 +112,12 @@ export const matchTransfers = async (
     if (!best) continue;
     consumed.add(best.id);
     consumed.add(expense.id);
-    pairs.push([expense.id, best]);
+    pairs.push([expense.id, best.id]);
   }
 
   if (pairs.length > 0) {
     await prisma.$transaction(
-      pairs.flatMap(([expenseId, income]) => {
+      pairs.flatMap(([expenseId, incomeId]) => {
         const transferMatchId = randomUUID();
         return [
           prisma.transaction.update({
@@ -148,10 +125,8 @@ export const matchTransfers = async (
             data: { isTransfer: true, transferMatchId },
           }),
           prisma.transaction.update({
-            where: { id: income.id },
-            data: income.isPayment
-              ? { isPayment: true, transferMatchId }
-              : { isTransfer: true, transferMatchId },
+            where: { id: incomeId },
+            data: { isTransfer: true, transferMatchId },
           }),
         ];
       }),
