@@ -8,6 +8,10 @@ import { BudgetingSection } from '@/components/settings/budgeting-section';
 import { ExportDataCard } from '@/components/settings/export-data-card';
 import { ImportDataCard } from '@/components/settings/import-data-card';
 import { DeleteAccountCard } from '@/components/settings/delete-account-card';
+import { BillingSection } from '@/components/settings/billing-section';
+import { UpgradePrompt } from '@/components/billing/upgrade-prompt';
+import { usePlan } from '@/components/billing/plan-provider';
+import type { BillingSummary } from '@/lib/services/billing';
 import { SettingsTabs } from '@/components/settings/settings-tabs';
 import { pillOption } from '@/components/settings/pills';
 import { PillGroup, PillHighlight } from '@/components/settings/pill-group';
@@ -42,6 +46,7 @@ export const SettingsView = ({
   aiModels,
   budgetSettings,
   accounts,
+  billing,
 }: {
   email: string;
   hasPassword: boolean;
@@ -53,7 +58,9 @@ export const SettingsView = ({
   aiModels: AiModelsResult;
   budgetSettings: FrontendBudgetSettings;
   accounts: FrontendAccount[];
+  billing: BillingSummary;
 }): React.ReactElement => {
+  const { entitlements } = usePlan();
   const appearance = useSyncExternalStore(
     subscribeToPreferences,
     getAppearanceSnapshot,
@@ -76,6 +83,8 @@ export const SettingsView = ({
               </span>
             </div>
           </div>
+
+          {billing.enabled && <BillingSection billing={billing} />}
 
           <div className="bg-paper-raised rounded-card p-5">
             <h2 className="font-display text-section">Change password</h2>
@@ -125,11 +134,18 @@ export const SettingsView = ({
 
           <BudgetingSection settings={budgetSettings} accounts={accounts} />
 
-          <RemindersSection
-            available={remindersAvailable}
-            preference={reminderPreference}
-            devices={pushDevices}
-          />
+          {remindersAvailable && !entitlements.features.pushReminders ? (
+            <div className="bg-paper-raised rounded-card p-5">
+              <h2 className="font-display text-section mb-3">Reminders</h2>
+              <UpgradePrompt compact title="Push reminders are part of Plus." />
+            </div>
+          ) : (
+            <RemindersSection
+              available={remindersAvailable}
+              preference={reminderPreference}
+              devices={pushDevices}
+            />
+          )}
         </>
       }
       ai={<AiCategorizationSection settings={aiSettings} models={aiModels} />}

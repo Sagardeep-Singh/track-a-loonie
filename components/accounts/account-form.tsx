@@ -14,6 +14,8 @@ import {
   defaultTracksBalanceFor,
 } from '@/lib/account-types';
 import { patchJSON, postJSON } from '@/lib/api-client';
+import { UpgradePrompt } from '@/components/billing/upgrade-prompt';
+import { usePlan } from '@/components/billing/plan-provider';
 import { todayDateKey } from '@/lib/date';
 import type { FrontendAccount } from '@/lib/services/accounts';
 
@@ -28,6 +30,8 @@ export const AccountForm = ({
   zeroBased?: boolean;
 }): React.ReactElement => {
   const router = useRouter();
+  const { entitlements } = usePlan();
+  const statementCycles = entitlements.features.statementCycles;
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [type, setType] = useState(account?.type ?? 'CHECKING');
@@ -55,7 +59,13 @@ export const AccountForm = ({
       name: form.get('name'),
       type: form.get('type'),
       ...(showStartingBalance && { startingBalance: form.get('startingBalance') }),
-      statementDay: type === 'CREDIT_CARD' ? form.get('statementDay') || null : null,
+      // without the feature the field is hidden: leave a stored day alone rather than clear it
+      statementDay:
+        type !== 'CREDIT_CARD'
+          ? null
+          : statementCycles
+            ? form.get('statementDay') || null
+            : undefined,
       onBudget,
       tracksBalance,
       startingBalanceDate: todayDateKey(),
@@ -110,7 +120,10 @@ export const AccountForm = ({
           />
         </div>
       )}
-      {type === 'CREDIT_CARD' && (
+      {type === 'CREDIT_CARD' && !statementCycles && (
+        <UpgradePrompt compact title="Credit card statement cycles are part of Plus." />
+      )}
+      {type === 'CREDIT_CARD' && statementCycles && (
         <div>
           <Label htmlFor="statementDay">Statement closes on (day of month)</Label>
           <Input

@@ -17,6 +17,7 @@ import { todayDateKey } from '@/lib/date';
 import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendCategory } from '@/lib/services/categories';
 import type { FrontendTransaction } from '@/lib/services/transactions';
+import { usePlan } from '@/components/billing/plan-provider';
 import { NoAccountsNotice } from '@/components/onboarding/no-accounts-notice';
 
 export const TransactionForm = ({
@@ -58,6 +59,9 @@ export const TransactionForm = ({
     suggestFor,
     submit,
   } = useTransactionForm({ transaction, accounts });
+  // after a downgrade an already-reimbursable expense keeps its toggle and links
+  const reimbursementsAvailable =
+    usePlan().entitlements.features.reimbursements || !!transaction?.isReimbursable;
 
   const formRef = useRef<HTMLFormElement>(null);
   const [spreadError, setSpreadError] = useState<string | null>(null);
@@ -247,7 +251,7 @@ export const TransactionForm = ({
             from income and spending.
           </InfoPopover>
         </div>
-        {canBeReimbursable && (
+        {canBeReimbursable && reimbursementsAvailable && (
           <div>
             <div className="flex items-center gap-1.5">
               <Switch

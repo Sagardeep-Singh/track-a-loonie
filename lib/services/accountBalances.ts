@@ -1,5 +1,7 @@
 import {
+  allowedHistoryRanges,
   balanceChange,
+  HISTORY_RANGES,
   historyMonths,
   trackedAccountMonthlyBalances,
   transactionAccountMonthlyBalances,
@@ -9,6 +11,7 @@ import {
 import { monthOfDate, monthRange } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { ServiceValidationError } from '@/lib/services/common';
+import { getEntitlements } from '@/lib/services/entitlements';
 import type { CreateBalanceUpdateInput } from '@/lib/validators/accounts';
 
 export type FrontendBalanceUpdate = {
@@ -109,14 +112,20 @@ export const deleteBalanceUpdate = async (
   }
 };
 
+/** The requested range, or the longest the user's plan can browse when that's shorter. */
+const clampHistoryRange = async (userId: string, range: HistoryRange): Promise<HistoryRange> => {
+  const allowed = allowedHistoryRanges((await getEntitlements(userId)).historyMonths);
+  return allowed.includes(range) ? range : (allowed.at(-1) ?? HISTORY_RANGES[0]!);
+};
+
 /**
- * Month-end balances of one account over the `range` months ending this
+ * Month-end balances of one account over the requested months ending this
  * month, plus its balance update log when it's tracked by balance.
  */
 export const getAccountHistory = async (
   userId: string,
   accountId: string,
-  range: HistoryRange,
+  requestedRange: HistoryRange,
   now: Date = new Date(),
 ): Promise<AccountHistory> => {
   const account = await prisma.account.findFirst({
@@ -136,6 +145,7 @@ export const getAccountHistory = async (
     throw new ServiceValidationError('Account not found');
   }
 
+  const range = await clampHistoryRange(userId, requestedRange);
   const months = historyMonths(monthOfDate(now), range);
   const balances = account.tracksBalance
     ? trackedAccountMonthlyBalances(account.balanceUpdates, months)
@@ -159,7 +169,7 @@ export const getAccountHistory = async (
  */
 export const getNetWorthHistory = async (
   userId: string,
-  range: HistoryRange,
+  requestedRange: HistoryRange,
   now: Date = new Date(),
 ): Promise<NetWorthHistory> => {
   const accounts = await prisma.account.findMany({
@@ -173,6 +183,7 @@ export const getNetWorthHistory = async (
     },
   });
 
+  const range = await clampHistoryRange(userId, requestedRange);
   const months = historyMonths(monthOfDate(now), range);
   const totalsCents = months.map(() => 0);
   const anyData = months.map(() => false);

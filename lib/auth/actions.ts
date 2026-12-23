@@ -11,6 +11,7 @@ import { ServiceValidationError } from '@/lib/services/common';
 import { requestPasswordReset, resetPassword } from '@/lib/services/passwordReset';
 import { checkRateLimit, RateLimitedError } from '@/lib/services/rateLimit';
 import { clientIpFromHeaders } from '@/lib/http/clientIp';
+import { nextQuery, safeReturnTo } from '@/lib/auth/return-to';
 import { normalizeEmail } from '@/lib/validators/email';
 import {
   isEmailVerificationConfigured,
@@ -133,11 +134,11 @@ export const signInAction = async (
     }
     throw error;
   }
-  redirect('/dashboard');
+  redirect(safeReturnTo(formData.get('next')));
 };
 
-export const signInWithGoogleAction = async (): Promise<void> => {
-  await redirectToGoogle('/dashboard');
+export const signInWithGoogleAction = async (formData?: FormData): Promise<void> => {
+  await redirectToGoogle(safeReturnTo(formData?.get('next')));
 };
 
 export const signUpAction = async (
@@ -185,7 +186,8 @@ export const signUpAction = async (
     // swallowed deliberately, see comment above
   }
 
-  redirect(`/login?signup=${isEmailVerificationConfigured() ? 'check-email' : 'done'}`);
+  const next = nextQuery(formData.get('next')?.toString()).replace('?', '&');
+  redirect(`/login?signup=${isEmailVerificationConfigured() ? 'check-email' : 'done'}${next}`);
 };
 
 export const requestPasswordResetAction = async (

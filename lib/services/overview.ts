@@ -2,6 +2,7 @@ import { daysInMonth as daysInMonthOf, monthRange, todayIn } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { listBudgets } from '@/lib/services/budgets';
 import { getCategorizeQueue, type CategorizeQueueRow } from '@/lib/services/categorize';
+import { clampMonthToHistory, hasFeature } from '@/lib/services/entitlements';
 import {
   getReimbursementsInExpenseMonth,
   listReimbursedAmounts,
@@ -117,7 +118,7 @@ export const getOverviewData = async (
   options: { month?: number; day?: number; timeZone?: string } = {},
 ): Promise<OverviewData> => {
   const today = todayIn(options.timeZone ?? 'UTC');
-  const month = options.month ?? today.month;
+  const month = await clampMonthToHistory(userId, options.month ?? today.month);
   const { start, end } = monthRange(month);
   const daysInMonth = daysInMonthOf(month);
   const isCurrentMonth = month === today.month;
@@ -303,7 +304,8 @@ export const getOverviewData = async (
   };
 
   let cycleCard: OverviewCycleCard | null = null;
-  if (cardAccount && cardAccount.statementDay) {
+  // the statement day stays stored after a downgrade; the card only shows on Plus
+  if (cardAccount && cardAccount.statementDay && (await hasFeature(userId, 'statementCycles'))) {
     const { start: thisMonthStart } = monthRange(today.month);
     const todayDate = new Date(thisMonthStart.getTime() + (today.day - 1) * 86_400_000);
     const period = getStatementPeriod(cardAccount.statementDay, todayDate);
