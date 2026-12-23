@@ -1,201 +1,59 @@
 @import 'tailwindcss';
 
 /*
- * Palette tokens: accent family via [data-pal] ("clay" default, "cobalt",
- * "iris"), theme via [data-theme] or prefers-color-scheme. `--iris` is the
- * accent token name in every palette (kept from the source design system
- * for continuity — read it as "accent", not literally iris-colored).
- * See docs/feature-plans/ledger-redesign.md for the source spec.
- */
-:root,
-[data-pal='clay'] {
-  --paper: #f6f2ee;
-  --paper-raised: #ffffff;
-  --paper-sunk: #efe8e1;
-  --ink: #231c17;
-  --ink-muted: #6b5d53;
-  --line: #e5dcd3;
-  --iris: #a8622a;
-  --iris-soft: #f7e9dc;
-  --sky: #2e6c96;
-  --sky-soft: #e3eef6;
-  --rose: #b04a45;
-  --rose-soft: #f8e4e2;
-}
-
-/*
- * Categorical chart palette (trends stacked bar / category breakdown).
- * Independent of [data-pal] — one fixed, CVD-validated 6-hue order shared
- * across accent palettes, per the dataviz skill's reference palette
- * (references/palette.md). Only light/dark varies, not accent.
+ * Colors come from the loonie: deep lake green, water teal and coin gold.
+ * `--iris` is the accent token name (kept from the source design system, read
+ * it as "accent"). Status always means the same thing: sky is fine, brass is
+ * close to the limit, rose is over. Light/dark follows [data-theme] or the
+ * device. tests/unit/lib/design-tokens.test.ts checks the contrast.
  */
 :root {
+  --paper: #f3f7f5;
+  --paper-raised: #ffffff;
+  --paper-sunk: #dfe9e6;
+  --ink: #10201f;
+  --ink-muted: #4c5f5c;
+  --line: #d2dedb;
+  --iris: #0d5352;
+  --iris-soft: #e2eeeb;
+  --sky: #0e6d70;
+  --sky-soft: #dceeed;
+  --brass: #775200;
+  --brass-soft: #f8ebcb;
+  --rose: #b3261e;
+  --rose-soft: #fbe7e4;
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
   --chart-4: #eda100;
   --chart-5: #e87ba4;
   --chart-6: #008300;
-}
 
-[data-pal='cobalt'] {
-  --paper: #f4f3f8;
-  --paper-raised: #ffffff;
-  --paper-sunk: #eae8f2;
-  --ink: #191826;
-  --ink-muted: #5f5d72;
-  --line: #dedbea;
-  --iris: #2b58d0;
-  --iris-soft: #e5ebfd;
-  --sky: #1a7f96;
-  --sky-soft: #e0f1f5;
-  --rose: #c25a3f;
-  --rose-soft: #fbe8e2;
-}
-
-[data-pal='iris'] {
-  --paper: #f4f3f8;
-  --paper-raised: #ffffff;
-  --paper-sunk: #eae8f2;
-  --ink: #191826;
-  --ink-muted: #5f5d72;
-  --line: #dedbea;
-  --iris: #5b46c4;
-  --iris-soft: #ebe7fb;
-  --sky: #1f6bb5;
-  --sky-soft: #e4eefb;
-  --rose: #c04a58;
-  --rose-soft: #fbe6e8;
+  /* Same in both themes: the sidebar, the hero panel and the coin itself. */
+  --lake: #0c3b3a;
+  --lake-line: #2c5a57;
+  --lake-muted: #c3dad6;
+  --gold: #e9b53b;
+  --gold-ink: #10201f;
+  --water: #17898b;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --chart-1: #3987e5;
-    --chart-2: #d95926;
-    --chart-3: #199e70;
-    --chart-4: #c98500;
-    --chart-5: #d55181;
-    --chart-6: #008300;
-  }
-
-  :root:not([data-theme='light']),
-  [data-pal='clay']:not([data-theme='light']) {
-    --paper: #1a1614;
-    --paper-raised: #241f1c;
-    --paper-sunk: #120f0e;
-    --ink: #f1ebe6;
-    --ink-muted: #a89a92;
-    --line: #332b27;
-    --iris: #dc9048;
-    --iris-soft: #3a2718;
-    --sky: #7fb0d8;
-    --sky-soft: #1d2a33;
-    --rose: #d1685c;
-    --rose-soft: #3a211e;
-  }
-
-  [data-pal='cobalt']:not([data-theme='light']) {
-    --paper: #14141c;
-    --paper-raised: #1c1c26;
-    --paper-sunk: #0e0e15;
-    --ink: #ecebf3;
-    --ink-muted: #9997ab;
-    --line: #2a2a37;
-    --iris: #5b8dff;
-    --iris-soft: #16233f;
-    --sky: #7ad3e8;
-    --sky-soft: #132d33;
-    --rose: #f08a72;
-    --rose-soft: #3a2320;
-  }
-
-  [data-pal='iris']:not([data-theme='light']) {
-    --paper: #14141c;
-    --paper-raised: #1c1c26;
-    --paper-sunk: #0e0e15;
-    --ink: #ecebf3;
-    --ink-muted: #9997ab;
-    --line: #2a2a37;
-    --iris: #8b7cf0;
-    --iris-soft: #252044;
-    --sky: #6fb0f2;
-    --sky-soft: #182739;
-    --rose: #ef7f8d;
-    --rose-soft: #39202a;
-  }
-}
-
-[data-theme='dark'] {
-  --chart-1: #3987e5;
-  --chart-2: #d95926;
-  --chart-3: #199e70;
-  --chart-4: #c98500;
-  --chart-5: #d55181;
-  --chart-6: #008300;
-}
-
-[data-theme='dark'][data-pal='clay'] {
-  --paper: #1a1614;
-  --paper-raised: #241f1c;
-  --paper-sunk: #120f0e;
-  --ink: #f1ebe6;
-  --ink-muted: #a89a92;
-  --line: #332b27;
-  --iris: #dc9048;
-  --iris-soft: #3a2718;
-  --sky: #7fb0d8;
-  --sky-soft: #1d2a33;
-  --rose: #d1685c;
-  --rose-soft: #3a211e;
-}
-
-[data-theme='dark'][data-pal='cobalt'] {
-  --paper: #14141c;
-  --paper-raised: #1c1c26;
-  --paper-sunk: #0e0e15;
-  --ink: #ecebf3;
-  --ink-muted: #9997ab;
-  --line: #2a2a37;
-  --iris: #5b8dff;
-  --iris-soft: #16233f;
-  --sky: #7ad3e8;
-  --sky-soft: #132d33;
-  --rose: #f08a72;
-  --rose-soft: #3a2320;
-}
-
-[data-theme='dark'][data-pal='iris'] {
-  --paper: #14141c;
-  --paper-raised: #1c1c26;
-  --paper-sunk: #0e0e15;
-  --ink: #ecebf3;
-  --ink-muted: #9997ab;
-  --line: #2a2a37;
-  --iris: #8b7cf0;
-  --iris-soft: #252044;
-  --sky: #6fb0f2;
-  --sky-soft: #182739;
-  --rose: #ef7f8d;
-  --rose-soft: #39202a;
-}
-
-/*
- * Categorical chart palette (pie/bar series identity) — the dataviz skill's
- * validated default, first 6 of its 8 fixed-order slots. Independent of
- * [data-pal]: it's a chart-identity system, not the app's accent color, so
- * it only follows light/dark, never the palette picker.
- */
-:root {
-  --chart-1: #2a78d6;
-  --chart-2: #eb6834;
-  --chart-3: #1baf7a;
-  --chart-4: #eda100;
-  --chart-5: #e87ba4;
-  --chart-6: #008300;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
+    --paper: #0a1f1f;
+    --paper-raised: #102b2b;
+    --paper-sunk: #1f403e;
+    --ink: #eff6f4;
+    --ink-muted: #a5bdb9;
+    --line: #254743;
+    --iris: #8ed8d2;
+    --iris-soft: #1a3d3c;
+    --sky: #6fcac7;
+    --sky-soft: #16393a;
+    --brass: #edbf50;
+    --brass-soft: #3b3013;
+    --rose: #ff978b;
+    --rose-soft: #472622;
     --chart-1: #3987e5;
     --chart-2: #d95926;
     --chart-3: #199e70;
@@ -206,6 +64,20 @@
 }
 
 [data-theme='dark'] {
+  --paper: #0a1f1f;
+  --paper-raised: #102b2b;
+  --paper-sunk: #1f403e;
+  --ink: #eff6f4;
+  --ink-muted: #a5bdb9;
+  --line: #254743;
+  --iris: #8ed8d2;
+  --iris-soft: #1a3d3c;
+  --sky: #6fcac7;
+  --sky-soft: #16393a;
+  --brass: #edbf50;
+  --brass-soft: #3b3013;
+  --rose: #ff978b;
+  --rose-soft: #472622;
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
@@ -224,6 +96,14 @@
   --color-iris-soft: var(--iris-soft);
   --color-sky: var(--sky);
   --color-sky-soft: var(--sky-soft);
+  --color-brass: var(--brass);
+  --color-brass-soft: var(--brass-soft);
+  --color-lake: var(--lake);
+  --color-lake-line: var(--lake-line);
+  --color-lake-muted: var(--lake-muted);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-water: var(--water);
   --color-rose: var(--rose);
   --color-rose-soft: var(--rose-soft);
   --color-line: var(--line);
@@ -233,9 +113,10 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
-  --font-display: var(--font-space-grotesk);
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-plex-mono);
+  --font-display: var(--font-figtree);
+  --font-sans: var(--font-figtree);
+  /* Amounts use Figtree's equal-width digits, see .font-mono below. */
+  --font-mono: var(--font-figtree);
 }
 
 @keyframes fade-up {
@@ -301,10 +182,30 @@ body {
   font-family: var(--font-sans);
 }
 
-.font-money {
-  font-family: var(--font-mono);
+.font-money,
+.font-mono {
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--iris);
+  outline-offset: 2px;
+}
+
+.bg-lake :focus-visible {
+  outline-color: var(--gold);
+}
+
+/* The coin's water rises to its level on first paint, then eases between levels. */
+.coin-water {
+  animation: coin-fill 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.5s ease;
+}
+
+@keyframes coin-fill {
+  from {
+    transform: translateY(100px);
+  }
 }
 
 .ledger-row {

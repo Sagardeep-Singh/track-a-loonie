@@ -1,8 +1,8 @@
 import type { BalanceChange as Change } from '@/lib/account-history';
 import { cn } from '@/lib/cn';
+import { formatMoney } from '@/lib/format';
 
-const money = (value: number): string =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(value));
+const money = (value: number): string => formatMoney(Math.abs(value));
 
 /** "+$1,250.00 (+4.2%) over 1Y" change line under a balance. */
 export const BalanceChange = ({
@@ -13,9 +13,9 @@ export const BalanceChange = ({
   rangeLabel: string;
 }): React.ReactElement | null => {
   if (!change) return null;
-  const sign = change.amount > 0 ? '+' : change.amount < 0 ? '−' : '';
+  const sign = change.amount > 0 ? '+' : change.amount < 0 ? '-' : '';
   return (
-    <p className="text-ink-muted text-[12.5px]">
+    <p className="text-ink-muted text-xs">
       <span
         className={cn(
           'font-mono tabular-nums',

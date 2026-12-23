@@ -35,22 +35,21 @@ export const BatchDetail = ({
   return (
     <div className="mt-6 flex flex-col gap-6">
       <Card>
-        <div className="flex items-start justify-between gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
               <h2 className="font-display truncate text-lg font-semibold">{batch.filename}</h2>
               {batch.status === 'UNDONE' && (
-                <span className="border-line text-ink-muted shrink-0 rounded-full border px-2.5 py-1 text-[12.5px]">
+                <span className="border-line text-ink-muted shrink-0 rounded-full border px-2.5 py-1 text-xs">
                   Undone {batch.undoneAt ? formatDate(batch.undoneAt) : ''}
                 </span>
               )}
             </div>
             <p className="text-ink-muted mt-2 text-sm">
-              {batch.accountName} · <span className="font-mono tabular-nums">{batch.rowCount}</span>{' '}
-              rows submitted · <span className="font-mono tabular-nums">{batch.importedCount}</span>{' '}
-              imported · <span className="font-mono tabular-nums">{batch.skippedDuplicates}</span>{' '}
-              skipped · {formatDate(batch.dateFrom)}–{formatDate(batch.dateTo)} · imported{' '}
-              {formatDate(batch.createdAt)}
+              {batch.accountName}, imported {formatDate(batch.createdAt)}. {batch.importedCount} of{' '}
+              {batch.rowCount} rows added
+              {batch.skippedDuplicates > 0 && `, ${batch.skippedDuplicates} skipped as duplicates`}.
+              Covers {formatDate(batch.dateFrom)} to {formatDate(batch.dateTo)}.
             </p>
           </div>
           {batch.status === 'ACTIVE' && (

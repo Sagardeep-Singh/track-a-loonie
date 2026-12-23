@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { ButtonLink } from '@/components/ui/button';
 import { WifiOff } from 'lucide-react';
 
-export const metadata: Metadata = { title: 'Offline — Track a Loonie' };
+export const metadata: Metadata = { title: 'Offline | Track a Loonie' };
 
 /**
  * The service worker's navigation fallback. Lives outside `(protected)` on
@@ -13,16 +13,13 @@ const OfflinePage = (): React.ReactElement => (
   <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
     <WifiOff className="text-ink-muted size-8" aria-hidden />
     <h1 className="font-display text-xl font-semibold">You&rsquo;re offline</h1>
-    <p className="text-ink-muted max-w-sm text-[13.5px]">
+    <p className="text-ink-muted max-w-sm text-sm">
       Track a Loonie needs a connection to show your accounts and transactions. Reconnect and try
-      again — nothing you&rsquo;ve already saved is lost.
+      again. Nothing you&rsquo;ve already saved is lost.
     </p>
-    <Link
-      href="/dashboard"
-      className="border-line bg-paper-raised rounded-full border px-4 py-2 text-[13px] font-medium"
-    >
+    <ButtonLink href="/dashboard" variant="secondary">
       Try again
-    </Link>
+    </ButtonLink>
   </main>
 );
 

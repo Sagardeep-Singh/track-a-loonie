@@ -46,7 +46,7 @@ export const InfoPopover = ({
         aria-expanded={open}
         aria-controls={popoverId}
         onClick={() => setOpen((o) => !o)}
-        className="text-ink-muted hover:text-ink rounded-full p-0.5"
+        className="text-ink-muted hover:text-ink flex size-6 items-center justify-center rounded-full"
       >
         <Info size={14} />
       </button>

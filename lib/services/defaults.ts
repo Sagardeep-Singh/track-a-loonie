@@ -45,7 +45,7 @@ export const provisionDefaultsForUser = async (userId: string): Promise<void> =>
   });
 
   await prisma.account.create({
-    data: { userId, name: 'Checking', type: 'CHECKING', startingBalance: 0 },
+    data: { userId, name: 'Chequing', type: 'CHECKING', startingBalance: 0 },
   });
 };
 

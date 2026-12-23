@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Undo2 } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/field';
+import { FormError, Input, Label } from '@/components/ui/field';
 import type { FrontendImportBatch } from '@/lib/services/importBatches';
 
 // Same trim + case-insensitive semantics as the service's `normalizeFilename`,
@@ -55,7 +55,7 @@ export const UndoBatchModal = ({
       </p>
       <p className="text-ink-muted mt-2 text-sm">
         If any of these were recategorized, retyped as income or expense, or skipped since they were
-        imported, those changes will be lost — they are not tracked separately from the import.
+        imported, those changes will be lost.
       </p>
 
       <div className="mt-4">
@@ -68,7 +68,7 @@ export const UndoBatchModal = ({
           placeholder={batch.filename}
         />
       </div>
-      {error && <p className="text-rose mt-2 text-sm">{error}</p>}
+      {error && <FormError className="mt-2">{error}</FormError>}
 
       <div className="mt-6 flex justify-end gap-2.5">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={pending}>

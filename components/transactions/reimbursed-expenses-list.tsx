@@ -32,8 +32,8 @@ export const ReimbursedExpensesList = ({
   }, [incomeTransactionId]);
 
   return (
-    <div className="border-line bg-paper-sunk mt-3 rounded-[14px] border p-4">
-      <span className="text-ink-muted flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.1em] uppercase">
+    <div className="border-line bg-paper-sunk mt-3 rounded-2xl border p-4">
+      <span className="text-ink-muted flex items-center gap-1.5 text-xs font-semibold tracking-[0.1em]">
         <HandCoins size={12} />
         Reimburses
       </span>
@@ -61,7 +61,7 @@ export const ReimbursedExpensesList = ({
                     {e.expensePayee || 'Expense'}
                   </div>
                   <div className="text-ink-muted text-xs">
-                    {formatDate(e.expenseDate)} · {e.expenseAccountName} ·{' '}
+                    {formatDate(e.expenseDate)}, {e.expenseAccountName},{' '}
                     <Money value={e.expenseAmount} tone="neutral" className="text-xs" />
                   </div>
                 </div>

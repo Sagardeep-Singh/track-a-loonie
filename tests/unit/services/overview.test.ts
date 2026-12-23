@@ -100,10 +100,11 @@ describe('getOverviewData', () => {
 
     const result = await getOverviewData('user-1', { month: 202603, day: 5 });
 
-    expect(result.hero.usedFraction).toBeCloseTo(0.75);
     expect(result.hero.hasBudget).toBe(true);
-    expect(result.hero.leftLabel).toBe('Left to spend');
-    expect(result.hero.leftAmount).toBe('50.00');
+    expect(result.hero.limit).toBe('200.00');
+    expect(result.hero.spent).toBe('150.00');
+    expect(result.hero.timing).toMatchObject({ name: 'March', daysInMonth: 31 });
+    expect(result.hero.net).toBe('350.00');
     expect(result.hero.income).toBe('500.00');
     expect(result.hero.expense).toBe('150.00');
 
@@ -128,7 +129,7 @@ describe('getOverviewData', () => {
     const result = await getOverviewData('user-1', { month: 202603 });
 
     expect(result.hero.hasBudget).toBe(false);
-    expect(result.hero.leftAmount).toBe('0.00');
+    expect(result.hero.limit).toBe('0.00');
   });
 
   it('breaks down every expense by category, including unbudgeted, uncategorized, and excluding transfers', async () => {
@@ -523,7 +524,7 @@ describe('getOverviewData', () => {
     prismaMock.transaction.groupBy.mockResolvedValue([]);
     prismaMock.account.findFirst.mockResolvedValue(null);
     // Eight named categories (80 down to 10) plus a small uncategorized spend:
-    // the top six get their own slice, the rest fold into "Other".
+    // the top six get their own slice, the rest fold into "Everything else".
     const expenses = Array.from({ length: 8 }, (_, i) => ({
       id: `t${i + 1}`,
       type: 'EXPENSE',
@@ -557,7 +558,7 @@ describe('getOverviewData', () => {
 
     const result = await getOverviewData('user-1', { month: 202603 });
 
-    expect(result.budgetRings[0].categoryId).toBe('cat-1');
+    expect(result.budgets[0].categoryId).toBe('cat-1');
     expect(result.expenseBreakdown.slice(0, 6).map((s) => s.categoryIds)).toEqual([
       ['cat-1'],
       ['cat-2'],
@@ -567,9 +568,9 @@ describe('getOverviewData', () => {
       ['cat-6'],
     ]);
     const other = result.expenseBreakdown[6];
-    expect(other.categoryName).toBe('Other');
+    expect(other.categoryName).toBe('Everything else');
     expect(other.amount).toBe('35.00');
-    // Uncategorized spend folded into Other can't be expressed as an id.
+    // Uncategorized spend folded into the remainder can't be expressed as an id.
     expect(other.categoryIds).toEqual(['cat-7', 'cat-8']);
   });
   it('counts spread expenses through their monthly shares, never on their own day', async () => {

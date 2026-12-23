@@ -9,6 +9,8 @@ import {
 import { getGoalEffects } from '@/lib/services/savingsGoals';
 import { listSpreadSharesInRange } from '@/lib/services/spreadExpenses';
 import { getStatementPeriod } from '@/lib/statement';
+import { REMAINDER_LABEL } from '@/lib/ui/category-color';
+import type { MonthTiming } from '@/lib/dashboard/month-summary';
 
 export type OverviewDayBar = { day: number; income: number; expense: number };
 
@@ -33,22 +35,20 @@ export type OverviewSpreadShare = {
   sourceDay: number;
 };
 
-export type OverviewBudgetRing = {
+export type OverviewBudget = {
   id: string;
   categoryId: string;
   categoryName: string;
-  fraction: number;
-  pctLabel: string;
-  left: string;
-  over: boolean;
+  limit: string;
+  spent: string;
 };
 
 export type OverviewExpenseSlice = {
   categoryId: string | null;
   categoryName: string;
   /** The categories this slice sums, for drilling into its transactions:
-   * one id for a named category, several for "Other", none for
-   * "Uncategorized". Uncategorized spend folded into "Other" isn't listed. */
+   * one id for a named category, several for the remainder slice, none
+   * for "Uncategorized". Uncategorized spend folded into the remainder isn't listed. */
   categoryIds: string[];
   amount: string;
   fraction: number;
@@ -68,18 +68,10 @@ export type OverviewData = {
   daysInMonth: number;
   dailyPace: string;
   hero: {
-    usedFraction: number;
-    over: boolean;
     hasBudget: boolean;
-    leftLabel: string;
-    leftAmount: string;
     limit: string;
     spent: string;
-    metaLine: string;
-    paceAmount: string;
-    paceTail: string;
-    paceNote: string;
-    paceTone: 'sky' | 'rose' | 'neutral';
+    timing: MonthTiming;
     income: string;
     expense: string;
     /** put toward savings goals this month; used, but not spending */
@@ -87,7 +79,8 @@ export type OverviewData = {
     /** income - expense - saved */
     net: string;
   };
-  budgetRings: OverviewBudgetRing[];
+  /** every budget this month, the most used first */
+  budgets: OverviewBudget[];
   expenseBreakdown: OverviewExpenseSlice[];
   /** spread payments counted in this month's expense/pie/budgets through their shares */
   spreadShares: OverviewSpreadShare[];
@@ -106,6 +99,8 @@ export type OverviewData = {
   triage: { total: number; matched: number };
   cycleCard: OverviewCycleCard | null;
 };
+
+const MONTH_FORMATTER = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long' });
 
 const currentMonth = (): number => {
   const now = new Date();
@@ -197,8 +192,8 @@ export const getOverviewData = async (
 
   const limit = budgets.reduce((sum, b) => sum + Number(b.limitAmount), 0);
   const spent = budgets.reduce((sum, b) => sum + Number(b.spent), 0);
-  const usedFraction = limit > 0 ? spent / limit : 0;
-  const over = spent > limit && limit > 0;
+  const shareUsed = (b: (typeof budgets)[number]): number =>
+    Number(b.spent) === 0 ? 0 : Number(b.spent) / Number(b.limitAmount);
 
   // Both legs of a transfer between the user's own accounts are excluded from
   // every income/spending aggregate — the money never left the ledger. Balance
@@ -252,7 +247,7 @@ export const getOverviewData = async (
       ? [
           {
             categoryId: null,
-            categoryName: 'Other',
+            categoryName: REMAINDER_LABEL,
             categoryIds: otherSlices.flatMap((s) => (s.categoryId ? [s.categoryId] : [])),
             amount: otherAmount,
           },
@@ -266,19 +261,15 @@ export const getOverviewData = async (
     fraction: expense > 0 ? s.amount / expense : 0,
   }));
 
-  const daysRemaining = Math.max(daysInMonth - todayOfMonth, 0);
+  const thisMonth = currentMonth();
+  const phase = month < thisMonth ? 'past' : month > thisMonth ? 'future' : 'current';
+  const timing: MonthTiming = {
+    name: MONTH_FORMATTER.format(start),
+    phase,
+    daysInMonth,
+    daysLeft: phase === 'future' ? daysInMonth : daysInMonth - todayOfMonth,
+  };
   const dailyPace = limit > 0 ? limit / daysInMonth : 0;
-  const expectedSpendByNow = dailyPace * todayOfMonth;
-  const pacedUnder = limit === 0 || spent <= expectedSpendByNow;
-  const paceAmount =
-    daysRemaining > 0 ? Math.max(limit - spent, 0) / daysRemaining : Math.max(limit - spent, 0);
-
-  const paceNote =
-    limit === 0
-      ? 'Set a budget to see how your spending is pacing this month.'
-      : pacedUnder
-        ? `You're pacing under budget. At this rate you'll finish the month with money to spare.`
-        : `You're spending faster than your budget pace — slow down to land on target.`;
 
   const dayMap = new Map<number, { income: number; expense: number }>();
   for (let d = 1; d <= daysInMonth; d += 1) dayMap.set(d, { income: 0, expense: 0 });
@@ -353,37 +344,24 @@ export const getOverviewData = async (
     daysInMonth,
     dailyPace: dailyPace.toFixed(2),
     hero: {
-      usedFraction,
-      over,
       hasBudget: limit > 0,
-      leftLabel: over ? 'Over budget by' : 'Left to spend',
-      leftAmount: Math.abs(limit - spent).toFixed(2),
       limit: limit.toFixed(2),
       spent: spent.toFixed(2),
-      metaLine: `${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'} left`,
-      paceAmount: paceAmount.toFixed(2),
-      paceTail: limit === 0 ? 'no budget set' : over ? 'over pace' : 'left to spend per day',
-      paceNote,
-      paceTone: limit === 0 ? 'neutral' : pacedUnder ? 'sky' : 'rose',
+      timing,
       income: income.toFixed(2),
       expense: expense.toFixed(2),
       saved: saved.toFixed(2),
       net: (income - expense - saved).toFixed(2),
     },
-    budgetRings: budgets.slice(0, 4).map((b) => {
-      const budgetLimit = Number(b.limitAmount);
-      const budgetSpent = Number(b.spent);
-      const fraction = budgetLimit > 0 ? budgetSpent / budgetLimit : 0;
-      return {
+    budgets: [...budgets]
+      .sort((a, b) => shareUsed(b) - shareUsed(a))
+      .map((b) => ({
         id: b.id,
         categoryId: b.categoryId,
         categoryName: b.categoryName,
-        fraction,
-        pctLabel: `${Math.round(Math.min(fraction, 1) * 100)}%`,
-        left: `${budgetSpent > budgetLimit ? 'Over by' : ''} ${Math.abs(budgetLimit - budgetSpent).toFixed(2)}`.trim(),
-        over: budgetSpent > budgetLimit,
-      };
-    }),
+        limit: b.limitAmount,
+        spent: b.spent,
+      })),
     expenseBreakdown,
     spreadShares: [...spreadShares]
       .sort((a, b) => Number(b.amount) - Number(a.amount))

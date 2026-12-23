@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Select } from '@/components/ui/field';
+import { FormError, Input, Label, Select } from '@/components/ui/field';
 import { MoneyInput } from '@/components/ui/money-input';
 import {
   ACCOUNT_TYPE_GROUPS,
@@ -123,8 +123,8 @@ export const AccountForm = ({
             placeholder="e.g. 15"
           />
           <p className="text-ink-muted mt-1 text-xs">
-            1–28, to stay valid across every month. Lets you view transactions by statement period
-            instead of calendar month.
+            1 to 28, to stay valid across every month. Lets you view transactions by statement
+            period instead of calendar month.
           </p>
         </div>
       )}
@@ -165,11 +165,7 @@ export const AccountForm = ({
           </span>
         </label>
       )}
-      {error && (
-        <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError>{error}</FormError>}
       <Button type="submit" icon={account ? Check : Plus} loading={pending}>
         {account ? 'Save changes' : 'Add account'}
       </Button>

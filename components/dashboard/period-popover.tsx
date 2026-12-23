@@ -7,6 +7,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
+import { choiceClass } from '@/lib/ui/choice';
 import {
   parseDateParam,
   periodSelectionLabel,
@@ -32,12 +33,6 @@ const shiftMonth = (month: number, delta: number): number => {
   const date = new Date(Date.UTC(year, idx, 1));
   return date.getUTCFullYear() * 100 + (date.getUTCMonth() + 1);
 };
-
-const pillClass = (active: boolean): string =>
-  cn(
-    'rounded-full px-3.5 py-2 text-[13px] font-medium',
-    active ? 'bg-iris text-paper-raised' : 'border-line text-ink border',
-  );
 
 /** The preset pills, 12-month grid and (optionally) custom range, shared by
  * the popover and the sheet. */
@@ -76,14 +71,14 @@ const PeriodPickerBody = ({
         <button
           type="button"
           onClick={() => onSelect({ kind: 'month', month: now })}
-          className={pillClass(selectedMonth === now)}
+          className={choiceClass(selectedMonth === now)}
         >
           This month
         </button>
         <button
           type="button"
           onClick={() => onSelect({ kind: 'month', month: lastMonth })}
-          className={pillClass(selectedMonth === lastMonth)}
+          className={choiceClass(selectedMonth === lastMonth)}
         >
           Last month
         </button>
@@ -91,7 +86,7 @@ const PeriodPickerBody = ({
           <button
             type="button"
             onClick={() => onSelect({ kind: 'all' })}
-            className={pillClass(selection.kind === 'all')}
+            className={choiceClass(selection.kind === 'all')}
           >
             All time
           </button>
@@ -102,16 +97,16 @@ const PeriodPickerBody = ({
           type="button"
           onClick={onPrevYear}
           aria-label="Previous year"
-          className="text-ink-muted hover:text-ink -ml-2 flex size-9 items-center justify-center"
+          className="text-ink-muted hover:text-ink -ml-2 flex size-11 items-center justify-center"
         >
           <ChevronLeft size={16} />
         </button>
-        <span className="font-mono text-[13px] font-medium">{viewYear}</span>
+        <span className="font-mono text-sm font-medium">{viewYear}</span>
         <button
           type="button"
           onClick={onNextYear}
           aria-label="Next year"
-          className="text-ink-muted hover:text-ink -mr-2 flex size-9 items-center justify-center"
+          className="text-ink-muted hover:text-ink -mr-2 flex size-11 items-center justify-center"
         >
           <ChevronRight size={16} />
         </button>
@@ -123,7 +118,7 @@ const PeriodPickerBody = ({
             type="button"
             onClick={() => onSelect({ kind: 'month', month: m })}
             className={cn(
-              'rounded-[10px] py-2.5 text-[13px] font-medium',
+              'min-h-11 rounded-[10px] text-sm font-medium lg:min-h-9',
               m === selectedMonth ? 'bg-iris text-paper-raised' : 'text-ink hover:bg-paper',
             )}
           >
@@ -257,7 +252,7 @@ export const PeriodSelector = ({
       <button
         type="button"
         onClick={() => (open ? setOpen(false) : openPicker())}
-        className="border-line bg-paper-raised text-ink flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-medium whitespace-nowrap"
+        className="border-line bg-paper-raised text-ink flex items-center gap-2 rounded-[10px] border px-3.5 py-2 text-sm font-medium whitespace-nowrap"
       >
         <Calendar size={14} />
         {periodSelectionLabel(selection)}

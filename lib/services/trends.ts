@@ -6,6 +6,7 @@ import {
 } from '@/lib/services/reimbursements';
 import { getGoalEffects } from '@/lib/services/savingsGoals';
 import { listSpreadSharesInRange } from '@/lib/services/spreadExpenses';
+import { assignCategoryColors, REMAINDER_LABEL } from '@/lib/ui/category-color';
 
 export type TrendsRange = 3 | 6 | 12;
 
@@ -47,15 +48,7 @@ export type SpendingTrendsData = {
 
 const UNCATEGORIZED_ID = '__uncategorized__';
 const OTHER_CATEGORY_ID = '__other__';
-const CHART_COLORS = [
-  'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-  'var(--chart-6)',
-];
-const MAX_CATEGORY_SLOTS = CHART_COLORS.length;
+const MAX_CATEGORY_SLOTS = 6;
 
 const MONTH_LABEL = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' });
 
@@ -213,7 +206,7 @@ export const getSpendingTrends = async (
 
   // Top categories by total spend across the current range determine the
   // stacked-bar's fixed color slots; everything past the cap folds to
-  // "Other" so the legend never grows past MAX_CATEGORY_SLOTS + 1. Truly
+  // "Everything else" so the legend never grows past MAX_CATEGORY_SLOTS + 1. Truly
   // uncategorized spend (no category at all) is tracked separately — it's
   // not a spending pattern to rank against real categories, so it never
   // competes for a color slot and always renders in the same fixed grey,
@@ -234,15 +227,19 @@ export const getSpendingTrends = async (
   const topCategoryIds = rankedCategories.slice(0, MAX_CATEGORY_SLOTS).map((c) => c.categoryId);
   const hasOther = rankedCategories.length > MAX_CATEGORY_SLOTS;
 
-  const categories: TrendsCategory[] = topCategoryIds.map((categoryId, i) => ({
+  const topCategories = topCategoryIds.map((categoryId) => ({
     categoryId,
     categoryName: categoryNames.get(categoryId) ?? 'Uncategorized',
-    color: CHART_COLORS[i],
+  }));
+  const colors = assignCategoryColors(topCategories.map((c) => c.categoryName));
+  const categories: TrendsCategory[] = topCategories.map((c) => ({
+    ...c,
+    color: colors.get(c.categoryName)!,
   }));
   if (hasOther) {
     categories.push({
       categoryId: OTHER_CATEGORY_ID,
-      categoryName: 'Other',
+      categoryName: REMAINDER_LABEL,
       color: 'var(--ink-muted)',
     });
   }

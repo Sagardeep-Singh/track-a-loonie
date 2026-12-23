@@ -3,13 +3,16 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, Trash2, Upload } from 'lucide-react';
+import { ChevronRight, Undo2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { RowAction } from '@/components/ui/row-action';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Button, ButtonLink } from '@/components/ui/button';
 import { UndoBatchModal } from '@/components/import/undo-batch-modal';
 import { getJSON, postJSON } from '@/lib/api-client';
 import { formatDate } from '@/lib/format';
 import type { FrontendImportBatch } from '@/lib/services/importBatches';
+import { FormError } from '@/components/ui/field';
 
 const PAGE_SIZE = 25;
 
@@ -80,23 +83,18 @@ export const ImportHistory = ({
 
   if (batches.length === 0) {
     return (
-      <div className="border-line bg-paper-raised mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed p-8 text-center">
-        <p className="text-ink-muted text-sm">No imports yet.</p>
-        <Link
-          href="/import"
-          className="bg-iris text-paper-raised focus-visible:outline-iris inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          <Upload size={16} />
-          Import a CSV
-        </Link>
-      </div>
+      <EmptyState
+        title="No imports yet"
+        description="Download a CSV from your bank and bring it in. Each import shows up here and can be undone."
+        action={<ButtonLink href="/import">Import CSV</ButtonLink>}
+      />
     );
   }
 
   return (
     <div className="mt-6">
       <Card className="p-0">
-        <div className="border-line text-ink-muted flex items-center gap-5 border-b px-6 py-3.5 text-[11px] font-semibold tracking-[0.08em] uppercase">
+        <div className="border-line text-ink-muted hidden items-center gap-5 border-b px-6 py-3.5 text-xs font-semibold lg:flex">
           <span className="flex-1">Filename</span>
           <span className="w-[150px]">Account</span>
           <span className="w-[120px] text-right">Imported</span>
@@ -104,8 +102,11 @@ export const ImportHistory = ({
           <span className="w-[90px]" />
         </div>
         {batches.map((batch) => (
-          <div key={batch.id} className="ledger-row flex items-center gap-5 px-6 py-3.5">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div
+            key={batch.id}
+            className="ledger-row flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3.5 lg:flex-nowrap lg:px-6"
+          >
+            <div className="flex w-full min-w-0 items-center gap-2 lg:w-auto lg:flex-1">
               <Link
                 ref={(node) => {
                   linkRefs.current[batch.id] = node;
@@ -117,32 +118,28 @@ export const ImportHistory = ({
               </Link>
               <ChevronRight size={14} className="text-ink-muted shrink-0" aria-hidden="true" />
               {batch.status === 'UNDONE' && (
-                <span className="border-line text-ink-muted shrink-0 rounded-full border px-2.5 py-1 text-[12.5px]">
+                <span className="border-line text-ink-muted shrink-0 rounded-full border px-2.5 py-1 text-xs">
                   Undone {batch.undoneAt ? formatDate(batch.undoneAt) : ''}
                 </span>
               )}
             </div>
-            <span className="text-ink-muted w-[150px] truncate text-sm">{batch.accountName}</span>
-            <span className="w-[120px] text-right font-mono text-[13px] tabular-nums">
+            <span className="text-ink-muted truncate text-sm lg:w-[150px]">
+              {batch.accountName}
+            </span>
+            <span className="font-money text-sm tabular-nums lg:w-[120px] lg:text-right">
               <span className="text-ink block">{batch.importedCount} imported</span>
               {batch.skippedDuplicates > 0 && (
                 <span className="text-ink-muted block">{batch.skippedDuplicates} skipped</span>
               )}
             </span>
-            <span className="text-ink-muted w-[110px] text-right font-mono text-xs tabular-nums">
+            <span className="text-ink-muted font-mono text-xs tabular-nums lg:w-[110px] lg:text-right">
               {formatDate(batch.createdAt)}
             </span>
-            <span className="w-[90px] text-right">
+            <span className="ml-auto text-right lg:w-[90px]">
               {batch.status === 'ACTIVE' && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  icon={Trash2}
-                  className="px-0 py-0 text-[12.5px]"
-                  onClick={() => openUndo(batch)}
-                >
+                <RowAction icon={Undo2} danger onClick={() => openUndo(batch)}>
                   Undo
-                </Button>
+                </RowAction>
               )}
             </span>
           </div>
@@ -154,7 +151,7 @@ export const ImportHistory = ({
           <Button type="button" variant="secondary" loading={loadingMore} onClick={handleLoadMore}>
             Load more
           </Button>
-          {loadError && <p className="text-rose text-sm">{loadError}</p>}
+          {loadError && <FormError>{loadError}</FormError>}
         </div>
       )}
 

@@ -27,6 +27,6 @@ export const PillHighlight = ({ active }: { active: boolean }): React.ReactEleme
       layoutId="pill-active"
       transition={spring.snappy}
       aria-hidden="true"
-      className="bg-iris absolute inset-[-1px] rounded-full"
+      className="bg-iris absolute inset-[-1px] rounded-[10px]"
     />
   ) : null;

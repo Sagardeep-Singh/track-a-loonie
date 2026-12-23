@@ -203,7 +203,7 @@ describe('saveAiSettings', () => {
     );
     const result = await saveAiSettings('user-1', SAVE_INPUT);
     expect(prismaMock.userAiSettings.upsert.mock.calls[0][0].create.verifiedAt).toBeNull();
-    expect(result.warning).toContain('not yet verified');
+    expect(result.warning).toContain('not verified yet');
     expect(result.verified).toBe(false);
   });
 

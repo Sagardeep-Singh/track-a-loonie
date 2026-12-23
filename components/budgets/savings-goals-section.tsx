@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Archive, Check, Goal, Pencil, Trash2 } from 'lucide-react';
+import { Archive, Check, Goal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { AnimatedMoney } from '@/components/ui/animated-money';
-import { BudgetRing } from '@/components/budgets/budget-ring';
+import { Coin } from '@/components/ui/coin';
+import { RowAction } from '@/components/ui/row-action';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Input, Select } from '@/components/ui/field';
+import { FormError, Input, Label, Select } from '@/components/ui/field';
+import { EmptyState } from '@/components/ui/empty-state';
 import { MonthPicker } from '@/components/ui/month-picker';
 import { deleteJSON, patchJSON, postJSON } from '@/lib/api-client';
 import type { GoalStatus } from '@/lib/budgets/savings-goal-math';
@@ -18,19 +20,17 @@ import { monthLabel, monthToRange } from '@/lib/period-selection';
 import { transactionsHref } from '@/lib/transactions/transaction-filters';
 import type { FrontendCategory } from '@/lib/services/categories';
 import type { FrontendSavingsGoal } from '@/lib/services/savingsGoals';
+import { formatMoney } from '@/lib/format';
 
-const MONEY = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const money = (value: string | number): string => MONEY.format(Number(value));
+type StatusStyle = { label: string; tone: string; dot: string };
 
-type StatusStyle = { label: string; tone: string; dot: string; ring: 'sky' | 'iris' | 'rose' };
-
-// same tones as the budget cards: sky is fine, iris needs attention, rose is late
+// same tones as the budget cards: brass needs attention, rose is late
 const STATUS: Record<GoalStatus, StatusStyle> = {
-  ON_TRACK: { label: 'On track', tone: 'text-sky', dot: 'bg-sky', ring: 'sky' },
-  FUNDED: { label: 'Funded', tone: 'text-sky', dot: 'bg-sky', ring: 'sky' },
-  BEHIND: { label: 'Behind', tone: 'text-iris', dot: 'bg-iris', ring: 'iris' },
-  OVERDUE: { label: 'Overdue', tone: 'text-rose', dot: 'bg-rose', ring: 'rose' },
-  NOT_STARTED: { label: 'Not started', tone: 'text-ink-muted', dot: 'bg-ink-muted', ring: 'sky' },
+  ON_TRACK: { label: 'On track', tone: 'text-sky', dot: 'bg-sky' },
+  FUNDED: { label: 'Funded', tone: 'text-sky', dot: 'bg-sky' },
+  BEHIND: { label: 'Behind', tone: 'text-brass', dot: 'bg-gold' },
+  OVERDUE: { label: 'Overdue', tone: 'text-rose', dot: 'bg-rose' },
+  NOT_STARTED: { label: 'Not started', tone: 'text-ink-muted', dot: 'bg-ink-muted' },
 };
 
 const MONTH_ONLY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long' });
@@ -42,7 +42,9 @@ const paceText = (goal: FrontendSavingsGoal): string => {
   const by = `by ${monthLabel(goal.targetMonth)}`;
   switch (goal.status) {
     case 'FUNDED':
-      return Number(goal.spent) > 0 ? `$${goal.balance} left to spend` : `Reached ${by}`;
+      return Number(goal.spent) > 0
+        ? `${formatMoney(goal.balance)} left to spend`
+        : `Reached ${by}`;
     case 'OVERDUE':
       return `Was due ${monthLabel(goal.targetMonth)}`;
     case 'NOT_STARTED':
@@ -50,7 +52,7 @@ const paceText = (goal: FrontendSavingsGoal): string => {
     case 'BEHIND':
       return `Behind, raised to catch up ${by}`;
     default:
-      return `$${goal.contributedThisMonth} put aside, ${goal.monthsLeft} ${goal.monthsLeft === 1 ? 'month' : 'months'} left`;
+      return `${formatMoney(goal.contributedThisMonth)} put aside, ${goal.monthsLeft} ${goal.monthsLeft === 1 ? 'month' : 'months'} left`;
   }
 };
 
@@ -67,11 +69,6 @@ const NEW_CATEGORY = '__new__';
 /** same cap the service enforces on the target month */
 const MAX_MONTHS_OUT = 120;
 
-// same field styling as the "Add a budget" form on the limits screen
-const LABEL_CLASS =
-  'text-ink-muted mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase';
-const FIELD_CLASS = 'bg-paper-raised rounded-[9px]';
-
 /**
  * Rough monthly amount for the form preview: an even split from this month to
  * the target month. The card shows the exact figure (with rounding and past
@@ -83,7 +80,7 @@ const previewText = (draft: Draft, month: number): string | null => {
   if (!draft.targetMonth || !(target > 0) || starting >= target) return null;
   const months = monthsBetween(month, draft.targetMonth) + 1;
   if (months < 1) return null;
-  const perMonth = MONEY.format((target - starting) / months);
+  const perMonth = formatMoney((target - starting) / months);
   return months === 1
     ? `Save ${perMonth} this month`
     : `About ${perMonth} a month for ${months} months`;
@@ -117,12 +114,9 @@ const GoalForm = ({
     <form onSubmit={onSubmit} className="flex flex-col items-stretch gap-2.5">
       {isNew && (
         <div>
-          <label htmlFor={`${idPrefix}-goal-category`} className={LABEL_CLASS}>
-            Category
-          </label>
+          <Label htmlFor={`${idPrefix}-goal-category`}>Category</Label>
           <Select
             id={`${idPrefix}-goal-category`}
-            className={FIELD_CLASS}
             value={draft.categoryId}
             onChange={(e) => onChange({ ...draft, categoryId: e.target.value })}
           >
@@ -136,7 +130,7 @@ const GoalForm = ({
           {draft.categoryId === NEW_CATEGORY && (
             <Input
               aria-label="New category name"
-              className={cn(FIELD_CLASS, 'mt-2')}
+              className="mt-2"
               placeholder="Trip to Japan"
               maxLength={60}
               value={draft.newCategoryName}
@@ -151,12 +145,10 @@ const GoalForm = ({
         </div>
       )}
       <div>
-        <label htmlFor={`${idPrefix}-goal-target`} className={LABEL_CLASS}>
-          Target amount
-        </label>
+        <Label htmlFor={`${idPrefix}-goal-target`}>Target amount</Label>
         <Input
           id={`${idPrefix}-goal-target`}
-          className={cn(FIELD_CLASS, 'font-mono')}
+          className="font-money"
           type="number"
           step="0.01"
           min="0.01"
@@ -169,16 +161,13 @@ const GoalForm = ({
         />
       </div>
       <div>
-        <span className={LABEL_CLASS}>
+        <span className="text-ink mb-1.5 block text-sm font-medium">
           Reach it by
           {draft.targetMonth !== null && (
-            <span className="text-ink tracking-normal normal-case">
-              {' '}
-              · {monthLabel(draft.targetMonth)}
-            </span>
+            <span className="text-ink-muted font-normal"> {monthLabel(draft.targetMonth)}</span>
           )}
         </span>
-        <div className="border-line bg-paper-raised rounded-[9px] border px-3 pt-1 pb-3">
+        <div className="border-line bg-paper-raised rounded-[10px] border px-3 pt-1 pb-3">
           <MonthPicker
             label="Reach it by"
             value={draft.targetMonth}
@@ -189,12 +178,12 @@ const GoalForm = ({
         </div>
       </div>
       <div>
-        <label htmlFor={`${idPrefix}-goal-starting`} className={LABEL_CLASS}>
+        <Label htmlFor={`${idPrefix}-goal-starting`}>
           {zeroBased ? 'Already saved in off-budget accounts' : 'Already saved'}
-        </label>
+        </Label>
         <Input
           id={`${idPrefix}-goal-starting`}
-          className={cn(FIELD_CLASS, 'font-mono')}
+          className="font-money"
           type="number"
           step="0.01"
           min="0"
@@ -210,26 +199,13 @@ const GoalForm = ({
           </p>
         )}
       </div>
-      {preview && <p className="text-iris text-[12.5px] font-semibold">{preview}</p>}
-      {error && (
-        <p className="text-rose text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {preview && <p className="text-iris text-xs font-semibold">{preview}</p>}
+      {error && <FormError>{error}</FormError>}
       <div className="flex gap-2.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="border-line text-ink bg-paper-raised flex-1 rounded-full border py-2.5 text-[14px] font-medium"
-        >
+        <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">
           Cancel
-        </button>
-        <Button
-          type="submit"
-          icon={Check}
-          loading={pending}
-          className="flex-[1.3] justify-center py-2.5"
-        >
+        </Button>
+        <Button type="submit" icon={Check} loading={pending} className="flex-[1.3]">
           {isNew ? 'Add goal' : 'Save goal'}
         </Button>
       </div>
@@ -354,23 +330,25 @@ export const SavingsGoalsSection = ({
       className="mt-8 scroll-mt-6"
       aria-labelledby="savings-goals-heading"
     >
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <h2 id="savings-goals-heading" className="font-display text-lg font-semibold">
           Savings goals
         </h2>
+        {goals.length > 0 && draft === null && (
+          <Button type="button" variant="secondary" icon={Plus} onClick={openNew}>
+            New goal
+          </Button>
+        )}
       </div>
 
       {goals.length > 0 && (
-        <div className="border-line bg-paper-raised mt-4.5 rounded-[18px] border p-5.5">
+        <div className="border-line bg-paper-raised mt-4.5 rounded-2xl border p-5.5">
           <div className="flex items-baseline justify-between gap-2.5">
-            <span className="text-ink-muted text-[11px] tracking-[0.08em] uppercase">
-              All {goals.length} goal{goals.length === 1 ? '' : 's'} · {monthOnly(month)}
+            <span className="text-ink-muted text-xs">
+              All {goals.length} goal{goals.length === 1 ? '' : 's'}, {monthOnly(month)}
             </span>
             <span
-              className={cn(
-                'flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.04em] uppercase',
-                summaryStatus.tone,
-              )}
+              className={cn('flex items-center gap-1.5 text-xs font-semibold', summaryStatus.tone)}
             >
               <span className={cn('size-1.5 rounded-full', summaryStatus.dot)} />
               {summaryStatus.label}
@@ -378,11 +356,11 @@ export const SavingsGoalsSection = ({
           </div>
           <div className={cn('font-display mt-2 text-xl font-semibold', summaryStatus.tone)}>
             {totalNeed > 0
-              ? `Save ${money(totalNeed)} this month`
+              ? `Save ${formatMoney(totalNeed)} this month`
               : 'Nothing more to save this month'}
           </div>
-          <div className="text-ink-muted mt-1.5 font-mono text-[13px] tabular-nums">
-            {money(totalContributed)} of {money(totalNeed)} put aside
+          <div className="text-ink-muted mt-1.5 font-mono text-sm tabular-nums">
+            {formatMoney(totalContributed)} of {formatMoney(totalNeed)} put aside
           </div>
           <div className="bg-paper-sunk mt-3 flex h-1.75 overflow-hidden rounded-full">
             <span
@@ -396,56 +374,51 @@ export const SavingsGoalsSection = ({
                 <li
                   key={goal.id}
                   data-testid={`goal-${goal.categoryName}`}
-                  className="border-line flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t py-2.5 text-[13px]"
+                  className="border-line flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t py-2.5 text-sm"
                 >
                   <span className="min-w-0">
                     <span className="font-medium">{goal.categoryName}</span>
-                    <span className="text-ink-muted font-mono text-[12px] tabular-nums">
+                    <span className="text-ink-muted font-mono text-xs tabular-nums">
                       {' '}
-                      ${goal.saved} of ${goal.targetAmount} by {monthLabel(goal.targetMonth)}
+                      {formatMoney(goal.saved)} of {formatMoney(goal.targetAmount)} by{' '}
+                      {monthLabel(goal.targetMonth)}
                     </span>
-                    <span className={cn('text-[12px]', STATUS[goal.status].tone)}>
-                      {' '}
-                      · {STATUS[goal.status].label}
+                    <span className={cn('ml-2 text-xs font-semibold', STATUS[goal.status].tone)}>
+                      {STATUS[goal.status].label}
                     </span>
                   </span>
-                  <span className="ml-auto flex shrink-0 items-center gap-3">
-                    <button
-                      type="button"
+                  <span className="ml-auto flex shrink-0 items-center gap-1">
+                    <RowAction
+                      icon={Pencil}
                       onClick={() => openEdit(goal)}
-                      className="text-ink-muted hover:text-iris inline-flex items-center gap-1 text-xs"
                       aria-label={`Edit ${goal.categoryName} goal`}
                     >
-                      <Pencil size={14} />
                       Edit
-                    </button>
+                    </RowAction>
                     {goal.status === 'FUNDED' && (
-                      <button
-                        type="button"
+                      <RowAction
+                        icon={Archive}
                         onClick={() => archive(goal)}
-                        className="text-ink-muted hover:text-iris inline-flex items-center gap-1 text-xs"
                         aria-label={`Archive ${goal.categoryName} goal`}
                       >
-                        <Archive size={14} />
                         Archive
-                      </button>
+                      </RowAction>
                     )}
-                    <button
-                      type="button"
+                    <RowAction
+                      icon={Trash2}
+                      danger
                       onClick={() => setConfirmDelete(goal)}
-                      className="text-ink-muted hover:text-rose inline-flex items-center gap-1 text-xs"
                       aria-label={`Remove ${goal.categoryName} goal`}
                     >
-                      <Trash2 size={14} />
                       Remove
-                    </button>
+                    </RowAction>
                   </span>
                 </li>
               ))}
             </ul>
           )}
           <div className={cn('bg-line h-px', zeroBased ? 'mb-3.5' : 'my-3.5')} />
-          <p className="text-ink-muted text-[12.5px] leading-snug">{modeHint}</p>
+          <p className="text-ink-muted text-xs leading-snug">{modeHint}</p>
         </div>
       )}
 
@@ -490,10 +463,7 @@ export const SavingsGoalsSection = ({
                   </>
                 ) : (
                   <>
-                    <BudgetRing
-                      fraction={target > 0 ? Math.max(saved / target, 0) : 0}
-                      tone={status.ring}
-                    />
+                    <Coin level={target > 0 ? saved / target : 0} size={72} />
                     <div className="min-w-0 flex-1">
                       {/* Stretched link, same as the budget cards: a click
                           anywhere opens the goal category's transactions. The
@@ -518,42 +488,37 @@ export const SavingsGoalsSection = ({
                           'Funded'
                         )}
                       </div>
-                      <div className="text-ink-muted mt-1 font-mono text-[12.5px] tabular-nums">
-                        ${saved.toFixed(2)} of ${target.toFixed(2)}
-                        {spent > 0 && ` · spent $${spent.toFixed(2)}`}
+                      <div className="text-ink-muted mt-1 font-mono text-xs tabular-nums">
+                        {formatMoney(saved)} of {formatMoney(target)}
+                        {spent > 0 && `, ${formatMoney(spent)} spent`}
                       </div>
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                         <span className="text-ink-muted min-w-0 text-xs">{paceText(goal)}</span>
-                        <span className="relative z-10 ml-auto flex shrink-0 items-center gap-3">
-                          <button
-                            type="button"
+                        <span className="relative z-10 ml-auto flex shrink-0 items-center gap-1">
+                          <RowAction
+                            icon={Pencil}
                             onClick={() => openEdit(goal)}
-                            className="text-ink-muted hover:text-iris inline-flex items-center gap-1 text-xs"
                             aria-label={`Edit ${goal.categoryName} goal`}
                           >
-                            <Pencil size={14} />
                             Edit
-                          </button>
+                          </RowAction>
                           {goal.status === 'FUNDED' && (
-                            <button
-                              type="button"
+                            <RowAction
+                              icon={Archive}
                               onClick={() => archive(goal)}
-                              className="text-ink-muted hover:text-iris inline-flex items-center gap-1 text-xs"
                               aria-label={`Archive ${goal.categoryName} goal`}
                             >
-                              <Archive size={14} />
                               Archive
-                            </button>
+                            </RowAction>
                           )}
-                          <button
-                            type="button"
+                          <RowAction
+                            icon={Trash2}
+                            danger
                             onClick={() => setConfirmDelete(goal)}
-                            className="text-ink-muted hover:text-rose inline-flex items-center gap-1 text-xs"
                             aria-label={`Remove ${goal.categoryName} goal`}
                           >
-                            <Trash2 size={14} />
                             Remove
-                          </button>
+                          </RowAction>
                         </span>
                       </div>
                     </div>
@@ -565,10 +530,9 @@ export const SavingsGoalsSection = ({
         </div>
       )}
 
-      {goals.length === 0 && <p className="text-ink-muted mt-4.5 text-sm">No savings goals yet.</p>}
-
-      <div className="border-line bg-iris-soft mt-3 rounded-[18px] border border-dashed p-4">
-        {draft !== null && draft.goalId === null ? (
+      {draft !== null && draft.goalId === null ? (
+        <div className="border-line bg-paper-raised mt-4 max-w-xl rounded-2xl border p-5">
+          <h3 className="font-display mb-3 text-base font-semibold">New savings goal</h3>
           <GoalForm
             draft={draft}
             onChange={setDraft}
@@ -580,23 +544,20 @@ export const SavingsGoalsSection = ({
             onCancel={() => setDraft(null)}
             onSubmit={submit}
           />
-        ) : (
-          <>
-            <div className="font-display text-[16.5px] font-semibold">Add a savings goal</div>
-            <p className="text-ink-muted mt-1.5 text-[12.5px] leading-snug">
-              Pick an amount and a month. You&apos;ll see how much to put aside each month to get
-              there.
-            </p>
-            <button
-              type="button"
-              onClick={openNew}
-              className="bg-iris text-paper-raised mt-3.5 block w-full rounded-full py-3 text-[14px] font-semibold"
-            >
-              New goal
-            </button>
-          </>
-        )}
-      </div>
+        </div>
+      ) : (
+        goals.length === 0 && (
+          <EmptyState
+            title="No savings goals yet"
+            description="Pick an amount and a month. You'll see how much to put aside each month to get there."
+            action={
+              <Button type="button" onClick={openNew}>
+                New goal
+              </Button>
+            }
+          />
+        )
+      )}
 
       <ConfirmDialog
         open={confirmDelete !== null}
@@ -634,10 +595,10 @@ export const SavingsGoalsShortcut = ({
     <a
       href="#savings-goals"
       data-testid="savings-goals-shortcut"
-      className="border-line bg-paper-raised hover:border-iris mt-4 flex items-center gap-3 rounded-[14px] border px-4 py-3 transition-colors"
+      className="border-line bg-paper-raised hover:border-iris mt-4 flex items-center gap-3 rounded-2xl border px-4 py-3 transition-colors"
     >
       <Goal size={18} className="text-iris shrink-0" />
-      <span className="min-w-0 flex-1 text-[13px] leading-snug">
+      <span className="min-w-0 flex-1 text-sm leading-snug">
         {goals.length === 0 ? (
           <span className="text-ink-muted">Saving for something? Set a savings goal.</span>
         ) : (
@@ -647,14 +608,14 @@ export const SavingsGoalsShortcut = ({
             </span>
             <span className="text-ink-muted">
               {needCents > 0
-                ? ` · save ${money(needCents / 100)} this month, ${money(savedCents / 100)} so far`
-                : ' · nothing more to save this month'}
+                ? `, save ${formatMoney(needCents / 100)} this month, ${formatMoney(savedCents / 100)} so far`
+                : ', nothing more to save this month'}
             </span>
-            {behind > 0 && <span className="text-iris"> · {behind} behind</span>}
+            {behind > 0 && <span className="text-brass">, {behind} behind</span>}
           </>
         )}
       </span>
-      <span className="text-iris shrink-0 text-[12.5px] font-semibold">
+      <span className="text-iris shrink-0 text-xs font-semibold">
         {goals.length === 0 ? 'Add goal' : 'View goals'}
       </span>
     </a>

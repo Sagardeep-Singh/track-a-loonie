@@ -5,6 +5,7 @@ import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/field';
 import { fromDateKey, toDateKey, todayDateKey } from '@/lib/date';
+import { choiceClass } from '@/lib/ui/choice';
 
 type Preset = 'WEEK' | 'MONTH' | 'SIX_MONTHS' | 'CUSTOM';
 
@@ -69,11 +70,8 @@ export const MatchTransfersDialog = ({
             key={value}
             type="button"
             onClick={() => setPreset(value)}
-            className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium ${
-              preset === value
-                ? 'bg-ink text-paper-raised border-ink'
-                : 'border-line text-ink bg-paper-raised'
-            }`}
+            aria-pressed={preset === value}
+            className={choiceClass(preset === value)}
           >
             {label}
           </button>

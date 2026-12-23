@@ -19,18 +19,18 @@ export const UnverifiedEmailBanner = (): React.ReactElement => {
     setNotice(
       result.status === 429
         ? 'Please wait a bit before requesting another email.'
-        : "Couldn't send the email — try again shortly.",
+        : "Couldn't send the email. Try again shortly.",
     );
   };
 
   return (
     <div
-      className="bg-sky-soft text-sky mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-[13px]"
+      className="bg-sky-soft text-sky mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-sm"
       role="status"
     >
       <span>Verify your email to secure your account.</span>
       {status === 'sent' ? (
-        <span className="font-medium">Email sent — check your inbox.</span>
+        <span className="font-medium">Email sent. Check your inbox.</span>
       ) : (
         <button
           type="button"

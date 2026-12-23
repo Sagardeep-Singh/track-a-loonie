@@ -35,17 +35,17 @@ export const Modal = ({
       onClose={onClose}
       onCancel={onClose}
       className={cn(
-        'border-line bg-paper-raised text-ink w-full max-w-md rounded-2xl border p-6 backdrop:bg-transparent',
+        'border-line bg-paper-raised text-ink w-full max-w-md rounded-2xl border p-6 backdrop:bg-black/40',
         className,
       )}
     >
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="font-display text-lg font-semibold">{title}</h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="text-ink-muted hover:text-ink"
+          className="text-ink-muted hover:text-ink -mr-3 flex size-11 shrink-0 items-center justify-center rounded-full"
         >
           <X size={18} />
         </button>

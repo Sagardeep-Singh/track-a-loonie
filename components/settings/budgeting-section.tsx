@@ -9,6 +9,7 @@ import { writeBudgetModeCookie } from '@/lib/budget-mode-cookie';
 import { patchJSON } from '@/lib/api-client';
 import type { FrontendAccount } from '@/lib/services/accounts';
 import type { BudgetMode, FrontendBudgetSettings } from '@/lib/services/zeroBased';
+import { FormError } from '@/components/ui/field';
 
 const MODE_LABELS: Record<BudgetMode, string> = {
   LIMITS: 'Spending limits',
@@ -103,11 +104,11 @@ export const BudgetingSection = ({
 
   return (
     <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-[15px] font-semibold">Budgeting</h2>
+      <h2 className="font-display text-base font-semibold">Budgeting</h2>
       <div className="flex items-center gap-5 py-3.5">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">Style</div>
-          <div className="text-ink-muted mt-0.5 text-[12.5px]">
+          <div className="text-ink-muted mt-0.5 text-xs">
             {mode === 'ZERO_BASED'
               ? 'Assign every dollar you have to a category. Switching back keeps your assignments.'
               : 'A monthly limit per category. Switching keeps your limits.'}
@@ -133,7 +134,7 @@ export const BudgetingSection = ({
       <div className="border-line flex items-center gap-5 border-t py-3.5">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">Reimbursements</div>
-          <div className="text-ink-muted mt-0.5 text-[12.5px]">
+          <div className="text-ink-muted mt-0.5 text-xs">
             {inExpenseMonth
               ? 'Taken off the expense they pay back, in that month. Past months can change.'
               : 'Count as income when the money arrives. Expenses stay in full in the month you spent.'}
@@ -158,13 +159,13 @@ export const BudgetingSection = ({
 
       {confirming && (
         <div className="border-line bg-paper mt-1 rounded-xl border p-4">
-          <p className="text-[13.5px] leading-snug">
+          <p className="text-sm leading-snug">
             Pick the accounts whose money you want to budget. Their balances become Ready to Assign,
             and you give every dollar a job. Off-budget accounts, like long-term savings, are still
             tracked everywhere else.
           </p>
           {accounts.length === 0 ? (
-            <p className="text-ink-muted mt-3 text-[12.5px]">
+            <p className="text-ink-muted mt-3 text-xs">
               You don&rsquo;t have any accounts yet. Add one to see money to assign.
             </p>
           ) : (
@@ -181,7 +182,7 @@ export const BudgetingSection = ({
                       }
                     />
                     <span className="min-w-0 flex-1 truncate">{a.name}</span>
-                    <span className="text-ink-muted font-mono text-[12.5px] tabular-nums">
+                    <span className="text-ink-muted font-mono text-xs tabular-nums">
                       ${a.balance}
                     </span>
                   </label>
@@ -205,11 +206,7 @@ export const BudgetingSection = ({
         </div>
       )}
 
-      {error && (
-        <p className="text-rose mt-2 text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError className="mt-2">{error}</FormError>}
     </div>
   );
 };

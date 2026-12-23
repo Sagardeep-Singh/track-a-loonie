@@ -136,14 +136,12 @@ export const BottomSheet = ({
             <span className="bg-line h-1.5 w-10 rounded-full" />
           </div>
           <div className="mb-4 flex items-center justify-between">
-            <span className="text-ink-muted text-[11px] font-semibold tracking-[0.1em] uppercase">
-              {title}
-            </span>
+            <h2 className="font-display text-lg font-semibold">{title}</h2>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="text-ink-muted focus-visible:ring-iris rounded focus-visible:ring-2 focus-visible:outline-none"
+              className="text-ink-muted hover:text-ink focus-visible:ring-iris -mr-3 flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
             >
               <X size={18} />
             </button>

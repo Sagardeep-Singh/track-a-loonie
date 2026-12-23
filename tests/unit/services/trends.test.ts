@@ -169,7 +169,7 @@ describe('getSpendingTrends', () => {
     expect(feb.income).toBe(0);
   });
 
-  it('folds categories past the 6-slot cap into "Other" with a stable color set', async () => {
+  it('folds categories past the 6-slot cap into "Everything else" with a stable color set', async () => {
     const feb = (day: number) => new Date(Date.UTC(2026, 1, day));
     const categories = Array.from({ length: 8 }, (_, i) => ({ id: `cat-${i}`, name: `Cat ${i}` }));
     prismaMock.transaction.findMany.mockResolvedValue(
@@ -188,7 +188,7 @@ describe('getSpendingTrends', () => {
     const result = await getSpendingTrends('user-1', { month: 202602, range: 3 });
 
     expect(result.categories).toHaveLength(7);
-    expect(result.categories[6].categoryName).toBe('Other');
+    expect(result.categories[6].categoryName).toBe('Everything else');
     expect(result.categories.slice(0, 6).map((c) => c.categoryName)).toEqual([
       'Cat 0',
       'Cat 1',

@@ -10,7 +10,7 @@ const newPasswordField = z
   .string()
   .min(MIN_PASSWORD_LENGTH, `New password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
   .refine((value) => new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES, {
-    message: `New password is too long (${MAX_PASSWORD_BYTES} bytes max — accented or emoji characters count for more than one).`,
+    message: `New password is too long (${MAX_PASSWORD_BYTES} bytes max, accented or emoji characters count for more than one).`,
   });
 
 export const changePasswordSchema = z.object({

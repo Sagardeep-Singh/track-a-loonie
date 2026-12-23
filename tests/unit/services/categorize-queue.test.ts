@@ -3,13 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
     categoryRule: { findMany: vi.fn() },
-    transaction: { findMany: vi.fn() },
+    transaction: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
   },
 }));
 
 vi.mock('@/lib/db/prisma', () => ({ prisma: prismaMock }));
 
-const { getCategorizeQueue, getCategorizeQueueStats } = await import('@/lib/services/categorize');
+const {
+  getCategorizeProgress,
+  getCategorizeQueue,
+  getCategorizeQueueStats,
+  getFrequentCategoryIds,
+} = await import('@/lib/services/categorize');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -52,7 +57,7 @@ describe('getCategorizeQueue', () => {
       {
         id: 't1',
         payee: 'Whole Foods #12',
-        meta: 'Checking · 2026-03-05',
+        meta: 'Checking, Thu, Mar 5',
         amount: '42.50',
         type: 'EXPENSE',
         suggestedCategoryId: 'cat-1',
@@ -62,7 +67,7 @@ describe('getCategorizeQueue', () => {
       {
         id: 't2',
         payee: 'Mystery Charge',
-        meta: 'Checking · 2026-03-06',
+        meta: 'Checking, Fri, Mar 6',
         amount: '10.00',
         type: 'INCOME',
         suggestedCategoryId: null,
@@ -224,5 +229,40 @@ describe('getCategorizeQueueStats', () => {
         where: expect.objectContaining({ userId: 'user-2' }),
       }),
     );
+  });
+});
+
+describe('getCategorizeProgress', () => {
+  it('leaves transfers and card payments out of both numbers', async () => {
+    prismaMock.transaction.count.mockResolvedValueOnce(20).mockResolvedValueOnce(6);
+
+    expect(await getCategorizeProgress('user-1')).toEqual({ categorizedCount: 14, totalCount: 20 });
+
+    for (const [args] of prismaMock.transaction.count.mock.calls) {
+      expect(args.where).toMatchObject({ userId: 'user-1', isTransfer: false, isPayment: false });
+    }
+  });
+});
+
+describe('getFrequentCategoryIds', () => {
+  it('returns the most used categories of this user, most used first', async () => {
+    prismaMock.transaction.groupBy.mockResolvedValue([
+      { categoryId: 'groceries', _count: { categoryId: 9 } },
+      { categoryId: 'dining', _count: { categoryId: 4 } },
+    ]);
+
+    expect(await getFrequentCategoryIds('user-1')).toEqual(['groceries', 'dining']);
+    expect(prismaMock.transaction.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'user-1', categoryId: { not: null } },
+        orderBy: { _count: { categoryId: 'desc' } },
+        take: 4,
+      }),
+    );
+  });
+
+  it('returns nothing for a user who has categorized nothing', async () => {
+    prismaMock.transaction.groupBy.mockResolvedValue([]);
+    expect(await getFrequentCategoryIds('user-1')).toEqual([]);
   });
 });

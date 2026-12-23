@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { deleteJSON, patchJSON, postJSON, putJSON } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/field';
+import { FormError, Input, Label } from '@/components/ui/field';
 import { pillOption } from '@/components/settings/pills';
 import { PillGroup, PillHighlight } from '@/components/settings/pill-group';
 import { AiDisclosureModal } from '@/components/settings/ai-disclosure-modal';
@@ -280,8 +280,8 @@ export const AiCategorizationSection = ({
   if (!settings.available) {
     return (
       <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-[15px] font-semibold">AI categorization</h2>
-        <p className="text-ink-muted mt-3 text-[13.5px]">
+        <h2 className="font-display text-base font-semibold">AI categorization</h2>
+        <p className="text-ink-muted mt-3 text-sm">
           AI suggestions aren&rsquo;t available on this deployment.
         </p>
       </div>
@@ -290,8 +290,8 @@ export const AiCategorizationSection = ({
 
   return (
     <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-[15px] font-semibold">AI categorization</h2>
-      <p className="text-ink-muted mt-1 text-[12.5px]">
+      <h2 className="font-display text-base font-semibold">AI categorization</h2>
+      <p className="text-ink-muted mt-1 text-xs">
         Bring your own Anthropic or OpenAI key to get on-demand category suggestions in the
         Categorize queue for transactions no rule matches.
       </p>
@@ -300,7 +300,7 @@ export const AiCategorizationSection = ({
       <div className="ledger-row flex items-center gap-5 py-3.5">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">Provider</div>
-          <div className="text-ink-muted mt-0.5 text-[12.5px]">
+          <div className="text-ink-muted mt-0.5 text-xs">
             Saving a new provider replaces any existing key
           </div>
         </div>
@@ -333,10 +333,10 @@ export const AiCategorizationSection = ({
           placeholder={settings.configured ? (settings.maskedKey ?? undefined) : 'sk-...'}
         />
         {settings.configured && (
-          <p className="text-ink-muted mt-1.5 text-[12.5px]">
+          <p className="text-ink-muted mt-1.5 text-xs">
             {settings.verified
               ? `${PROVIDER_LABELS[settings.provider!]} key saved and verified.`
-              : `${PROVIDER_LABELS[settings.provider!]} key saved — not yet verified (the provider was unreachable at save time).`}
+              : `${PROVIDER_LABELS[settings.provider!]} key saved but not verified yet (the provider was unreachable at the time).`}
           </p>
         )}
         <div className="mt-3 flex gap-2.5">
@@ -356,17 +356,13 @@ export const AiCategorizationSection = ({
         </div>
       </div>
 
-      {notice && (
-        <p className="bg-rose-soft text-rose mt-1 rounded-lg px-3 py-2 text-[13px]" role="alert">
-          {notice}
-        </p>
-      )}
+      {notice && <FormError className="mt-1">{notice}</FormError>}
       {warning && (
         // Informational, not an error (the Q1 outage-tolerant "saved, unverified"
         // state) — ink-muted on a neutral border, deliberately not the rose
         // error treatment. This codebase's palette has no amber/warning token.
         <p
-          className="border-line text-ink-muted mt-1 rounded-lg border px-3 py-2 text-[13px]"
+          className="border-line text-ink-muted mt-1 rounded-lg border px-3 py-2 text-sm"
           role="status"
         >
           {warning}
@@ -407,7 +403,7 @@ export const AiCategorizationSection = ({
                   </option>
                 ))}
               </select>
-              <p className="text-ink-muted mt-1.5 text-[12.5px]" id="ai-model-hint">
+              <p className="text-ink-muted mt-1.5 text-xs" id="ai-model-hint">
                 Used for every suggestion. The list comes from{' '}
                 {PROVIDER_LABELS[settings.provider ?? provider]} and is refreshed each time you open
                 Settings.
@@ -418,7 +414,7 @@ export const AiCategorizationSection = ({
               {/* Informational, not an error: a list we could not load is not
                   the user's mistake. Same muted treatment as `warning`. */}
               <p
-                className="border-line text-ink-muted mt-1 rounded-lg border px-3 py-2 text-[13px]"
+                className="border-line text-ink-muted mt-1 rounded-lg border px-3 py-2 text-sm"
                 role="status"
               >
                 {modelState.message}
@@ -439,19 +435,12 @@ export const AiCategorizationSection = ({
                   <option value={storedModelId}>{storedModelId}</option>
                 </select>
               )}
-              <p className="text-ink-muted mt-1.5 text-[12.5px]" id="ai-model-hint">
+              <p className="text-ink-muted mt-1.5 text-xs" id="ai-model-hint">
                 Reopen Settings to try loading the list again.
               </p>
             </>
           )}
-          {modelNotice && (
-            <p
-              className="bg-rose-soft text-rose mt-1.5 rounded-lg px-3 py-2 text-[13px]"
-              role="alert"
-            >
-              {modelNotice}
-            </p>
-          )}
+          {modelNotice && <FormError className="mt-1.5">{modelNotice}</FormError>}
         </div>
       )}
 
@@ -465,7 +454,7 @@ export const AiCategorizationSection = ({
             <div className={cn('text-sm font-medium', !settings.configured && 'text-ink-muted')}>
               Include the transaction note
             </div>
-            <div className="text-ink-muted mt-0.5 text-[12.5px]">
+            <div className="text-ink-muted mt-0.5 text-xs">
               Sent to {PROVIDER_LABELS[provider]} only for the transaction you suggest on
             </div>
           </div>
@@ -499,7 +488,7 @@ export const AiCategorizationSection = ({
             <div className={cn('text-sm font-medium', !settings.configured && 'text-ink-muted')}>
               Include the amount
             </div>
-            <div className="text-ink-muted mt-0.5 text-[12.5px]">Off by default</div>
+            <div className="text-ink-muted mt-0.5 text-xs">Off by default</div>
           </div>
           <button
             type="button"
@@ -527,7 +516,7 @@ export const AiCategorizationSection = ({
           </button>
         </div>
         {!settings.configured && (
-          <p className="text-ink-muted mt-1 text-[12.5px]" id="ai-toggles-disabled-hint">
+          <p className="text-ink-muted mt-1 text-xs" id="ai-toggles-disabled-hint">
             Save an API key to turn these on.
           </p>
         )}

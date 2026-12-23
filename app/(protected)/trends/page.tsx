@@ -1,9 +1,10 @@
-import Link from 'next/link';
+import { ButtonLink } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { getServerAuthSession } from '@/lib/auth/session';
 import { getSpendingTrends, type TrendsRange } from '@/lib/services/trends';
 import { ScreenHeader } from '@/components/nav/screen-header';
 import { PeriodPopover } from '@/components/dashboard/period-popover';
-import { RangePopover } from '@/components/trends/range-popover';
+import { RangeTabs } from '@/components/trends/range-tabs';
 import { SpendingHeadline } from '@/components/trends/spending-headline';
 import { SpendingLineChart } from '@/components/trends/spending-line-chart';
 import { CategoryBreakdownBar } from '@/components/trends/category-breakdown-bar';
@@ -68,8 +69,8 @@ const TrendsPage = async ({
       );
   const rangeEndLabel = DAY_MONTH_YEAR_FORMAT.format(rangeEndDate);
   const subtitle = lastMonthInProgress
-    ? `${rangeStartLabel} – ${rangeEndLabel} · ${MONTH_NAME_FORMAT.format(monthStartDate(lastMonth))} still in progress`
-    : `${rangeStartLabel} – ${rangeEndLabel}`;
+    ? `${rangeStartLabel} to ${rangeEndLabel}, ${MONTH_NAME_FORMAT.format(monthStartDate(lastMonth))} still in progress`
+    : `${rangeStartLabel} to ${rangeEndLabel}`;
 
   return (
     <div className="animate-[fade-up_0.3s_ease-out]">
@@ -77,54 +78,30 @@ const TrendsPage = async ({
         title="Trends"
         description={subtitle}
         periodSlot={
-          <div className="hidden items-center gap-2 lg:flex">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <PeriodPopover month={month} basePath="/trends" />
-            <RangePopover range={range} month={month} />
+            <RangeTabs range={range} month={month} />
           </div>
         }
       />
 
-      <div className="mt-3.5 lg:hidden">
-        <div className="flex items-center gap-2">
-          <PeriodPopover month={month} basePath="/trends" />
-        </div>
-        <div className="bg-paper-sunk mt-3 flex gap-1 rounded-full p-1">
-          {VALID_RANGES.map((r) => (
-            <Link
-              key={r}
-              href={`/trends?${new URLSearchParams({ ...(month ? { month: String(month) } : {}), range: String(r) }).toString()}`}
-              className={
-                r === range
-                  ? 'bg-paper-raised text-ink flex-1 rounded-full py-2.5 text-center text-[13.5px] font-semibold shadow-sm'
-                  : 'text-ink-muted flex-1 rounded-full py-2.5 text-center text-[13.5px] font-medium'
-              }
-            >
-              {r} months
-            </Link>
-          ))}
-        </div>
-      </div>
-
       {isEmpty ? (
-        <div className="border-line bg-paper-raised mt-6.5 rounded-[20px] border border-dashed p-18 text-center">
-          <div className="border-paper-sunk mx-auto h-24 w-24 rounded-full border-[10px]" />
-          <h2 className="font-display mt-6.5 text-xl font-semibold">Not enough history yet</h2>
-          <p className="text-ink-muted mx-auto mt-2 max-w-[420px] text-sm leading-relaxed text-pretty">
-            Trends need a few months of transactions to chart. Come back once you&apos;ve logged
-            some spending, or try a wider range.
-          </p>
-        </div>
+        <EmptyState
+          title="Not enough history yet"
+          description="Trends chart your months side by side. Import a few months of transactions, or try a wider range."
+          action={<ButtonLink href="/import">Import CSV</ButtonLink>}
+        />
       ) : (
         <div className="mt-6.5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.5fr_1fr]">
           <div className="flex min-w-0 flex-col gap-5">
-            <div className="border-line bg-paper-raised rounded-[18px] border p-5.5">
+            <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
               <div className="mb-4.5 flex items-baseline justify-between">
-                <h2 className="font-display text-base font-semibold">Income vs. expense</h2>
+                <h2 className="font-display text-base font-semibold">Income and spending</h2>
               </div>
               <SpendingLineChart months={data.months} />
             </div>
 
-            <div className="border-line bg-paper-raised rounded-[18px] border p-5.5">
+            <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
               <div className="mb-4.5 flex items-baseline justify-between">
                 <h2 className="font-display text-base font-semibold">By category</h2>
               </div>
@@ -138,15 +115,15 @@ const TrendsPage = async ({
           </div>
 
           <div className="flex min-w-0 flex-col gap-5">
-            <div className="border-line bg-paper-raised rounded-[18px] border p-5.5">
+            <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
               <SpendingHeadline headline={data.headline} />
             </div>
 
-            <div className="border-line bg-paper-raised rounded-[18px] border p-5.5">
+            <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
               <div className="mb-4 flex items-baseline justify-between">
-                <h2 className="font-display text-base font-semibold">Notable movers</h2>
+                <h2 className="font-display text-base font-semibold">Biggest changes</h2>
                 <span className="text-ink-muted text-xs">
-                  {data.headline.priorRangeLabel} → {data.headline.currentRangeLabel}
+                  {data.headline.currentRangeLabel} against {data.headline.priorRangeLabel}
                 </span>
               </div>
               <SpendingMovers

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FormError } from '@/components/ui/field';
 
 type ExportStatus = 'idle' | 'loading' | 'error';
 
@@ -56,8 +57,8 @@ export const ExportDataCard = (): React.ReactElement => {
 
   return (
     <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-[15px] font-semibold">Export data</h2>
-      <p className="text-ink-muted mt-1 text-[13.5px]">
+      <h2 className="font-display text-base font-semibold">Export data</h2>
+      <p className="text-ink-muted mt-1 text-sm">
         Download every account, transaction, category, budget, rule, import record, and
         reimbursement link as one JSON file.
       </p>
@@ -71,11 +72,7 @@ export const ExportDataCard = (): React.ReactElement => {
       >
         Export my data
       </Button>
-      {error && (
-        <p className="bg-rose-soft text-rose mt-3 rounded-lg px-3 py-2 text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError className="mt-3">{error}</FormError>}
       {/* Mounted unconditionally, empty until there's something to say: a
           `polite` live region that mounts for the first time already
           containing text is not reliably announced by assistive tech — it

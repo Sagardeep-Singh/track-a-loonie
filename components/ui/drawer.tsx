@@ -47,7 +47,9 @@ export const Drawer = ({
     const focusable = (): HTMLElement[] =>
       Array.from(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []);
 
-    focusable()[0]?.focus();
+    // a form names the field to start in; anything else starts at the top
+    const start = panelRef.current?.querySelector<HTMLElement>('[data-autofocus]');
+    (start ?? focusable()[0])?.focus();
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
@@ -98,19 +100,17 @@ export const Drawer = ({
           className={cn(
             // Full-screen below lg (a fixed 420px panel overflows a ~402px phone
             // viewport); unchanged right-side drawer at lg+.
-            'border-line bg-paper-raised fixed inset-0 z-40 w-full overflow-auto border-l p-7 pb-8 shadow-[-18px_0_48px_rgba(0,0,0,.16)] lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[420px]',
+            'border-line bg-paper-raised fixed inset-0 z-40 w-full overflow-auto border-l px-5 pt-4 pb-8 shadow-[-18px_0_48px_rgba(0,0,0,.16)] lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[420px] lg:px-7',
             className,
           )}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-ink-muted text-[11px] font-semibold tracking-[0.1em] uppercase">
-              {title}
-            </span>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-lg font-semibold">{title}</h2>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="text-ink-muted focus-visible:ring-iris rounded focus-visible:ring-2 focus-visible:outline-none"
+              className="text-ink-muted hover:text-ink focus-visible:ring-iris -mr-3 flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
             >
               <X size={18} />
             </button>

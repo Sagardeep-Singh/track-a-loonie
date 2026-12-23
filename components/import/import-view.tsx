@@ -6,13 +6,13 @@ import Papa from 'papaparse';
 import { Check, Eye, Upload } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Label, Select } from '@/components/ui/field';
+import { FormError, Label, Select } from '@/components/ui/field';
 import { Money } from '@/components/ui/money';
 import { isLiabilityAccountType } from '@/lib/account-types';
 import { postJSON } from '@/lib/api-client';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { categoryColorVar } from '@/lib/ui/category-color';
+import { choiceClass } from '@/lib/ui/choice';
 import {
   CSV_DATE_FORMATS,
   detectCsvDateFormat,
@@ -252,7 +252,7 @@ export const ImportView = ({
         setDuplicateBatch(body.batch as FrontendImportBatch);
         return;
       }
-      setError('Import failed.');
+      setError('Could not import this file. Try again.');
       return;
     }
     setCommitted(res.data);
@@ -309,7 +309,7 @@ export const ImportView = ({
           type="file"
           accept=".csv,text/csv"
           onChange={handleFile}
-          className="text-ink-muted file:bg-iris-soft file:text-iris mt-1 block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:px-3 file:py-1.5 file:text-sm file:font-medium"
+          className="text-ink-muted file:bg-iris-soft file:text-iris mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border-0 file:px-3 file:py-1.5 file:text-sm file:font-medium"
         />
 
         {headers.length > 0 && (
@@ -482,10 +482,8 @@ export const ImportView = ({
             <button
               type="button"
               onClick={() => setFlipSigns((v) => !v)}
-              className={cn(
-                'shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium',
-                flipSigns ? 'border-iris bg-iris-soft text-iris' : 'border-line text-ink',
-              )}
+              aria-pressed={flipSigns}
+              className={choiceClass(flipSigns)}
             >
               {flipSigns ? 'Signs flipped' : 'Flip signs'}
             </button>
@@ -493,7 +491,7 @@ export const ImportView = ({
         )}
       </Card>
 
-      {error && <p className="text-rose text-sm">{error}</p>}
+      {error && <FormError>{error}</FormError>}
 
       {preview && skippedDateLines.length > 0 && (
         <p className="bg-sky-soft text-sky rounded-lg px-4 py-3 text-sm">
@@ -509,8 +507,8 @@ export const ImportView = ({
           A file named &ldquo;{fileName}&rdquo; was already imported into this account on{' '}
           {formatDate(filenameWarning.batch.createdAt)} ({filenameWarning.batch.rowCount} rows
           {filenameWarning.rowCountMatches && ', same row count'}
-          {filenameWarning.dateRangeMatches && ', same date range'}). You can still import —
-          duplicate rows will be flagged below.
+          {filenameWarning.dateRangeMatches && ', same date range'}). You can still import.
+          Duplicate rows will be flagged below.
         </p>
       )}
 
@@ -542,7 +540,7 @@ export const ImportView = ({
           <Card className="hidden p-0 lg:block">
             <div className="flex items-center justify-between px-6 py-4">
               <div className="text-ink-muted text-sm">
-                {preview.length} row{preview.length === 1 ? '' : 's'} parsed ·{' '}
+                {preview.length} row{preview.length === 1 ? '' : 's'} read,{' '}
                 {preview.filter((r) => r.duplicate).length} possible duplicate
                 {preview.filter((r) => r.duplicate).length === 1 ? '' : 's'}
               </div>
@@ -562,6 +560,7 @@ export const ImportView = ({
               >
                 <input
                   type="checkbox"
+                  aria-label={`Import ${row.payee || row.note || `row ${i + 1}`}`}
                   checked={row.include}
                   onChange={() => toggleInclude(i)}
                   className="accent-iris h-4 w-4"
@@ -571,11 +570,13 @@ export const ImportView = ({
                     {row.payee || row.note || 'Row ' + (i + 1)}
                   </div>
                   <div className="text-ink-muted text-xs">
-                    {formatDate(row.date)} {row.duplicate && '· possible duplicate'}
+                    {formatDate(row.date)}
+                    {row.duplicate && <span className="text-brass"> Possible duplicate</span>}
                   </div>
                 </div>
                 <Money value={row.amount} tone={row.type === 'INCOME' ? 'income' : 'expense'} />
                 <Select
+                  aria-label={`Category for ${row.payee || row.note || `row ${i + 1}`}`}
                   value={row.categoryId ?? NONE}
                   onChange={(e) =>
                     overrideCategory(i, e.target.value === NONE ? null : e.target.value)
@@ -605,41 +606,35 @@ export const ImportView = ({
             <div className="mt-3 flex flex-col gap-2.5">
               {preview.map((row, i) =>
                 row.duplicate ? (
-                  <div key={i} className="border-iris/35 bg-paper-raised rounded-2xl border p-4">
-                    <span className="bg-iris-soft text-iris rounded-full px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.05em] uppercase">
+                  <div key={i} className="border-brass/40 bg-paper-raised rounded-2xl border p-4">
+                    <span className="bg-brass-soft text-brass rounded-full px-2.5 py-1 text-xs font-semibold">
                       Possible duplicate
                     </span>
-                    <div className="mt-2.5 text-[14.5px] font-semibold">
+                    <div className="mt-2.5 text-sm font-semibold">
                       {row.payee || row.note || 'Row ' + (i + 1)}
                     </div>
-                    <div className="text-ink-muted mt-1 font-mono text-[12.5px]">
-                      {formatDate(row.date)} ·{' '}
+                    <div className="text-ink-muted mt-1 font-mono text-xs">
+                      {formatDate(row.date)},{' '}
                       <Money
                         value={row.amount}
                         tone={row.type === 'INCOME' ? 'income' : 'expense'}
-                        className="text-[12.5px]"
+                        className="text-xs"
                       />
                     </div>
                     <div className="mt-3 flex gap-2">
                       <button
                         type="button"
                         onClick={() => row.include && toggleInclude(i)}
-                        className={cn(
-                          'flex-1 rounded-full py-2.5 text-[13px] font-semibold',
-                          !row.include
-                            ? 'bg-iris text-paper-raised'
-                            : 'border-line text-ink border',
-                        )}
+                        aria-pressed={!row.include}
+                        className={cn(choiceClass(!row.include), 'flex-1')}
                       >
                         Skip it
                       </button>
                       <button
                         type="button"
                         onClick={() => !row.include && toggleInclude(i)}
-                        className={cn(
-                          'flex-1 rounded-full py-2.5 text-[13px] font-medium',
-                          row.include ? 'bg-iris-soft text-iris' : 'border-line text-ink border',
-                        )}
+                        aria-pressed={row.include}
+                        className={cn(choiceClass(row.include), 'flex-1')}
                       >
                         Import anyway
                       </button>
@@ -653,7 +648,7 @@ export const ImportView = ({
                         onClick={() => toggleInclude(i)}
                         aria-label={row.include ? 'Exclude row' : 'Include row'}
                         className={cn(
-                          'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md',
+                          'relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md after:absolute after:-inset-2.5',
                           row.include ? 'bg-iris' : 'border-line border',
                         )}
                       >
@@ -663,32 +658,24 @@ export const ImportView = ({
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="min-w-0 truncate text-[14.5px] font-semibold">
+                          <span className="min-w-0 truncate text-sm font-semibold">
                             {row.payee || row.note || 'Row ' + (i + 1)}
                           </span>
                           <Money
                             value={row.amount}
                             tone={row.type === 'INCOME' ? 'income' : 'expense'}
-                            className="shrink-0 text-[14.5px]"
+                            className="shrink-0 text-sm"
                           />
                         </div>
-                        <div className="text-ink-muted mt-1 font-mono text-[12px]">
+                        <div className="text-ink-muted mt-1 font-mono text-xs">
                           {formatDate(row.date)}
                         </div>
                         <div className="mt-2">
                           <Select
+                            aria-label={`Category for ${row.payee || row.note || `row ${i + 1}`}`}
                             value={row.categoryId ?? NONE}
                             onChange={(e) =>
                               overrideCategory(i, e.target.value === NONE ? null : e.target.value)
-                            }
-                            className="w-auto rounded-full border-0 py-1.5 pr-7 pl-2.5 text-xs font-medium"
-                            style={
-                              row.categoryName
-                                ? {
-                                    background: `color-mix(in srgb, ${categoryColorVar(row.categoryName)} 20%, var(--paper-raised))`,
-                                    color: categoryColorVar(row.categoryName),
-                                  }
-                                : undefined
                             }
                           >
                             <option value={NONE}>Uncategorized</option>
@@ -710,7 +697,7 @@ export const ImportView = ({
               className="border-line bg-paper-raised fixed inset-x-0 z-20 flex items-center gap-3 border-t px-4.5 py-3"
               style={{ bottom: 'calc(60px + env(safe-area-inset-bottom))' }}
             >
-              <span className="text-ink-muted min-w-0 text-[12px] leading-tight">
+              <span className="text-ink-muted min-w-0 text-xs leading-tight">
                 {skippedCount} skipped
                 <br />
                 {skippedCount > 0 && skippedCount === skippedDuplicateCount ? 'as duplicate' : ''}
@@ -720,7 +707,7 @@ export const ImportView = ({
                 icon={Upload}
                 loading={loading}
                 disabled={preview.every((r) => !r.include)}
-                className="flex-1 justify-center py-3"
+                className="flex-1"
               >
                 Import {preview.filter((r) => r.include).length} rows
               </Button>

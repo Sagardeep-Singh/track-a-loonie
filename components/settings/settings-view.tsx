@@ -17,18 +17,13 @@ import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendBudgetSettings } from '@/lib/services/zeroBased';
 import {
   APPEARANCES,
-  PALETTES,
   getAppearanceServerSnapshot,
   getAppearanceSnapshot,
-  getPaletteServerSnapshot,
-  getPaletteSnapshot,
   savePreferences,
   subscribeToPreferences,
   type Appearance,
-  type Palette,
 } from '@/lib/preferences';
 
-const PALETTE_LABELS: Record<Palette, string> = { clay: 'Clay', cobalt: 'Cobalt', iris: 'Iris' };
 const APPEARANCE_LABELS: Record<Appearance, string> = {
   system: 'System',
   light: 'Light',
@@ -58,11 +53,6 @@ export const SettingsView = ({
   budgetSettings: FrontendBudgetSettings;
   accounts: FrontendAccount[];
 }): React.ReactElement => {
-  const palette = useSyncExternalStore(
-    subscribeToPreferences,
-    getPaletteSnapshot,
-    getPaletteServerSnapshot,
-  );
   const appearance = useSyncExternalStore(
     subscribeToPreferences,
     getAppearanceSnapshot,
@@ -72,54 +62,32 @@ export const SettingsView = ({
   return (
     <div className="mt-6.5 flex flex-col gap-4">
       <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-[15px] font-semibold">Account</h2>
+        <h2 className="font-display text-base font-semibold">Account</h2>
         <div className="ledger-row flex items-center gap-5 py-3.5">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium">Email</div>
-            <div className="text-ink-muted mt-0.5 text-[12.5px]">Signed in as</div>
+            <div className="text-ink-muted mt-0.5 text-xs">Signed in as</div>
           </div>
-          <span className="text-ink-muted shrink-0 rounded-full px-3.5 py-2 text-[13px]">
+          <span className="text-ink-muted shrink-0 rounded-[10px] px-3.5 py-2 text-sm">
             {email}
           </span>
         </div>
       </div>
 
       <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-[15px] font-semibold">Preferences</h2>
-        <div className="ledger-row flex items-center gap-5 py-3.5">
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium">Accent</div>
-            <div className="text-ink-muted mt-0.5 text-[12.5px]">
-              Track a Loonie&rsquo;s color palette
-            </div>
-          </div>
-          <PillGroup>
-            {PALETTES.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => savePreferences(p, appearance)}
-                className={pillOption(palette === p)}
-              >
-                <PillHighlight active={palette === p} />
-                <span className="relative">{PALETTE_LABELS[p]}</span>
-              </button>
-            ))}
-          </PillGroup>
-        </div>
-        <div className="flex items-center gap-5 py-3.5">
+        <h2 className="font-display text-base font-semibold">Preferences</h2>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 py-3.5">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium">Appearance</div>
-            <div className="text-ink-muted mt-0.5 text-[12.5px]">
-              Light, dark, or match your device
-            </div>
+            <div className="text-ink-muted mt-0.5 text-xs">Light, dark, or match your device</div>
           </div>
           <PillGroup>
             {APPEARANCES.map((a) => (
               <button
                 key={a}
                 type="button"
-                onClick={() => savePreferences(palette, a)}
+                aria-pressed={appearance === a}
+                onClick={() => savePreferences(a)}
                 className={pillOption(appearance === a)}
               >
                 <PillHighlight active={appearance === a} />
@@ -141,12 +109,12 @@ export const SettingsView = ({
       <AiCategorizationSection settings={aiSettings} models={aiModels} />
 
       <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-[15px] font-semibold">Change password</h2>
+        <h2 className="font-display text-base font-semibold">Change password</h2>
         {hasPassword ? (
           <ChangePasswordForm />
         ) : (
-          <p className="text-ink-muted mt-3 text-[13.5px]">
-            Your account signed in with Google — there&rsquo;s no password to change.
+          <p className="text-ink-muted mt-3 text-sm">
+            You signed in with Google, so there&rsquo;s no password to change.
           </p>
         )}
       </div>

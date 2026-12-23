@@ -9,7 +9,7 @@ export const signUpSchema = z.object({
     .string()
     .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
     .refine((value) => new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES, {
-      message: `Password is too long (${MAX_PASSWORD_BYTES} bytes max — accented or emoji characters count for more than one).`,
+      message: `Password is too long (${MAX_PASSWORD_BYTES} bytes max, accented or emoji characters count for more than one).`,
     }),
 });
 

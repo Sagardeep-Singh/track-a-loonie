@@ -124,7 +124,7 @@ export const saveAiSettings = async (
       throw error;
     }
     verifiedAt = null;
-    warning = `Key saved — not yet verified. ${PROVIDER_LABELS[input.provider]} was unreachable just now, so we'll verify it the next time you use it.`;
+    warning = `Key saved but not verified yet. ${PROVIDER_LABELS[input.provider]} was unreachable just now, so we'll verify it the next time you use it.`;
   }
 
   // Auto-pick the first entry of the list the probe just returned. `?? null` is

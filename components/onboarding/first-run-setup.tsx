@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { postJSON } from '@/lib/api-client';
-import { Button } from '@/components/ui/button';
+import { AddTransactionLink } from '@/components/transactions/add-transaction-link';
+import { Button, ButtonLink } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { FormError } from '@/components/ui/field';
 
 const Step = ({
   number,
@@ -24,7 +26,7 @@ const Step = ({
       aria-hidden="true"
       className={cn(
         'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
-        done ? 'bg-iris text-paper-raised' : 'bg-paper-sunk text-ink-muted',
+        done ? 'bg-water text-white' : 'bg-paper-sunk text-ink-muted',
       )}
     >
       {done ? <Check size={16} /> : number}
@@ -69,7 +71,7 @@ export const FirstRunSetup = ({
   return (
     <section
       aria-labelledby="first-run-setup-title"
-      className="border-line bg-paper-raised mt-6.5 rounded-[20px] border p-6.5 lg:p-8"
+      className="border-line bg-paper-raised mt-6.5 rounded-2xl border p-6.5 lg:p-8"
     >
       <h2 id="first-run-setup-title" className="font-display text-xl font-semibold">
         Get set up
@@ -80,14 +82,11 @@ export const FirstRunSetup = ({
       <ol className="mt-6">
         <Step number={1} done={hasAccount} title="Add an account">
           <p className="text-ink-muted mt-1 text-sm">
-            Add the account your money moves through, like checking or a credit card.
+            Add the account your money moves through, like chequing or a credit card.
           </p>
-          <Link
-            href="/accounts"
-            className="bg-iris text-paper-raised mt-3 inline-flex rounded-full px-4 py-2 text-sm font-semibold"
-          >
+          <ButtonLink href="/accounts" className="mt-3">
             Add an account
-          </Link>
+          </ButtonLink>
         </Step>
         <Step number={2} done={hasCategories} title="Add categories">
           <p className="text-ink-muted mt-1 text-sm">
@@ -107,27 +106,13 @@ export const FirstRunSetup = ({
               Make my own
             </Link>
           </div>
-          {error && (
-            <p role="alert" className="text-rose mt-2 text-sm">
-              {error}
-            </p>
-          )}
+          {error && <FormError className="mt-2">{error}</FormError>}
         </Step>
         <Step number={3} done={false} title="Bring in your transactions">
           {hasAccount ? (
             <div className="mt-3 flex flex-wrap gap-2.5">
-              <Link
-                href="/import"
-                className="bg-iris text-paper-raised rounded-full px-4 py-2 text-sm font-semibold"
-              >
-                Import CSV
-              </Link>
-              <Link
-                href="?overlay=add"
-                className="border-line text-ink rounded-full border px-4 py-2 text-sm"
-              >
-                Add manually
-              </Link>
+              <ButtonLink href="/import">Import CSV</ButtonLink>
+              <AddTransactionLink variant="secondary" />
             </div>
           ) : (
             <p className="text-ink-muted mt-1 text-sm">

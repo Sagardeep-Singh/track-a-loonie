@@ -12,6 +12,7 @@ import {
   DEFAULT_TRANSACTION_FILTERS,
   type TransactionFilters,
 } from '@/lib/transactions/transaction-filters';
+import { choiceClass } from '@/lib/ui/choice';
 
 const checkboxRow = 'text-ink flex items-center gap-2 text-sm';
 const checkboxInput = 'accent-iris h-4 w-4 shrink-0';
@@ -90,8 +91,10 @@ export const TransactionFiltersDialog = ({
         )}
 
         <div>
-          <Label htmlFor="filter-type">Type</Label>
-          <div id="filter-type" className="flex gap-2">
+          <span id="filter-type-label" className="text-ink mb-1.5 block text-sm font-medium">
+            Type
+          </span>
+          <div role="group" aria-labelledby="filter-type-label" className="flex gap-2">
             {(
               [
                 [null, 'All'],
@@ -103,11 +106,8 @@ export const TransactionFiltersDialog = ({
                 key={label}
                 type="button"
                 onClick={() => setDraft({ ...draft, type: value })}
-                className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium ${
-                  draft.type === value
-                    ? 'bg-ink text-paper-raised border-ink'
-                    : 'border-line text-ink bg-paper-raised'
-                }`}
+                aria-pressed={draft.type === value}
+                className={choiceClass(draft.type === value)}
               >
                 {label}
               </button>

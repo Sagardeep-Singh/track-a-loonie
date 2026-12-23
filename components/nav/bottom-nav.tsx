@@ -76,7 +76,7 @@ export const BottomNav = ({ counts }: { counts: NavCounts }): React.ReactElement
               href={item.href}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'focus-visible:outline-iris relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-[10.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
+                'focus-visible:outline-iris relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
                 active ? 'text-iris' : 'text-ink-muted',
               )}
             >
@@ -108,7 +108,7 @@ export const BottomNav = ({ counts }: { counts: NavCounts }): React.ReactElement
           type="button"
           onClick={openMore}
           aria-haspopup="dialog"
-          className="text-ink-muted focus-visible:outline-iris flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-[10.5px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-ink-muted focus-visible:outline-iris flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <MoreHorizontal size={20} />
           <span>More</span>
@@ -116,13 +116,13 @@ export const BottomNav = ({ counts }: { counts: NavCounts }): React.ReactElement
       </nav>
 
       <Modal key={`more-${dialogKey}`} open={moreOpen} onClose={closeMore} title="More">
-        <SidebarNav items={buildMoreItems()} onNavigate={closeMore} />
+        <SidebarNav items={buildMoreItems()} tone="paper" onNavigate={closeMore} />
         <form action={signOutAction} className="border-line mt-4 border-t pt-4">
           <button
             type="submit"
-            className="text-ink-muted hover:text-ink focus-visible:outline-iris inline-flex cursor-pointer items-center gap-1 rounded text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="text-ink-muted hover:text-ink focus-visible:outline-iris inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            <LogOut size={13} />
+            <LogOut size={14} />
             Sign out
           </button>
         </form>

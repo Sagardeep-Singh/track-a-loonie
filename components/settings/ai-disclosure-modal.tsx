@@ -57,12 +57,12 @@ export const AiDisclosureModal = ({
     <Modal open={open} onClose={onClose} title="Review what gets sent" className="max-w-lg">
       <p className="text-ink-muted text-sm">
         Each time you tap &ldquo;Suggest with AI,&rdquo; this is exactly what is sent to{' '}
-        {PROVIDER_LABELS[provider]} for that one transaction — nothing else, and nothing is sent
-        automatically.
+        {PROVIDER_LABELS[provider]} for that one transaction. Nothing else is sent, and nothing is
+        sent automatically.
       </p>
 
       {loadError && (
-        <p className="bg-rose-soft text-rose mt-3 rounded-lg px-3 py-2 text-[13px]" role="alert">
+        <p className="bg-rose-soft text-rose mt-3 rounded-lg px-3 py-2 text-sm" role="alert">
           Could not load the preview. Try again.
         </p>
       )}
@@ -74,7 +74,7 @@ export const AiDisclosureModal = ({
       {preview && (
         <div className="mt-4">
           {!preview.exampleFromRealTransaction && (
-            <p className="text-ink-muted mb-2 text-[12.5px] italic">
+            <p className="text-ink-muted mb-2 text-xs italic">
               Your Categorize queue is empty right now, so this is a made-up example, not one of
               your transactions.
             </p>
@@ -82,19 +82,17 @@ export const AiDisclosureModal = ({
           <dl className="border-line divide-line divide-y rounded-xl border">
             {preview.fields.map((field) => (
               <div key={field.label} className="flex justify-between gap-3 px-3.5 py-2.5">
-                <dt className="text-ink-muted text-[12.5px] font-medium">{field.label}</dt>
+                <dt className="text-ink-muted text-xs font-medium">{field.label}</dt>
                 {/* Deliberately not <Money> — this renders the literal string
                     sent in the request body, not a currency figure the user
                     reads as their balance. Wrapping it in <Money> would imply
                     a formatted, tone-colored amount when the point of this
                     panel is showing the raw bytes. */}
-                <dd className="text-ink max-w-[60%] truncate text-right text-[13px]">
-                  {field.value}
-                </dd>
+                <dd className="text-ink max-w-[60%] truncate text-right text-sm">{field.value}</dd>
               </div>
             ))}
           </dl>
-          <p className="text-ink-muted mt-2.5 text-[12.5px]">
+          <p className="text-ink-muted mt-2.5 text-xs">
             Plus the names of all {preview.categoryCount} of your categories, so the model can pick
             one.
           </p>

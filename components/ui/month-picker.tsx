@@ -51,7 +51,7 @@ export const MonthPicker = ({
         >
           <ChevronLeft size={16} />
         </button>
-        <span className="font-mono text-[13px] font-medium">{viewYear}</span>
+        <span className="font-mono text-sm font-medium">{viewYear}</span>
         <button
           type="button"
           onClick={() => setViewYear((y) => y + 1)}
@@ -75,7 +75,7 @@ export const MonthPicker = ({
               aria-label={MONTH_LONG.format(monthDate(m))}
               onClick={() => onChange(m)}
               className={cn(
-                'rounded-[10px] py-2.5 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-30',
+                'rounded-[10px] py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-30',
                 selected ? 'bg-iris text-paper-raised' : 'text-ink hover:bg-paper',
               )}
             >

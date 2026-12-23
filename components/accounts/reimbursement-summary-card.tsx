@@ -8,10 +8,10 @@ export const ReimbursementSummaryCard = ({
 }: {
   summary: FrontendReimbursementPendingSummary;
 }): React.ReactElement => (
-  <div className="border-line bg-paper-raised mb-4 flex items-center justify-between gap-3 rounded-[14px] border px-6 py-3.5">
+  <div className="border-line bg-paper-raised mb-4 flex items-center justify-between gap-3 rounded-2xl border px-6 py-3.5">
     <div>
       <div className="text-sm font-medium">Pending reimbursements</div>
-      <div className="text-ink-muted text-xs">All-time, across accounts</div>
+      <div className="text-ink-muted text-xs">All time, across accounts</div>
     </div>
     {summary.pendingCount > 0 ? (
       <Link
@@ -20,7 +20,7 @@ export const ReimbursementSummaryCard = ({
         aria-label={`View ${summary.pendingCount} pending reimbursement${summary.pendingCount === 1 ? '' : 's'}`}
       >
         <div className="text-right">
-          <Money value={summary.pendingTotal} tone="neutral" className="text-[22px]" />
+          <Money value={summary.pendingTotal} tone="neutral" className="text-xl" />
           <div className="text-ink-muted mt-0.5 text-xs">
             {summary.pendingCount} transaction{summary.pendingCount === 1 ? '' : 's'} outstanding
           </div>

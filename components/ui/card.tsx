@@ -7,12 +7,7 @@ export const Card = ({
   className?: string;
   children: React.ReactNode;
 }): React.ReactElement => (
-  <div
-    className={cn(
-      'border-line bg-paper-raised rounded-2xl border p-6 shadow-[0_1px_2px_rgba(22,35,31,0.04)]',
-      className,
-    )}
-  >
+  <div className={cn('border-line bg-paper-raised rounded-2xl border p-5.5', className)}>
     {children}
   </div>
 );

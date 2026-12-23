@@ -5,13 +5,11 @@ import {
   applyPreferences,
   getAppearanceServerSnapshot,
   getAppearanceSnapshot,
-  getPaletteServerSnapshot,
-  getPaletteSnapshot,
   subscribeToPreferences,
 } from '@/lib/preferences';
 
 /**
- * Re-applies the viewer's saved palette/appearance to <html> whenever
+ * Re-applies the viewer's saved appearance to <html> whenever
  * Settings changes them, and on mount. The inline script in app/layout.tsx
  * already applies the saved values before first paint (avoiding a flash of
  * the server default) — this component's mount-time run exists to survive
@@ -21,16 +19,11 @@ import {
  * useLayoutEffect (not useEffect) so that re-apply also happens before
  * paint rather than after. Subscribes via useSyncExternalStore rather than
  * reading localStorage directly, so there's no synchronous setState-in-effect
- * and no hydration mismatch — the server snapshot is the Clay/system
+ * and no hydration mismatch — the server snapshot is the system
  * default already on <html>, and this only touches attributes (not React
  * state).
  */
 export const ThemeInit = (): null => {
-  const palette = useSyncExternalStore(
-    subscribeToPreferences,
-    getPaletteSnapshot,
-    getPaletteServerSnapshot,
-  );
   const appearance = useSyncExternalStore(
     subscribeToPreferences,
     getAppearanceSnapshot,
@@ -38,8 +31,8 @@ export const ThemeInit = (): null => {
   );
 
   useLayoutEffect(() => {
-    applyPreferences(palette, appearance);
-  }, [palette, appearance]);
+    applyPreferences(appearance);
+  }, [appearance]);
 
   return null;
 };
