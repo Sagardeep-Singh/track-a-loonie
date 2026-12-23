@@ -17,6 +17,9 @@ const { prismaMock } = vi.hoisted(() => ({
     reimbursementLink: {
       findMany: vi.fn(),
     },
+    userBudgetSettings: {
+      findUnique: vi.fn(),
+    },
     savingsGoal: {
       count: vi.fn(),
     },
@@ -31,6 +34,7 @@ const { ServiceValidationError } = await import('@/lib/services/common');
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.reimbursementLink.findMany.mockResolvedValue([]);
+  prismaMock.userBudgetSettings.findUnique.mockResolvedValue(null);
   prismaMock.transaction.findMany.mockResolvedValue([]);
   prismaMock.savingsGoal.count.mockResolvedValue(0);
 });
@@ -207,7 +211,13 @@ describe('listBudgets', () => {
   });
 });
 
-describe('listBudgets reimbursement net-out', () => {
+describe('listBudgets reimbursement net-out (expense-month setting)', () => {
+  beforeEach(() => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+      reimbursementsInExpenseMonth: true,
+    });
+  });
+
   it('subtracts the reimbursed amount from spend for that category', async () => {
     prismaMock.budget.findMany.mockResolvedValue([
       {
@@ -261,7 +271,7 @@ describe('listBudgets reimbursement net-out', () => {
   });
 
   it('nets out by the expense date, independent of when the reimbursement was recorded', async () => {
-    // listReimbursedAmountsByExpenseDate is itself scoped by [start, end) on the expense's
+    // listReimbursedAmounts is itself scoped by [start, end) on the expense's
     // date — this mock only proves listBudgets applies whatever it returns, keyed by
     // categoryId, without re-deriving month scoping of its own.
     prismaMock.budget.findMany.mockResolvedValue([
@@ -331,5 +341,27 @@ describe('createBudget', () => {
       where: { userId: 'user-1', categoryId: 'cat-1' },
     });
     expect(prismaMock.budget.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('listBudgets reimbursement net-out (default)', () => {
+  it('keeps spend in full: reimbursements are income, not negative spend', async () => {
+    prismaMock.budget.findMany.mockResolvedValue([
+      {
+        id: 'b1',
+        categoryId: 'cat-1',
+        month: 202603,
+        limitAmount: 200,
+        category: { name: 'Groceries' },
+      },
+    ]);
+    prismaMock.transaction.groupBy.mockResolvedValue([
+      { categoryId: 'cat-1', _sum: { amount: 90 } },
+    ]);
+
+    const result = await listBudgets('user-1', 202603);
+
+    expect(result[0].spent).toBe('90.00');
+    expect(prismaMock.reimbursementLink.findMany).not.toHaveBeenCalled();
   });
 });

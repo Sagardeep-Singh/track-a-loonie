@@ -131,8 +131,10 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
       statementDay: 15,
     })
   ).id;
+  // a liability, so its card-payment fixtures pass the server's isPayment guard;
+  // not CREDIT_CARD, so the page shows no statement-period UI for it
   ids.chips = (
-    await post<{ id: string }>('/api/accounts', { name: names.chips, type: 'CHECKING' })
+    await post<{ id: string }>('/api/accounts', { name: names.chips, type: 'LINE_OF_CREDIT' })
   ).id;
   ids.category = (await post<{ id: string }>('/api/categories', { name: names.category })).id;
 
@@ -202,13 +204,8 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
     createTx({ accountId: ids.chips, date: '2026-01-20', ...data });
   await chip({ type: 'INCOME', amount: 100, payee: `Chips Salary ${stamp}` });
   await chip({ type: 'INCOME', amount: 200, payee: `Chips Payment ${stamp}`, isPayment: true });
-  await chip({
-    type: 'INCOME',
-    amount: 30,
-    payee: `Chips Payment+Transfer ${stamp}`,
-    isPayment: true,
-    isTransfer: true,
-  });
+  // a payment can't also be a transfer, so this is a second plain payment
+  await chip({ type: 'INCOME', amount: 30, payee: `Chips Payment 2 ${stamp}`, isPayment: true });
   await chip({ amount: 50, payee: `Chips Transfer ${stamp}`, isTransfer: true });
   const expense = await chip({
     amount: 40,
@@ -482,33 +479,46 @@ test('6. By statement places rows on each side of the close date correctly', asy
   await expect(inCurrent).toBeHidden();
 });
 
-test('8. totals card keeps bucket precedence, nets reimbursed spending and toggles payments/transfers', async () => {
+test('8. totals card keeps bucket precedence, counts reimbursements as credit and toggles payments/transfers', async () => {
   await visit([ids.chips]);
   const bar = summary();
   await expect(bar).toContainText('6 transactions');
   const stat = (label: string): Locator =>
     bar.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
   const toggle = (label: string): Locator => bar.getByRole('button', { name: label });
-  // payment AND transfer (30) counts toward payments only
+  // both payments (200 + 30)
   await expect(toggle('Payments')).toContainText('$230.00');
   await expect(toggle('Transfers')).toContainText('$50.00');
-  await expect(bar.getByText('Not in totals: Reimbursements')).toContainText('$40.00');
+  // by default the $40 payback is ordinary credit, so nothing is kept out
+  await expect(bar.getByText('Not in totals: Reimbursements')).toHaveCount(0);
 
   // included by default: $230 of payment income in Credit, the $50 transfer out in Debit
   await expect(toggle('Payments')).toHaveAttribute('aria-pressed', 'true');
   await expect(toggle('Transfers')).toHaveAttribute('aria-pressed', 'true');
-  await expect(stat('Credit')).toContainText('330.00');
-  await expect(stat('Debit')).toContainText('50.00');
+  await expect(stat('Credit')).toContainText('370.00');
+  await expect(stat('Debit')).toContainText('90.00');
   await expect(stat('Net')).toContainText('280.00');
 
   await toggle('Payments').click();
   await toggle('Transfers').click();
   await expect(toggle('Payments')).toHaveAttribute('aria-pressed', 'false');
-  // the $40 payback is linked reimbursement income, so it is NOT credit
-  await expect(stat('Credit')).toContainText('100.00');
-  // the $40 lunch is fully reimbursed, so it nets out of Debit (like Overview's Out)
-  await expect(stat('Debit')).toContainText('0.00');
+  // the $40 payback is credit when it arrives and the $40 lunch stays in full
+  // in Debit, in the month it was incurred
+  await expect(stat('Credit')).toContainText('140.00');
+  await expect(stat('Debit')).toContainText('40.00');
   await expect(stat('Net')).toContainText('100.00');
+});
+
+test('8c. rows carry Reimbursement, Payment, Transfer and Reimbursable badges', async () => {
+  await visit([ids.chips]);
+  const badges = (payee: string): Locator =>
+    row(`${payee} ${stamp}`).getByTestId('transaction-badge');
+  await expect(badges('Chips Payback')).toHaveText(['Reimbursement']);
+  await expect(badges('Chips Payment')).toHaveText(['Payment']);
+  await expect(badges('Chips Payment 2')).toHaveText(['Payment']);
+  await expect(badges('Chips Transfer')).toHaveText(['Transfer']);
+  await expect(badges('Chips Work Lunch')).toHaveText(['Reimbursable · reimbursed']);
+  await expect(badges('Chips Salary')).toHaveCount(0);
 });
 
 test('8b. the pending reimbursements filter narrows server-side', async () => {

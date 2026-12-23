@@ -16,6 +16,7 @@ const { prismaMock } = vi.hoisted(() => ({
       count: vi.fn(),
       groupBy: vi.fn(),
     },
+    userBudgetSettings: { findUnique: vi.fn() },
   },
 }));
 
@@ -116,6 +117,11 @@ const groupByCallsWith = (by: string): GroupByArgs[] =>
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.transaction.count.mockResolvedValue(0);
+  // most summary cases below pin the expense-month netting; the default
+  // (month the money arrives) has its own case
+  prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+    reimbursementsInExpenseMonth: true,
+  });
   mockGroupBy({});
 });
 
@@ -496,6 +502,40 @@ describe('getTransactionsPage — Mode A', () => {
     const result = await getTransactionsPage('user-1', { ...scope(), limit: 50 });
 
     expect(result.summary.debit).toBe('70.00');
+  });
+
+  it('by default keeps reimbursable expenses in full and counts reimbursements as credit', async () => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue(null);
+    mockModeA(rowsDescending(1), [
+      dbRow({
+        id: 'a',
+        date: '2026-06-01',
+        amount: 100,
+        reimbursable: { expected: 100, linked: [30] },
+      }),
+      // marked fully reimbursed by hand: still in full
+      dbRow({
+        id: 'b',
+        date: '2026-06-01',
+        amount: 60,
+        reimbursable: { expected: 60, linked: [10] },
+        reimbursementCompletedAt: new Date('2026-06-02'),
+      }),
+      dbRow({
+        id: 'c',
+        date: '2026-06-03',
+        amount: 40,
+        type: 'INCOME',
+        reimbursementIncome: true,
+        reimbursementIncomeLinked: 25,
+      }),
+    ]);
+
+    const result = await getTransactionsPage('user-1', { ...scope(), limit: 50 });
+
+    expect(result.summary.debit).toBe('160.00');
+    expect(result.summary.credit).toBe('40.00');
+    expect(result.summary.reimbursementIncome).toBe('0.00');
   });
 
   it('folds day totals from distinct instants into one signed UTC-day entry', async () => {

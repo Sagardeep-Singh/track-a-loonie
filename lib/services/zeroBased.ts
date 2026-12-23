@@ -16,14 +16,12 @@ import { currentMonthNumber } from '@/lib/format';
 import { getEffectiveLimits } from '@/lib/services/budgets';
 import { ServiceValidationError } from '@/lib/services/common';
 import { getGoalEffects, getGoalTargets } from '@/lib/services/savingsGoals';
-import {
-  fromCents,
-  listReimbursedAmountsByExpenseDate,
-  toCents,
-} from '@/lib/services/reimbursements';
+import { fromCents, listReimbursedAmounts, toCents } from '@/lib/services/reimbursements';
+import { allocateSpread } from '@/lib/spread';
 import type {
   BudgetModeInput,
   MoveMoneyInput,
+  ReimbursementAttributionInput,
   SetAssignmentInput,
 } from '@/lib/validators/zero-based';
 
@@ -32,7 +30,22 @@ export type BudgetMode = 'LIMITS' | 'ZERO_BASED';
 export type FrontendBudgetSettings = {
   mode: BudgetMode;
   zbbStartMonth: number | null;
+  /** false (default): a reimbursement is income in the month it arrives and
+   * the expense stays in full; true: it nets out of the expense's month */
+  reimbursementsInExpenseMonth: boolean;
 };
+
+type BudgetSettingsRow = {
+  mode: BudgetMode;
+  zbbStartMonth: number | null;
+  reimbursementsInExpenseMonth: boolean;
+} | null;
+
+const toFrontendSettings = (row: BudgetSettingsRow): FrontendBudgetSettings => ({
+  mode: row?.mode ?? 'LIMITS',
+  zbbStartMonth: row?.zbbStartMonth ?? null,
+  reimbursementsInExpenseMonth: row?.reimbursementsInExpenseMonth ?? false,
+});
 
 export type FrontendZbbCategory = {
   categoryId: string;
@@ -72,7 +85,7 @@ const OPEN_END = monthRange(299912).end;
 
 export const getBudgetSettings = async (userId: string): Promise<FrontendBudgetSettings> => {
   const row = await prisma.userBudgetSettings.findUnique({ where: { userId } });
-  return { mode: row?.mode ?? 'LIMITS', zbbStartMonth: row?.zbbStartMonth ?? null };
+  return toFrontendSettings(row);
 };
 
 /**
@@ -92,7 +105,21 @@ export const setBudgetMode = async (
     create: { userId, mode: input.mode, zbbStartMonth },
     update: { mode: input.mode, zbbStartMonth },
   });
-  return { mode: row.mode, zbbStartMonth: row.zbbStartMonth };
+  return toFrontendSettings(row);
+};
+
+/** Picks which month a reimbursement lowers spending in: the month its money
+ * arrives (default) or the month of the expense it pays back. */
+export const setReimbursementAttribution = async (
+  userId: string,
+  input: ReimbursementAttributionInput,
+): Promise<FrontendBudgetSettings> => {
+  const row = await prisma.userBudgetSettings.upsert({
+    where: { userId },
+    create: { userId, reimbursementsInExpenseMonth: input.reimbursementsInExpenseMonth },
+    update: { reimbursementsInExpenseMonth: input.reimbursementsInExpenseMonth },
+  });
+  return toFrontendSettings(row);
 };
 
 const requireZeroBased = async (userId: string): Promise<number> => {
@@ -144,13 +171,15 @@ const onBudgetBalanceCents = async (userId: string, accountIds: string[]): Promi
 
 /**
  * Category activity from the start month on: categorized EXPENSEs on on-budget
- * accounts, net of reimbursements (attributed to the expense's month, as in
- * `listBudgets`). A transfer leg counts only when its counterpart sits on an
+ * accounts, net of reimbursements (only with the expense-month
+ * setting, as in `listBudgets`). A transfer leg counts only when its counterpart sits on an
  * off-budget account — money leaving the budget for savings is spending from
  * the budget's point of view; a card payment between two on-budget accounts
- * isn't. Spread expenses deliberately count in their payment month here, not
- * through their monthly shares: Ready to Assign is derived from real account
- * balances, and deferring activity the cash already covered would unbalance it.
+ * isn't. A spread expense counts through its monthly shares, like everywhere
+ * else in reporting. Every share is emitted, future ones included, so the
+ * category totals still sum to the full payment and Ready to Assign (derived
+ * from real balances) stays balanced; only the month each share shows in
+ * moves. A share before the start month lands in the start month.
  */
 const categoryActivity = async (
   userId: string,
@@ -174,6 +203,8 @@ const categoryActivity = async (
       date: true,
       isTransfer: true,
       transferMatchId: true,
+      spreadStartMonth: true,
+      spreadMonths: true,
     },
   });
 
@@ -189,7 +220,7 @@ const categoryActivity = async (
           select: { transferMatchId: true },
         })
       : Promise.resolve([]),
-    listReimbursedAmountsByExpenseDate(userId, start, OPEN_END),
+    listReimbursedAmounts(userId, start, OPEN_END),
   ]);
   const leavingIds = new Set(leavingBudget.map((t) => t.transferMatchId));
 
@@ -198,11 +229,14 @@ const categoryActivity = async (
   for (const t of expenses) {
     if (t.isTransfer && !(t.transferMatchId && leavingIds.has(t.transferMatchId))) continue;
     if (!t.isTransfer) onBudgetExpenseIds.add(t.id);
-    cells.push({
-      categoryId: t.categoryId as string,
-      month: monthOfDate(t.date),
-      cents: toCents(t.amount),
-    });
+    const categoryId = t.categoryId as string;
+    if (!t.isTransfer && t.spreadStartMonth != null && t.spreadMonths != null) {
+      for (const share of allocateSpread(toCents(t.amount), t.spreadStartMonth, t.spreadMonths)) {
+        cells.push({ categoryId, month: Math.max(share.month, startMonth), cents: share.cents });
+      }
+      continue;
+    }
+    cells.push({ categoryId, month: monthOfDate(t.date), cents: toCents(t.amount) });
   }
   for (const r of reimbursed) {
     if (!r.categoryId || !onBudgetExpenseIds.has(r.expenseTransactionId)) continue;

@@ -2,7 +2,10 @@ import { daysInMonth as daysInMonthOf, monthRange } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { listBudgets } from '@/lib/services/budgets';
 import { getCategorizeQueueStats } from '@/lib/services/categorize';
-import { listReimbursedAmountsByExpenseDate } from '@/lib/services/reimbursements';
+import {
+  getReimbursementsInExpenseMonth,
+  listReimbursedAmounts,
+} from '@/lib/services/reimbursements';
 import { getGoalEffects } from '@/lib/services/savingsGoals';
 import { listSpreadSharesInRange } from '@/lib/services/spreadExpenses';
 import { getStatementPeriod } from '@/lib/statement';
@@ -127,6 +130,10 @@ export const getOverviewData = async (
   const now = new Date();
   const todayOfMonth = isCurrentMonth ? now.getUTCDate() : daysInMonth;
 
+  // By default a reimbursement is income in the month it arrives and the
+  // expense stays in full in its own month; with the expense-month setting
+  // it nets out of the expense instead and isn't income.
+  const inExpenseMonth = await getReimbursementsInExpenseMonth(userId);
   const [budgets, transactions, cardAccount, reimbursedExpenses, spreadShares, goalEffects] =
     await Promise.all([
       listBudgets(userId, month),
@@ -142,7 +149,7 @@ export const getOverviewData = async (
         where: { userId, type: 'CREDIT_CARD', statementDay: { not: null } },
         orderBy: { createdAt: 'asc' },
       }),
-      listReimbursedAmountsByExpenseDate(userId, start, end),
+      listReimbursedAmounts(userId, start, end, inExpenseMonth),
       listSpreadSharesInRange(userId, month, month),
       getGoalEffects(userId, month),
     ]);
@@ -155,9 +162,10 @@ export const getOverviewData = async (
     t.type === 'EXPENSE' && !t.isTransfer && t.spreadMonths == null;
   const spreadTotal = spreadShares.reduce((sum, s) => sum + Number(s.amount), 0);
 
-  // Reimbursed amount per expense, so hero.expense/the pie/day bars/daySpent can
-  // net out reimbursements the same way budgets.ts already does — otherwise
-  // hero.net would double-count the loss (income excluded, expense still gross).
+  // Reimbursed amount per expense (expense-month setting only), so
+  // hero.expense/the pie/day bars/daySpent net out reimbursements the same way
+  // budgets.ts does — otherwise hero.net would double-count the loss (income
+  // excluded, expense still gross).
   const reimbursedByTransaction = new Map<string, number>();
   for (const r of reimbursedExpenses) {
     reimbursedByTransaction.set(
@@ -175,13 +183,17 @@ export const getOverviewData = async (
         Math.round((reimbursedByTransaction.get(t.id) ?? 0) * 100) -
         (goalEffects.coveredByTransaction.get(t.id) ?? 0),
     ) / 100;
-  // Only the part of an income linked as a reimbursement is excluded; any
-  // unlinked remainder is still ordinary income.
+  // With the expense-month setting only the part of an income linked as a
+  // reimbursement is excluded (it already lowered the expense); any unlinked
+  // remainder is still ordinary income. By default all of it is income.
   const netIncomeAmount = (t: (typeof transactions)[number]): number =>
-    Math.max(
-      0,
-      Number(t.amount) - t.reimbursementIncomeLinks.reduce((sum, l) => sum + Number(l.amount), 0),
-    );
+    inExpenseMonth
+      ? Math.max(
+          0,
+          Number(t.amount) -
+            t.reimbursementIncomeLinks.reduce((sum, l) => sum + Number(l.amount), 0),
+        )
+      : Number(t.amount);
 
   const limit = budgets.reduce((sum, b) => sum + Number(b.limitAmount), 0);
   const spent = budgets.reduce((sum, b) => sum + Number(b.spent), 0);
@@ -190,10 +202,10 @@ export const getOverviewData = async (
 
   // Both legs of a transfer between the user's own accounts are excluded from
   // every income/spending aggregate — the money never left the ledger. Balance
-  // math further down deliberately still counts them. Income linked as a
-  // reimbursement is excluded the same way (it's the user's own money coming
-  // back, not new income), but only up to the linked amount — it reads live
-  // links, not a static flag, so it starts/stops applying as links change.
+  // math further down deliberately still counts them. With the expense-month
+  // setting, income linked as a reimbursement is excluded the same way, but
+  // only up to the linked amount — it reads live links, not a static flag, so
+  // it starts/stops applying as links change.
   const income = transactions
     .filter((t) => t.type === 'INCOME' && !t.isPayment && !t.isTransfer)
     .reduce((sum, t) => sum + netIncomeAmount(t), 0);

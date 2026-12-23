@@ -102,3 +102,36 @@ test.describe('mobile width', () => {
     );
   });
 });
+
+test("saving one row's category leaves the other rows' controls usable", async ({ page }) => {
+  const stamp = Date.now();
+  const slowPayee = `E2E Slow ${stamp}`;
+  const otherPayee = `E2E Other ${stamp}`;
+  await login(page);
+  await addUncategorizedTransaction(page, slowPayee);
+  await addUncategorizedTransaction(page, otherPayee);
+
+  await page.goto('/categorize');
+  await page.getByRole('button', { name: 'One by one' }).click();
+  const slowRow = page.locator('.ledger-row').filter({ hasText: slowPayee });
+  const otherRow = page.locator('.ledger-row').filter({ hasText: otherPayee });
+  await expect(slowRow).toBeVisible();
+  await expect(otherRow).toBeVisible();
+
+  // Hold the slow row's save open so its pending state can be observed.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/transactions/*', async (route) => {
+    if (route.request().method() === 'PATCH') await held;
+    await route.continue();
+  });
+
+  await slowRow.locator('select').selectOption({ index: 1 });
+  await expect(slowRow.locator('select')).toBeDisabled();
+  await expect(otherRow.locator('select')).toBeEnabled();
+  await expect(otherRow.getByRole('button', { name: 'Skip' })).toBeEnabled();
+
+  release();
+  await expect(slowRow).toBeHidden();
+  await expect(otherRow).toBeVisible();
+});

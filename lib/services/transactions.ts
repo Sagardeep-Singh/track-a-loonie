@@ -1,6 +1,11 @@
+import { isLiabilityAccountType } from '@/lib/account-types';
 import { monthOfDate, monthsBetween } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
-import { ReimbursementConflictError, ServiceValidationError } from '@/lib/services/common';
+import {
+  ReimbursementConflictError,
+  ServiceValidationError,
+  TRACKED_ACCOUNT_MESSAGE,
+} from '@/lib/services/common';
 import {
   assertNoActiveLinks,
   deriveReimbursementStatus,
@@ -176,6 +181,9 @@ const assertOwnedRefs = async (
   if (!account) {
     throw new ServiceValidationError('Account not found');
   }
+  if (account.tracksBalance) {
+    throw new ServiceValidationError(TRACKED_ACCOUNT_MESSAGE);
+  }
   if (categoryId) {
     const category = await prisma.category.findFirst({ where: { id: categoryId, userId } });
     if (!category) {
@@ -184,11 +192,36 @@ const assertOwnedRefs = async (
   }
 };
 
+/** A card payment settles a liability's previous statement, so only INCOME on
+ * a liability account (credit card, line of credit) can carry `isPayment`. The
+ * form already hides the checkbox elsewhere; this keeps API callers honest. */
+const assertPaymentAllowed = async (
+  userId: string,
+  accountId: string,
+  type: string,
+): Promise<void> => {
+  if (type !== 'INCOME') {
+    throw new ServiceValidationError('Only income can be marked as a card payment');
+  }
+  const account = await prisma.account.findFirst({
+    where: { id: accountId, userId },
+    select: { type: true },
+  });
+  if (!isLiabilityAccountType(account?.type)) {
+    throw new ServiceValidationError(
+      'Only a credit card or line of credit can receive a card payment',
+    );
+  }
+};
+
 export const createTransaction = async (
   userId: string,
   input: CreateTransactionInput,
 ): Promise<FrontendTransaction> => {
   await assertOwnedRefs(userId, input.accountId, input.categoryId);
+  if (input.isPayment) {
+    await assertPaymentAllowed(userId, input.accountId, input.type);
+  }
 
   const transaction = await prisma.transaction.create({
     data: {
@@ -268,6 +301,9 @@ export const updateTransaction = async (
     }
   }
 
+  if (resultingIsTransfer && resultingIsPayment) {
+    throw new ServiceValidationError('A card payment cannot also be a transfer');
+  }
   if (resultingIsReimbursable && (resultingIsTransfer || resultingIsPayment)) {
     throw new ServiceValidationError(
       'A reimbursable expense cannot also be a transfer or a card payment',
@@ -276,6 +312,14 @@ export const updateTransaction = async (
   if ((resultingIsTransfer || resultingIsPayment) && incomeLinkedCents > 0) {
     throw new ReimbursementConflictError(
       'This income is linked to a reimbursable expense; it cannot also be a transfer or card payment',
+    );
+  }
+
+  if (resultingIsPayment) {
+    await assertPaymentAllowed(
+      userId,
+      input.accountId ?? existing.accountId,
+      input.type ?? existing.type,
     );
   }
 
@@ -305,6 +349,12 @@ export const updateTransaction = async (
   ) {
     throw new ReimbursementConflictError(
       `This income is linked to ${(incomeLinkedCents / 100).toFixed(2)} of reimbursements; its amount cannot be lower`,
+    );
+  }
+
+  if (input.reimbursementExpectedAmount != null && !resultingIsReimbursable) {
+    throw new ServiceValidationError(
+      'A non-reimbursable expense cannot have an expected reimbursement amount',
     );
   }
 
@@ -342,7 +392,7 @@ export const updateTransaction = async (
     }
   }
 
-  const transaction = await prisma.transaction.update({
+  const updateRow = prisma.transaction.update({
     where: { id: transactionId },
     data: {
       accountId: input.accountId,
@@ -354,8 +404,8 @@ export const updateTransaction = async (
       note: input.note,
       isPayment: input.isPayment,
       isTransfer: input.isTransfer,
-      // un-marking a transfer drops the correlation id too, so a bad auto-match
-      // leaves nothing dangling on this row
+      // un-marking a transfer drops the correlation id too; the partner leg is
+      // unlinked below so the pair never ends up half-excluded
       transferMatchId: input.isTransfer === false ? null : undefined,
       isReimbursable: input.isReimbursable,
       reimbursementExpectedAmount:
@@ -370,7 +420,20 @@ export const updateTransaction = async (
     },
     include,
   });
-  return toFrontend(transaction);
+
+  // A matched pair is one transfer: un-marking either leg un-marks both, so a
+  // bad auto-match is fixed in one step and both legs can be re-matched later.
+  if (input.isTransfer === false && existing.transferMatchId) {
+    const [, transaction] = await prisma.$transaction([
+      prisma.transaction.updateMany({
+        where: { userId, transferMatchId: existing.transferMatchId, id: { not: transactionId } },
+        data: { isTransfer: false, transferMatchId: null },
+      }),
+      updateRow,
+    ]);
+    return toFrontend(transaction);
+  }
+  return toFrontend(await updateRow);
 };
 
 export const deleteTransaction = async (userId: string, transactionId: string): Promise<void> => {

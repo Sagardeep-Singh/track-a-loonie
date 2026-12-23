@@ -7,7 +7,6 @@ import { AnimatePresence, m } from 'framer-motion';
 import {
   ArrowLeftRight,
   CalendarRange,
-  HandCoins,
   Loader2,
   Plus,
   Search,
@@ -19,8 +18,10 @@ import { Drawer } from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Money } from '@/components/ui/money';
+import { TransactionBadges } from '@/components/transactions/transaction-badges';
 import { TransactionTotals } from '@/components/transactions/transaction-totals';
 import { TransactionForm } from '@/components/transactions/transaction-form';
+import { ReimbursedExpensesList } from '@/components/transactions/reimbursed-expenses-list';
 import { AddTransactionLink } from '@/components/transactions/add-transaction-link';
 import { TransactionFiltersDialog } from '@/components/transactions/transaction-filters-dialog';
 import { MatchTransfersDialog } from '@/components/transactions/match-transfers-dialog';
@@ -331,6 +332,25 @@ export const TransactionsView = ({
   // Page 1 for the current key is loading; old rows stay, dimmed.
   const pending = requestKey !== pagesKey && scopeError?.key !== requestKey;
   const currentScopeError = scopeError?.key === requestKey ? scopeError.kind : null;
+
+  // A `?tx=` that arrives after mount (a link from another drawer) opens that
+  // row once its page has loaded. The initial value is handled by `detail`'s initializer.
+  const txParam = searchParams.get('tx');
+  const [txSyncedFrom, setTxSyncedFrom] = useState(txParam);
+  const [pendingTxId, setPendingTxId] = useState<string | null>(null);
+  if (txParam !== txSyncedFrom) {
+    setTxSyncedFrom(txParam);
+    setPendingTxId(txParam);
+  }
+  if (pendingTxId && !pending) {
+    setPendingTxId(null);
+    const row = pages.flatMap((p) => p.rows).find((t) => t.id === pendingTxId);
+    if (row) {
+      setDetail(row);
+      setDetailOpen(true);
+      setDrawerKey((k) => k + 1);
+    }
+  }
 
   useEffect(() => {
     pagesKeyRef.current = pagesKey;
@@ -661,24 +681,7 @@ export const TransactionsView = ({
                                 <span className="truncate">{t.importBatchFilename}</span>
                               </div>
                             )}
-                            {t.isReimbursable && (
-                              <div className="text-ink-muted mt-0.5 flex items-center gap-1 text-[11px]">
-                                <HandCoins size={11} />
-                                {t.reimbursementStatus === 'COMPLETE' ? (
-                                  <span>Reimbursable · reimbursed</span>
-                                ) : (
-                                  <span className="flex items-center gap-1">
-                                    Reimbursable ·{' '}
-                                    <Money
-                                      value={t.reimbursementOutstanding}
-                                      tone="neutral"
-                                      className="text-[11px]"
-                                    />{' '}
-                                    pending
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                            <TransactionBadges transaction={t} className="mt-1" />
                             {t.spreadMonths !== null && t.spreadMonthlyAmount !== null && (
                               <div
                                 className="text-ink-muted mt-0.5 flex items-center gap-1 text-[11px]"
@@ -851,6 +854,7 @@ export const TransactionsView = ({
                                 className="shrink-0 text-[15.5px]"
                               />
                             </div>
+                            <TransactionBadges transaction={t} className="mt-1.5" />
                             <div className="mt-2.5 flex items-center justify-between gap-2.5">
                               <span className="text-ink-muted min-w-0 truncate text-xs">
                                 {t.accountName}
@@ -920,6 +924,9 @@ export const TransactionsView = ({
                 }}
               />
             </div>
+            {detail.type === 'INCOME' && detail.isReimbursementIncome && (
+              <ReimbursedExpensesList incomeTransactionId={detail.id} />
+            )}
             {detail.importBatchFilename && detail.importBatchId && (
               <Link
                 href={`/import/history/${detail.importBatchId}`}

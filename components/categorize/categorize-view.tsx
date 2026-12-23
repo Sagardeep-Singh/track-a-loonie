@@ -7,6 +7,7 @@ import { Check, CheckCheck, SkipForward } from 'lucide-react';
 import { patchJSON, postJSON, type ApiResult } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
+import { Money } from '@/components/ui/money';
 import { Select } from '@/components/ui/field';
 import { Toast } from '@/components/ui/toast';
 import { listItemMotion } from '@/lib/motion/tokens';
@@ -52,7 +53,10 @@ export const CategorizeView = ({
   const router = useRouter();
   const [queue, setQueue] = useState(initialQueue);
   const [reviewOne, setReviewOne] = useState(false);
-  const [pending, setPending] = useState(false);
+  // Per-row, so saving one transaction doesn't lock or spin every other
+  // row's controls. "Accept all" has its own flag for its button.
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
+  const [acceptingAll, setAcceptingAll] = useState(false);
   const [toast, setToast] = useState<{ message: string; undo: () => void } | null>(null);
   const [groupChoice, setGroupChoice] = useState<Record<string, string>>({});
   const [groupMore, setGroupMore] = useState<Record<string, boolean>>({});
@@ -159,7 +163,11 @@ export const CategorizeView = ({
       .map((rows) => ({
         payee: rows[0].payee,
         rows,
-        totalAmount: rows.reduce((sum, r) => sum + Number(r.amount), 0),
+        // signed, so a payee mixing refunds and charges nets out
+        totalAmount: rows.reduce(
+          (sum, r) => sum + (r.type === 'INCOME' ? 1 : -1) * Number(r.amount),
+          0,
+        ),
         meta: rows[0].meta,
         suggestedCategoryId: rows[0].suggestedCategoryId,
         suggestedCategoryName: rows[0].suggestedCategoryName,
@@ -177,31 +185,45 @@ export const CategorizeView = ({
       ? Math.round((progress.categorizedCount / progress.totalCount) * 100)
       : 0;
 
+  const setRowsPending = (ids: string[], isPending: boolean): void => {
+    setPendingIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (isPending) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  };
+
   const removeRow = (id: string): void => {
     setQueue((q) => q.filter((r) => r.id !== id));
   };
 
   const confirm = async (row: CategorizeQueueRow, categoryId: string): Promise<void> => {
-    setPending(true);
+    setRowsPending([row.id], true);
     await patchCategory(row.id, categoryId);
-    setPending(false);
+    setRowsPending([row.id], false);
     removeRow(row.id);
     router.refresh();
   };
 
   const skip = async (row: CategorizeQueueRow): Promise<void> => {
-    setPending(true);
+    setRowsPending([row.id], true);
     await skipTransaction(row.id);
-    setPending(false);
+    setRowsPending([row.id], false);
     removeRow(row.id);
     router.refresh();
   };
 
   const acceptAll = async (): Promise<void> => {
     const accepted = matched;
-    setPending(true);
+    const acceptedIds = accepted.map((r) => r.id);
+    setAcceptingAll(true);
+    setRowsPending(acceptedIds, true);
     await Promise.all(accepted.map((r) => patchCategory(r.id, r.suggestedCategoryId!)));
-    setPending(false);
+    setRowsPending(acceptedIds, false);
+    setAcceptingAll(false);
     setQueue((q) => q.filter((r) => !r.suggestedCategoryId));
     router.refresh();
     setToast({
@@ -217,9 +239,10 @@ export const CategorizeView = ({
   };
 
   const confirmGroup = async (group: PayeeGroup, categoryId: string): Promise<void> => {
-    setPending(true);
+    const groupIds = group.rows.map((r) => r.id);
+    setRowsPending(groupIds, true);
     await Promise.all(group.rows.map((r) => patchCategory(r.id, categoryId)));
-    setPending(false);
+    setRowsPending(groupIds, false);
     const removedIds = new Set(group.rows.map((r) => r.id));
     setQueue((q) => q.filter((r) => !removedIds.has(r.id)));
     router.refresh();
@@ -301,7 +324,7 @@ export const CategorizeView = ({
               type="button"
               onClick={acceptAll}
               icon={CheckCheck}
-              loading={pending}
+              loading={acceptingAll}
               className="px-4 py-2 text-[13.5px]"
             >
               Accept all {matched.length} match{matched.length === 1 ? '' : 'es'}
@@ -318,6 +341,7 @@ export const CategorizeView = ({
               // pre-selects, it does not apply. "Categorize all N" is still the
               // user's explicit accept.
               const chosenId = groupChoice[group.payee] ?? aiSuggestions[group.rows[0].id] ?? null;
+              const groupPending = pendingIds.has(group.rows[0].id);
               return (
                 <m.div
                   key={group.payee}
@@ -335,9 +359,11 @@ export const CategorizeView = ({
                         {group.meta}
                       </div>
                     </div>
-                    <span className="text-rose font-mono text-sm tabular-nums">
-                      -{group.totalAmount.toFixed(2)}
-                    </span>
+                    <Money
+                      value={group.totalAmount}
+                      tone={group.totalAmount > 0 ? 'income' : 'expense'}
+                      className="text-sm"
+                    />
                   </div>
 
                   {group.suggestedCategoryId ? (
@@ -352,7 +378,7 @@ export const CategorizeView = ({
                       </div>
                       <button
                         type="button"
-                        disabled={pending}
+                        disabled={groupPending}
                         onClick={() => void confirmGroup(group, group.suggestedCategoryId!)}
                         className="bg-iris text-paper-raised mt-3 block w-full rounded-full py-2.75 text-[14.5px] font-semibold disabled:opacity-50"
                       >
@@ -420,7 +446,7 @@ export const CategorizeView = ({
                         </button>
                         <button
                           type="button"
-                          disabled={!chosenId || pending}
+                          disabled={!chosenId || groupPending}
                           onClick={() => chosenId && void confirmGroup(group, chosenId)}
                           className="bg-iris text-paper-raised flex-[1.2] rounded-full py-3 text-[13.5px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                         >
@@ -458,6 +484,7 @@ export const CategorizeView = ({
         <AnimatePresence mode="popLayout" initial={false}>
           {visibleRows.map((row) => {
             const aiChoice = aiSuggestions[row.id] ?? null;
+            const rowPending = pendingIds.has(row.id);
             return (
               <m.div key={row.id} {...listItemMotion} className="ledger-row py-4.5">
                 <div className="flex items-center gap-5">
@@ -465,9 +492,11 @@ export const CategorizeView = ({
                     <div className="truncate text-sm font-medium">{row.payee}</div>
                     <div className="text-ink-muted mt-0.5 text-xs">{row.meta}</div>
                   </div>
-                  <span className="text-rose w-24 shrink-0 text-right font-mono text-sm tabular-nums">
-                    -{row.amount}
-                  </span>
+                  <Money
+                    value={row.amount}
+                    tone={row.type === 'INCOME' ? 'income' : 'expense'}
+                    className="w-24 shrink-0 text-right text-sm"
+                  />
                   <div className="text-ink-muted w-[250px] shrink-0 text-[12.5px] leading-snug">
                     {row.why ?? 'No rule matches this transaction.'}
                   </div>
@@ -478,7 +507,7 @@ export const CategorizeView = ({
                     pre-fills it. Picking any option still applies
                     immediately; there is no separate confirm step. */}
                     <Select
-                      disabled={pending}
+                      disabled={rowPending}
                       className="border-line bg-paper rounded-full px-3 py-2 text-sm"
                       onChange={(e) => {
                         if (e.target.value) void confirm(row, e.target.value);
@@ -505,7 +534,7 @@ export const CategorizeView = ({
                         type="button"
                         onClick={() => void confirm(row, aiChoice)}
                         icon={Check}
-                        loading={pending}
+                        loading={rowPending}
                         className="px-3 py-2 text-[13px]"
                       >
                         Apply
@@ -516,7 +545,7 @@ export const CategorizeView = ({
                       variant="secondary"
                       onClick={() => void skip(row)}
                       icon={SkipForward}
-                      loading={pending}
+                      loading={rowPending}
                       className="px-3 py-2 text-[13px]"
                     >
                       Skip
@@ -546,6 +575,7 @@ export const CategorizeView = ({
                   ...categories.filter((c) => c.id !== highlightId),
                 ]
               : categories;
+            const rowPending = pendingIds.has(row.id);
             return (
               <m.div
                 key={row.id}
@@ -558,9 +588,11 @@ export const CategorizeView = ({
                     <div className="truncate text-[15px] font-medium">{row.payee}</div>
                     <div className="text-ink-muted mt-0.5 text-xs">{row.meta}</div>
                   </div>
-                  <span className="text-rose shrink-0 font-mono text-base tabular-nums">
-                    -{row.amount}
-                  </span>
+                  <Money
+                    value={row.amount}
+                    tone={row.type === 'INCOME' ? 'income' : 'expense'}
+                    className="shrink-0 text-base"
+                  />
                 </div>
                 <p className="text-ink-muted text-[12.5px] leading-snug">
                   {row.why ?? 'No rule matches this transaction.'}
@@ -576,7 +608,7 @@ export const CategorizeView = ({
                     <button
                       key={c.id}
                       type="button"
-                      disabled={pending}
+                      disabled={rowPending}
                       onClick={() => void confirm(row, c.id)}
                       className={cn(
                         'rounded-full border px-3.5 py-2 text-[13px] font-medium disabled:opacity-50',
@@ -594,7 +626,7 @@ export const CategorizeView = ({
                   variant="secondary"
                   onClick={() => void skip(row)}
                   icon={SkipForward}
-                  loading={pending}
+                  loading={rowPending}
                   className="justify-center py-2.5 text-[13px]"
                 >
                   Skip
