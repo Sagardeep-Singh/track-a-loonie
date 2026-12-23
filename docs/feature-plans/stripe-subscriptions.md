@@ -10,21 +10,21 @@ somewhere users can pick from, and the app has to enforce each plan's limits on 
 
 From the owner's pricing page (trackaloonie.ca/pricing, not in this repo):
 
-| Feature                                      | Free           | Plus (C$4/month) |
-| -------------------------------------------- | -------------- | ---------------- |
-| Accounts                                     | 2              | Unlimited        |
-| Visible history                              | Last 12 months | All              |
-| Manual transactions, CSV import, import undo | Included       | Included         |
-| Bank CSV presets (coming soon)               | Included       | Included         |
-| Categories, rules, Categorize queue          | Included       | Included         |
-| Monthly budgets, Overview, drilldowns        | Included       | Included         |
-| Transfer matching                            | Included       | Included         |
-| AI suggestions (your own key)                | Included       | Included         |
-| Data export, account deletion                | Always         | Always           |
-| Spending trends                              | Not included   | Included         |
-| Reimbursable expenses                        | Not included   | Included         |
-| Credit card statement cycles                 | Not included   | Included         |
-| Push reminders                               | Not included   | Included         |
+| Feature                                      | Free           | Plus (C$4.99/month) |
+| -------------------------------------------- | -------------- | ------------------- |
+| Accounts                                     | 2              | Unlimited           |
+| Visible history                              | Last 12 months | All                 |
+| Manual transactions, CSV import, import undo | Included       | Included            |
+| Bank CSV presets (coming soon)               | Included       | Included            |
+| Categories, rules, Categorize queue          | Included       | Included            |
+| Monthly budgets, Overview, drilldowns        | Included       | Included            |
+| Transfer matching                            | Included       | Included            |
+| AI suggestions (your own key)                | Included       | Included            |
+| Data export, account deletion                | Always         | Always              |
+| Spending trends                              | Not included   | Included            |
+| Reimbursable expenses                        | Not included   | Included            |
+| Credit card statement cycles                 | Not included   | Included            |
+| Push reminders                               | Not included   | Included            |
 
 So the restrictions are one count limit (accounts), one history window, and four feature
 flags. Everything else stays ungated. Monthly price only for now; the model supports a yearly
@@ -229,7 +229,7 @@ Free limits live in code (`FREE_ENTITLEMENTS`), not in a row or in Stripe.
 1. "Upgrade to Plus" (marketing pricing page, billing settings, any `UpgradePrompt`) links
    to `/upgrade` (optionally `?price=<stripePriceId>`) in the app. A signed-out visitor goes
    through login or sign-up and comes back to it.
-2. The `/upgrade` page shows the plan summary (name, C$4/month, what's included) next to
+2. The `/upgrade` page shows the plan summary (name, C$4.99/month, what's included) next to
    **Stripe Embedded Checkout** (`ui_mode: 'embedded_page'`, `@stripe/stripe-js` +
    `@stripe/react-stripe-js`). The user enters card details on our page; Stripe handles
    the card form, 3-D Secure, Apple/Google Pay and SCA, so no card data touches our server
