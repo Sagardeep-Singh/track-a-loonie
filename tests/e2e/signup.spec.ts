@@ -35,10 +35,10 @@ test('signs up with name/email/password, signs in, and lands on an empty dashboa
   });
 
   await page.goto('/accounts');
-  await expect(page.getByText('No accounts yet.')).toBeVisible();
+  await expect(page.getByText('No accounts yet')).toBeVisible();
 
   await page.goto('/categories');
-  await expect(page.getByText('Groceries')).toHaveCount(0);
+  await expect(page.getByText('Groceries', { exact: true })).toHaveCount(0);
 });
 
 test('a taken email gets the same response as a new one, and the owner is emailed', async ({
@@ -60,12 +60,12 @@ test('a taken email gets the same response as a new one, and the owner is emaile
   // The second attempt didn't touch the account: the original password still works.
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('a-different-long-password');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.locator('form').getByRole('alert')).toBeVisible();
   // The form resets after a failed action, so both fields need filling again.
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('a-long-enough-password');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 });
 

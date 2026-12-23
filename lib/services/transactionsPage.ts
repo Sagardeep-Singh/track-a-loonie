@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
+import { needsCategory } from '@/lib/transactions/transaction-filters';
 import { ServiceValidationError } from '@/lib/services/common';
 import {
   fromCents,
@@ -110,6 +111,9 @@ const withoutPillFilters = (scope: TransactionScope): TransactionScope => ({
   filters: { ...scope.filters, type: null, uncategorizedOnly: false },
 });
 
+/** Prisma half of `needsCategory`. */
+const NEEDS_CATEGORY = { categoryId: null, isTransfer: false };
+
 /**
  * The predicate behind the page query and every aggregate. `mobile: false`
  * omits mobile search (the desktop scope).
@@ -147,7 +151,7 @@ export const buildTransactionWhere = (
   const amountMax = finiteAmount(filters.amountMax);
   if (amountMax !== null) and.push({ amount: { lte: amountMax } });
   if (filters.hideTransfers) and.push({ isTransfer: false });
-  if (filters.uncategorizedOnly) and.push({ categoryId: null });
+  if (filters.uncategorizedOnly) and.push(NEEDS_CATEGORY);
   if (filters.pendingReimbursementsOnly) {
     if (!options.pendingReimbursementIds) {
       throw new Error('pendingReimbursementIds is required when pendingReimbursementsOnly is set');
@@ -330,7 +334,7 @@ const getPageModeA = async (
       orderBy: ORDER_BY,
       take: request.limit + 1,
     }),
-    prisma.transaction.count({ where: { AND: [pillFreeWhere, { categoryId: null }] } }),
+    prisma.transaction.count({ where: { AND: [pillFreeWhere, NEEDS_CATEGORY] } }),
     summarize(desktopWhere, inExpenseMonth),
     mobileDefaults ? Promise.resolve(null) : summarize(where, inExpenseMonth),
   ]);
@@ -412,7 +416,7 @@ const getPageModeB = async (
     .filter((r) => matchesDeferredPayee(r.payee, request.filters))
     .sort(compareTransactionOrder);
   const desktop = pillFree.filter(
-    (r) => (!type || r.type === type) && (!uncategorizedOnly || !r.categoryId),
+    (r) => (!type || r.type === type) && (!uncategorizedOnly || needsCategory(r)),
   );
   const full = desktop.filter((r) => {
     if (!searchLower) return true;
@@ -426,7 +430,7 @@ const getPageModeB = async (
   const base = {
     totalCount: full.length,
     desktopCount: desktop.length,
-    uncategorizedCount: pillFree.filter((r) => !r.categoryId).length,
+    uncategorizedCount: pillFree.filter(needsCategory).length,
     summary: summarizeRows(desktop, inExpenseMonth),
     mobileSummary: summarizeRows(full, inExpenseMonth),
   };

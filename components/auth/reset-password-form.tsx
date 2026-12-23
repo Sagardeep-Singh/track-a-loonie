@@ -4,7 +4,7 @@ import { useActionState } from 'react';
 import { Lock } from 'lucide-react';
 import { resetPasswordAction } from '@/lib/auth/actions';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/field';
+import { FormError, Input, Label } from '@/components/ui/field';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validators/password';
 
 export const ResetPasswordForm = ({ token }: { token: string }): React.ReactElement => {
@@ -23,7 +23,7 @@ export const ResetPasswordForm = ({ token }: { token: string }): React.ReactElem
           autoFocus
           minLength={MIN_PASSWORD_LENGTH}
           autoComplete="new-password"
-          className="bg-paper-raised rounded-[10px]"
+          className="bg-paper-raised rounded-control"
         />
         <p className="text-ink-muted mt-1 text-xs">At least {MIN_PASSWORD_LENGTH} characters.</p>
       </div>
@@ -36,20 +36,11 @@ export const ResetPasswordForm = ({ token }: { token: string }): React.ReactElem
           required
           minLength={MIN_PASSWORD_LENGTH}
           autoComplete="new-password"
-          className="bg-paper-raised rounded-[10px]"
+          className="bg-paper-raised rounded-control"
         />
       </div>
-      {error && (
-        <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-          {error}
-        </p>
-      )}
-      <Button
-        type="submit"
-        icon={Lock}
-        loading={pending}
-        className="mt-2 w-full py-3.5 text-[15px]"
-      >
+      {error && <FormError>{error}</FormError>}
+      <Button type="submit" icon={Lock} loading={pending} className="mt-2 w-full py-3.5 text-base">
         Reset password
       </Button>
     </form>

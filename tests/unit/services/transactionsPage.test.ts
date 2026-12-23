@@ -112,6 +112,9 @@ const groupByCallsWith = (by: string): GroupByArgs[] =>
     .map(([args]) => args)
     .filter((args) => args.by.join(',') === by);
 
+/** transfers (card payments included) never need a category */
+const NEEDS_CATEGORY = { categoryId: null, isTransfer: false };
+
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.transaction.count.mockResolvedValue(0);
@@ -201,13 +204,13 @@ describe('buildTransactionWhere', () => {
 
   it('maps the two boolean flags', () => {
     expect(clauses(scope({ hideTransfers: true }))).toEqual([{ isTransfer: false }]);
-    expect(clauses(scope({ uncategorizedOnly: true }))).toEqual([{ categoryId: null }]);
+    expect(clauses(scope({ uncategorizedOnly: true }))).toEqual([NEEDS_CATEGORY]);
   });
 
   it('emits both uncategorizedOnly and categoryIds without throwing or overwriting', () => {
     expect(clauses(scope({ uncategorizedOnly: true, categoryIds: ['c1'] }))).toEqual([
       { categoryId: { in: ['c1'] } },
-      { categoryId: null },
+      NEEDS_CATEGORY,
     ]);
   });
 
@@ -589,7 +592,7 @@ describe('getTransactionsPage — Mode A', () => {
     expect(result.desktopCount).toBe(10);
     expect(result.uncategorizedCount).toBe(1);
     expect(prismaMock.transaction.count.mock.calls.map(([a]) => a)).toEqual([
-      { where: { AND: [{ userId: 'user-1' }, { categoryId: null }] } },
+      { where: { AND: [{ userId: 'user-1' }, NEEDS_CATEGORY] } },
     ]);
     // the desktop summary has no mobile-search clause; the mobile one does
     expect(summaryCalls().map((c) => c.where)).toEqual([
@@ -610,7 +613,7 @@ describe('getTransactionsPage — Mode A', () => {
 
     const calls = prismaMock.transaction.count.mock.calls.map(([a]) => a);
     expect(calls[0]).toEqual({
-      where: { AND: [{ userId: 'user-1', AND: [{ isTransfer: false }] }, { categoryId: null }] },
+      where: { AND: [{ userId: 'user-1', AND: [{ isTransfer: false }] }, NEEDS_CATEGORY] },
     });
   });
 

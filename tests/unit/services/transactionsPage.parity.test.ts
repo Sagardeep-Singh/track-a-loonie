@@ -33,7 +33,9 @@ const fail = (what: string, clause: unknown): never => {
 
 const evalClause = (row: Row, clause: Record<string, unknown>): boolean => {
   const keys = Object.keys(clause);
-  if (keys.length !== 1) return fail('multi-key AND entry', clause);
+  // Prisma ANDs the keys of one object
+  if (keys.length > 1) return keys.every((k) => evalClause(row, { [k]: clause[k] }));
+  if (keys.length === 0) return fail('empty AND entry', clause);
   const [key] = keys;
   const value = clause[key] as Record<string, unknown> | string | boolean | null;
 

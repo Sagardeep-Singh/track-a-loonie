@@ -12,7 +12,7 @@ import {
 } from '@/lib/budgets/zero-based-insights';
 import { daysInMonth, monthOfDate, monthRange, shiftMonth, todayIn } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
-import { currentMonthNumber } from '@/lib/format';
+import { currentMonthNumber, formatMoney } from '@/lib/format';
 import { getEffectiveLimits } from '@/lib/services/budgets';
 import { ServiceValidationError } from '@/lib/services/common';
 import { getGoalEffects, getGoalTargets } from '@/lib/services/savingsGoals';
@@ -469,7 +469,7 @@ export const assignToTargets = async (userId: string, month: number): Promise<Fr
   const readyCents = toCents(current.readyToAssign);
   if (totalCents > readyCents) {
     throw new ServiceValidationError(
-      `Reaching every target needs $${fromCents(totalCents)} but only $${fromCents(Math.max(0, readyCents))} is ready to assign`,
+      `Reaching every target needs ${formatMoney(fromCents(totalCents))} but only ${formatMoney(fromCents(Math.max(0, readyCents)))} is ready to assign`,
     );
   }
   const assignedById = new Map(current.categories.map((c) => [c.categoryId, toCents(c.assigned)]));

@@ -1,4 +1,5 @@
 import { shiftMonth } from '@/lib/date';
+import { formatMoney } from '@/lib/format';
 
 /**
  * Pure insight rules for the zero-based Overview: category health, where the
@@ -84,8 +85,7 @@ export type ZbbInsightInput = {
 const MAX_SUGGESTIONS = 5;
 const ALLOCATION_SLICES = 5;
 
-const dollars = (cents: number): string =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+const dollars = (cents: number): string => formatMoney(cents / 100);
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 const categoriesLabel = (n: number): string => `${n} ${n === 1 ? 'category' : 'categories'}`;

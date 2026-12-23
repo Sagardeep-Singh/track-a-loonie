@@ -1,22 +1,21 @@
 'use client';
 
-import Link from 'next/link';
+import type { ComponentProps } from 'react';
+import { Plus } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { ButtonLink } from '@/components/ui/button';
 
 /** Opens `?overlay=add` while keeping the current URL's other params. */
 export const AddTransactionLink = ({
   className,
-  children,
-}: {
-  className?: string;
-  children: React.ReactNode;
-}): React.ReactElement => {
+  variant,
+}: Pick<ComponentProps<typeof ButtonLink>, 'className' | 'variant'>): React.ReactElement => {
   const searchParams = useSearchParams();
   const params = new URLSearchParams(searchParams);
   params.set('overlay', 'add');
   return (
-    <Link href={`?${params.toString()}`} className={className}>
-      {children}
-    </Link>
+    <ButtonLink href={`?${params.toString()}`} icon={Plus} variant={variant} className={className}>
+      Log a transaction
+    </ButtonLink>
   );
 };

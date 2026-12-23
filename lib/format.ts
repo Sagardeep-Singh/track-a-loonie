@@ -8,13 +8,39 @@ import { daysInMonth, todayIn } from '@/lib/date';
 // shifted by the viewer's local offset.
 const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
-  month: 'numeric',
+  month: 'short',
   day: 'numeric',
   year: 'numeric',
 });
 
+const DAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+});
+
+/** "Dec 21, 2026" */
 export const formatDate = (date: string | Date): string =>
   DATE_FORMATTER.format(typeof date === 'string' ? new Date(date) : date);
+
+/** "Mon, Dec 21", with the year added when it isn't this year. */
+export const formatDay = (date: string | Date): string => {
+  const value = typeof date === 'string' ? new Date(date) : date;
+  const day = DAY_FORMATTER.format(value);
+  const year = value.getUTCFullYear();
+  return year === new Date().getUTCFullYear() ? day : `${day}, ${year}`;
+};
+
+const MONEY_FORMATTER = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/** "$1,234.50", "-$12.00". The one formatter for dollar amounts. */
+export const formatMoney = (value: string | number): string =>
+  MONEY_FORMATTER.format(Number(value));
+
+/** Same, without the cents when they are zero: "$840", "$11.38". */
+export const formatAmount = (value: string | number): string =>
+  formatMoney(value).replace(/\.00$/, '');
 
 /** YYYYMM of the real current month in `timeZone` (the viewer's, from
  * `getViewerTimeZone`, on the server), for defaults and flagging a

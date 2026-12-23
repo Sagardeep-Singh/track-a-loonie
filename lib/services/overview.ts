@@ -1,7 +1,7 @@
 import { daysInMonth as daysInMonthOf, monthRange, todayIn } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { listBudgets } from '@/lib/services/budgets';
-import { getCategorizeQueueStats } from '@/lib/services/categorize';
+import { getCategorizeQueue, type CategorizeQueueRow } from '@/lib/services/categorize';
 import {
   getReimbursementsInExpenseMonth,
   listReimbursedAmounts,
@@ -9,6 +9,8 @@ import {
 import { getGoalEffects } from '@/lib/services/savingsGoals';
 import { listSpreadSharesInRange } from '@/lib/services/spreadExpenses';
 import { getStatementPeriod } from '@/lib/statement';
+import { REMAINDER_LABEL } from '@/lib/ui/category-color';
+import type { MonthTiming } from '@/lib/dashboard/month-summary';
 
 export type OverviewDayBar = { day: number; income: number; expense: number };
 
@@ -33,22 +35,20 @@ export type OverviewSpreadShare = {
   sourceDay: number;
 };
 
-export type OverviewBudgetRing = {
+export type OverviewBudget = {
   id: string;
   categoryId: string;
   categoryName: string;
-  fraction: number;
-  pctLabel: string;
-  left: string;
-  over: boolean;
+  limit: string;
+  spent: string;
 };
 
 export type OverviewExpenseSlice = {
   categoryId: string | null;
   categoryName: string;
   /** The categories this slice sums, for drilling into its transactions:
-   * one id for a named category, several for "Other", none for
-   * "Uncategorized". Uncategorized spend folded into "Other" isn't listed. */
+   * one id for a named category, several for the remainder slice, none
+   * for "Uncategorized". Uncategorized spend folded into the remainder isn't listed. */
   categoryIds: string[];
   amount: string;
   fraction: number;
@@ -56,11 +56,10 @@ export type OverviewExpenseSlice = {
 
 export type OverviewCycleCard = {
   accountName: string;
-  cycleLabel: string;
+  /** spent on the statement that is still open */
   cycleSpend: string;
-  balance: string;
-  closesInDays: number;
-  progress: number;
+  /** the day it closes, e.g. "January 14" */
+  closesOn: string;
 };
 
 export type OverviewData = {
@@ -68,18 +67,10 @@ export type OverviewData = {
   daysInMonth: number;
   dailyPace: string;
   hero: {
-    usedFraction: number;
-    over: boolean;
     hasBudget: boolean;
-    leftLabel: string;
-    leftAmount: string;
     limit: string;
     spent: string;
-    metaLine: string;
-    paceAmount: string;
-    paceTail: string;
-    paceNote: string;
-    paceTone: 'sky' | 'rose' | 'neutral';
+    timing: MonthTiming;
     income: string;
     expense: string;
     /** put toward savings goals this month; used, but not spending */
@@ -87,7 +78,8 @@ export type OverviewData = {
     /** income - expense - saved */
     net: string;
   };
-  budgetRings: OverviewBudgetRing[];
+  /** every budget this month, the most used first */
+  budgets: OverviewBudget[];
   expenseBreakdown: OverviewExpenseSlice[];
   /** spread payments counted in this month's expense/pie/budgets through their shares */
   spreadShares: OverviewSpreadShare[];
@@ -103,9 +95,14 @@ export type OverviewData = {
     note: string;
     rows: OverviewDayEntry[];
   };
-  triage: { total: number; matched: number };
+  /** everything waiting for a category, and the first few, suggestions first */
+  triage: { total: number; rows: CategorizeQueueRow[] };
   cycleCard: OverviewCycleCard | null;
 };
+
+const TRIAGE_ROWS = 3;
+
+const MONTH_FORMATTER = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long' });
 
 const WEEKDAY_FORMATTER = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' });
 const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -125,7 +122,6 @@ export const getOverviewData = async (
   const daysInMonth = daysInMonthOf(month);
   const isCurrentMonth = month === today.month;
   const todayOfMonth = isCurrentMonth ? today.day : daysInMonth;
-  const now = new Date();
 
   // By default a reimbursement is income in the month it arrives and the
   // expense stays in full in its own month; with the expense-month setting
@@ -194,8 +190,8 @@ export const getOverviewData = async (
 
   const limit = budgets.reduce((sum, b) => sum + Number(b.limitAmount), 0);
   const spent = budgets.reduce((sum, b) => sum + Number(b.spent), 0);
-  const usedFraction = limit > 0 ? spent / limit : 0;
-  const over = spent > limit && limit > 0;
+  const shareUsed = (b: (typeof budgets)[number]): number =>
+    Number(b.spent) === 0 ? 0 : Number(b.spent) / Number(b.limitAmount);
 
   // Both legs of a transfer between the user's own accounts are excluded from
   // every income/spending aggregate — the money never left the ledger. Balance
@@ -249,7 +245,7 @@ export const getOverviewData = async (
       ? [
           {
             categoryId: null,
-            categoryName: 'Other',
+            categoryName: REMAINDER_LABEL,
             categoryIds: otherSlices.flatMap((s) => (s.categoryId ? [s.categoryId] : [])),
             amount: otherAmount,
           },
@@ -263,19 +259,14 @@ export const getOverviewData = async (
     fraction: expense > 0 ? s.amount / expense : 0,
   }));
 
-  const daysRemaining = Math.max(daysInMonth - todayOfMonth, 0);
+  const phase = month < today.month ? 'past' : month > today.month ? 'future' : 'current';
+  const timing: MonthTiming = {
+    name: MONTH_FORMATTER.format(start),
+    phase,
+    daysInMonth,
+    daysLeft: phase === 'future' ? daysInMonth : daysInMonth - todayOfMonth,
+  };
   const dailyPace = limit > 0 ? limit / daysInMonth : 0;
-  const expectedSpendByNow = dailyPace * todayOfMonth;
-  const pacedUnder = limit === 0 || spent <= expectedSpendByNow;
-  const paceAmount =
-    daysRemaining > 0 ? Math.max(limit - spent, 0) / daysRemaining : Math.max(limit - spent, 0);
-
-  const paceNote =
-    limit === 0
-      ? 'Set a budget to see how your spending is pacing this month.'
-      : pacedUnder
-        ? `You're pacing under budget. At this rate you'll finish the month with money to spare.`
-        : `You're spending faster than your budget pace — slow down to land on target.`;
 
   const dayMap = new Map<number, { income: number; expense: number }>();
   for (let d = 1; d <= daysInMonth; d += 1) dayMap.set(d, { income: 0, expense: 0 });
@@ -302,46 +293,30 @@ export const getOverviewData = async (
   const dayFraction = dailyPace > 0 ? daySpent / dailyPace : 0;
   const dayOver = dailyPace > 0 && daySpent > dailyPace;
 
-  const triage = await getCategorizeQueueStats(userId);
+  const queue = await getCategorizeQueue(userId);
+  const triage = {
+    total: queue.length,
+    rows: [
+      ...queue.filter((r) => r.suggestedCategoryId),
+      ...queue.filter((r) => !r.suggestedCategoryId),
+    ].slice(0, TRIAGE_ROWS),
+  };
 
   let cycleCard: OverviewCycleCard | null = null;
   if (cardAccount && cardAccount.statementDay) {
-    const period = getStatementPeriod(cardAccount.statementDay, now);
-    const [cycleTransactions, allTransactions] = await Promise.all([
-      prisma.transaction.findMany({
-        where: { accountId: cardAccount.id, date: { gte: period.start, lt: period.end } },
-      }),
-      prisma.transaction.findMany({ where: { accountId: cardAccount.id } }),
-    ]);
+    const { start: thisMonthStart } = monthRange(today.month);
+    const todayDate = new Date(thisMonthStart.getTime() + (today.day - 1) * 86_400_000);
+    const period = getStatementPeriod(cardAccount.statementDay, todayDate);
+    const cycleTransactions = await prisma.transaction.findMany({
+      where: { accountId: cardAccount.id, date: { gte: period.start, lt: period.end } },
+    });
     const cycleSpend = cycleTransactions
       .filter((t) => t.type === 'EXPENSE' && !t.isTransfer)
       .reduce((sum, t) => sum + Number(t.amount), 0);
-    // `net` (and so `balance`) intentionally counts transfers: money really did
-    // move on and off this card, and the displayed balance has to reflect that.
-    const net = allTransactions.reduce(
-      (sum, t) => sum + (t.type === 'INCOME' ? Number(t.amount) : -Number(t.amount)),
-      0,
-    );
-    const balance = Number(cardAccount.startingBalance) + net;
-    const totalDays = Math.round((period.end.getTime() - period.start.getTime()) / 86_400_000);
-    const elapsedDays = Math.min(
-      Math.max(Math.round((now.getTime() - period.start.getTime()) / 86_400_000), 0),
-      totalDays,
-    );
-    const closesInDays = Math.max(
-      Math.round((period.end.getTime() - 86_400_000 - now.getTime()) / 86_400_000),
-      0,
-    );
-
     cycleCard = {
       accountName: cardAccount.name,
-      cycleLabel: `${DATE_FORMATTER.format(period.start)} – ${DATE_FORMATTER.format(
-        new Date(period.end.getTime() - 86_400_000),
-      )}`,
       cycleSpend: cycleSpend.toFixed(2),
-      balance: balance.toFixed(2),
-      closesInDays,
-      progress: totalDays > 0 ? elapsedDays / totalDays : 0,
+      closesOn: DATE_FORMATTER.format(new Date(period.end.getTime() - 86_400_000)),
     };
   }
 
@@ -350,37 +325,24 @@ export const getOverviewData = async (
     daysInMonth,
     dailyPace: dailyPace.toFixed(2),
     hero: {
-      usedFraction,
-      over,
       hasBudget: limit > 0,
-      leftLabel: over ? 'Over budget by' : 'Left to spend',
-      leftAmount: Math.abs(limit - spent).toFixed(2),
       limit: limit.toFixed(2),
       spent: spent.toFixed(2),
-      metaLine: `${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'} left`,
-      paceAmount: paceAmount.toFixed(2),
-      paceTail: limit === 0 ? 'no budget set' : over ? 'over pace' : 'left to spend per day',
-      paceNote,
-      paceTone: limit === 0 ? 'neutral' : pacedUnder ? 'sky' : 'rose',
+      timing,
       income: income.toFixed(2),
       expense: expense.toFixed(2),
       saved: saved.toFixed(2),
       net: (income - expense - saved).toFixed(2),
     },
-    budgetRings: budgets.slice(0, 4).map((b) => {
-      const budgetLimit = Number(b.limitAmount);
-      const budgetSpent = Number(b.spent);
-      const fraction = budgetLimit > 0 ? budgetSpent / budgetLimit : 0;
-      return {
+    budgets: [...budgets]
+      .sort((a, b) => shareUsed(b) - shareUsed(a))
+      .map((b) => ({
         id: b.id,
         categoryId: b.categoryId,
         categoryName: b.categoryName,
-        fraction,
-        pctLabel: `${Math.round(Math.min(fraction, 1) * 100)}%`,
-        left: `${budgetSpent > budgetLimit ? 'Over by' : ''} ${Math.abs(budgetLimit - budgetSpent).toFixed(2)}`.trim(),
-        over: budgetSpent > budgetLimit,
-      };
-    }),
+        limit: b.limitAmount,
+        spent: b.spent,
+      })),
     expenseBreakdown,
     spreadShares: [...spreadShares]
       .sort((a, b) => Number(b.amount) - Number(a.amount))

@@ -3,9 +3,9 @@ import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import type { TrendsMover } from '@/lib/services/trends';
 import { transactionsHref } from '@/lib/transactions/transaction-filters';
+import { formatMoney } from '@/lib/format';
 
-const money = (value: number): string =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(value));
+const money = (value: number): string => formatMoney(Math.abs(value));
 
 /**
  * Ranked list, not a chart — a handful of headline $ changes is a KPI
@@ -43,24 +43,24 @@ export const SpendingMovers = ({
             <span className="flex min-w-0 flex-col">
               <span className="text-ink truncate">{m.categoryName}</span>
               <span className="text-ink-muted font-mono text-xs tabular-nums">
-                {money(m.prior)} → {money(m.current)}
+                {money(m.prior)} to {money(m.current)}
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
               <span className="flex flex-col items-end">
                 <span
                   className={cn(
-                    'font-mono text-[13.5px] tabular-nums',
+                    'font-mono text-sm tabular-nums',
                     m.tone === 'rose' ? 'text-rose' : 'text-sky',
                   )}
                 >
-                  {m.amount >= 0 ? '+' : '−'}
+                  {m.amount >= 0 ? '+' : '-'}
                   {money(m.amount)}
                 </span>
                 <span className="text-ink-muted font-mono text-xs tabular-nums">
                   {m.pctChange === null
                     ? 'new'
-                    : `${m.pctChange >= 0 ? '+' : '−'}${Math.abs(Math.round(m.pctChange))}%`}
+                    : `${m.pctChange >= 0 ? '+' : '-'}${Math.abs(Math.round(m.pctChange))}%`}
                 </span>
               </span>
               <ChevronRight size={14} className="text-ink-muted" />

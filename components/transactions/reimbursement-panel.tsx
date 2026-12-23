@@ -13,6 +13,7 @@ import { deleteJSON, getJSON, patchJSON } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import type { FrontendTransaction } from '@/lib/services/transactions';
 import type { FrontendExpenseReimbursement } from '@/lib/services/reimbursements';
+import { FormError } from '@/components/ui/field';
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING: 'Pending',
@@ -207,10 +208,8 @@ export const ReimbursementPanel = ({
 
   if (loadError) {
     return (
-      <div className="border-line bg-paper-sunk rounded-[14px] border p-4">
-        <p className="text-rose text-sm" role="alert">
-          {loadError}
-        </p>
+      <div className="border-line bg-paper-sunk rounded-card border p-4">
+        <FormError>{loadError}</FormError>
         <Button type="button" variant="ghost" className="mt-2 px-0" onClick={load}>
           Retry
         </Button>
@@ -220,7 +219,7 @@ export const ReimbursementPanel = ({
 
   if (!detail) {
     return (
-      <div className="border-line bg-paper-sunk flex items-center gap-2 rounded-[14px] border p-4">
+      <div className="border-line bg-paper-sunk rounded-card flex items-center gap-2 border p-4">
         <Loader2 size={14} className="animate-spin" />
         <span className="text-ink-muted text-sm" role="status">
           Loading reimbursement…
@@ -230,19 +229,17 @@ export const ReimbursementPanel = ({
   }
 
   return (
-    <div className="border-line bg-paper-sunk rounded-[14px] border p-4">
+    <div className="border-line bg-paper-sunk rounded-card border p-4">
       <div className="flex items-center justify-between">
-        <span className="text-ink-muted text-[11px] font-semibold tracking-[0.1em] uppercase">
-          Reimbursement
-        </span>
+        <span className="text-ink text-sm font-semibold">Reimbursement</span>
         <span
           className={cn(
-            'rounded-full px-2.5 py-1 text-[11.5px] font-semibold',
+            'rounded-full px-2.5 py-1 text-xs font-semibold',
             statusClass(detail.status),
           )}
         >
           {STATUS_LABEL[detail.status ?? 'PENDING']}
-          {detail.completedManually && detail.status === 'COMPLETE' && ' · manual'}
+          {detail.completedManually && detail.status === 'COMPLETE' && ', marked by you'}
         </span>
       </div>
 
@@ -288,7 +285,7 @@ export const ReimbursementPanel = ({
         )}
         {detail.status === 'COMPLETE' && !detail.completedManually && (
           <p className="text-ink-muted text-xs">
-            Derived from linked amount — will revert automatically if a link is removed.
+            Worked out from the linked amount. It changes back if a link is removed.
           </p>
         )}
         <Button type="button" icon={Plus} loading={persistPending} onClick={openPicker}>
@@ -310,11 +307,11 @@ export const ReimbursementPanel = ({
                     {link.incomePayee || 'Transaction'}
                   </div>
                   <div className="text-ink-muted text-xs">
-                    {formatDate(link.incomeDate)} · {link.incomeAccountName}
+                    {formatDate(link.incomeDate)}, {link.incomeAccountName}
                   </div>
                 </div>
                 {editingLinkId === link.id ? (
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-0.5">
                     <MoneyInput
                       aria-label="Amount for this link"
                       value={editAmountValue}
@@ -326,7 +323,7 @@ export const ReimbursementPanel = ({
                       aria-label="Save amount"
                       onClick={() => saveEdit(link.id)}
                       disabled={editPending}
-                      className="text-sky p-1"
+                      className="text-sky flex size-9 items-center justify-center"
                     >
                       {editPending ? (
                         <Loader2 size={14} className="animate-spin" />
@@ -338,19 +335,19 @@ export const ReimbursementPanel = ({
                       type="button"
                       aria-label="Cancel edit"
                       onClick={() => setEditingLinkId(null)}
-                      className="text-ink-muted p-1"
+                      className="text-ink-muted flex size-9 items-center justify-center"
                     >
                       <X size={14} />
                     </button>
                   </div>
                 ) : (
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-0.5">
                     <Money value={link.amount} tone="income" />
                     <button
                       type="button"
                       aria-label={`Edit amount for ${link.incomePayee ?? 'this link'}`}
                       onClick={() => startEdit(link.id, link.amount)}
-                      className="text-ink-muted hover:text-ink p-1"
+                      className="text-ink-muted hover:text-ink flex size-9 items-center justify-center"
                     >
                       <Pencil size={13} />
                     </button>
@@ -358,7 +355,7 @@ export const ReimbursementPanel = ({
                       type="button"
                       aria-label={`Remove link with ${link.incomePayee ?? 'this link'}`}
                       onClick={() => setRemoveConfirmLinkId(link.id)}
-                      className="text-ink-muted hover:text-rose p-1"
+                      className="text-ink-muted hover:text-rose flex size-9 items-center justify-center"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -375,11 +372,7 @@ export const ReimbursementPanel = ({
         )}
       </div>
 
-      {actionError && (
-        <p className="bg-rose-soft text-rose mt-3 rounded-lg px-3 py-2 text-sm" role="alert">
-          {actionError}
-        </p>
-      )}
+      {actionError && <FormError className="mt-3">{actionError}</FormError>}
 
       {pickerOpen && (
         <ReimbursementLinkPicker

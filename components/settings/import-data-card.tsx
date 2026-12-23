@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/field';
+import { FormError, Label } from '@/components/ui/field';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { postJSON } from '@/lib/api-client';
 import { MAX_IMPORT_BYTES } from '@/lib/validators/user-data';
@@ -24,7 +24,7 @@ type ImportCounts = {
 };
 
 const summarize = (counts: ImportCounts): string =>
-  `Import complete — replaced your data with ${counts.accounts} accounts, ${counts.transactions} transactions, ${counts.categories} categories, ${counts.budgets} budgets, ${counts.categoryRules} rules, ${counts.importBatches} import batches, ${counts.reimbursementLinks} reimbursement links.`;
+  `Import complete. Your data is now ${counts.accounts} accounts, ${counts.transactions} transactions, ${counts.categories} categories, ${counts.budgets} budgets, ${counts.categoryRules} rules, ${counts.importBatches} import batches, ${counts.reimbursementLinks} reimbursement links.`;
 
 export const ImportDataCard = (): React.ReactElement => {
   const router = useRouter();
@@ -95,9 +95,9 @@ export const ImportDataCard = (): React.ReactElement => {
   };
 
   return (
-    <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-[15px] font-semibold">Import data</h2>
-      <p className="text-ink-muted mt-1 text-[13.5px]">
+    <div className="bg-paper-raised rounded-card p-5">
+      <h2 className="font-display text-section">Import data</h2>
+      <p className="text-ink-muted mt-1 text-sm">
         Replace everything in your account with the contents of a Track a Loonie export file.
       </p>
 
@@ -109,9 +109,9 @@ export const ImportDataCard = (): React.ReactElement => {
           type="file"
           accept=".json,application/json"
           onChange={handleFileChange}
-          className="text-ink-muted file:border-line file:bg-paper file:text-ink w-full text-sm file:mr-3 file:rounded-full file:border file:px-3.5 file:py-1.5 file:text-[13px] file:font-medium"
+          className="text-ink-muted file:border-line file:bg-paper file:text-ink file:rounded-control w-full text-sm file:mr-3 file:border file:px-3.5 file:py-1.5 file:text-sm file:font-medium"
         />
-        {file && <p className="text-ink-muted mt-1.5 truncate text-[12.5px]">{file.name}</p>}
+        {file && <p className="text-ink-muted mt-1.5 truncate text-xs">{file.name}</p>}
       </div>
 
       {file && (
@@ -127,11 +127,7 @@ export const ImportDataCard = (): React.ReactElement => {
         </Button>
       )}
 
-      {!isSuccess && message && (
-        <p className="bg-rose-soft text-rose mt-3 rounded-lg px-3 py-2 text-sm" role="alert">
-          {message}
-        </p>
-      )}
+      {!isSuccess && message && <FormError className="mt-3">{message}</FormError>}
       {/* Always mounted so its `polite` announcement fires reliably — a
           region that mounts for the first time already containing text is
           not reliably announced by assistive tech. Visible only on success;

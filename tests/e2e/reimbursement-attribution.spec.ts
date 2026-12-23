@@ -53,9 +53,9 @@ test('a reimbursable expense stays in full in its month unless the user picks th
 
   // default: both months keep their full spend; the $40 is income in March
   await page.goto('/budgets?month=202601');
-  await expect(budgetCard(page)).toContainText('$100.00 of $400.00');
+  await expect(budgetCard(page)).toContainText('$100.00 spent of $400.00');
   await page.goto('/budgets?month=202603');
-  await expect(budgetCard(page)).toContainText('$90.00 of $400.00');
+  await expect(budgetCard(page)).toContainText('$90.00 spent of $400.00');
 
   // the payback row is labelled as a reimbursement
   await page.goto('/transactions?from=2026-03-01&to=2026-03-31');
@@ -68,9 +68,9 @@ test('a reimbursable expense stays in full in its month unless the user picks th
   await expect(option).toHaveAttribute('aria-pressed', 'true');
 
   await page.goto('/budgets?month=202601');
-  await expect(budgetCard(page)).toContainText('$60.00 of $400.00');
+  await expect(budgetCard(page)).toContainText('$60.00 spent of $400.00');
   await page.goto('/budgets?month=202603');
-  await expect(budgetCard(page)).toContainText('$90.00 of $400.00');
+  await expect(budgetCard(page)).toContainText('$90.00 spent of $400.00');
 
   // and back to the default
   await page.goto('/settings');
@@ -80,5 +80,5 @@ test('a reimbursable expense stays in full in its month unless the user picks th
     'true',
   );
   await page.goto('/budgets?month=202601');
-  await expect(budgetCard(page)).toContainText('$100.00 of $400.00');
+  await expect(budgetCard(page)).toContainText('$100.00 spent of $400.00');
 });

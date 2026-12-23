@@ -24,7 +24,7 @@ const Badge = ({
   <span
     data-testid="transaction-badge"
     className={cn(
-      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
       className,
     )}
   >
@@ -60,14 +60,13 @@ export const TransactionBadges = ({
   }
   if (t.isReimbursable) {
     badges.push(
-      <Badge key="reimbursable" icon={HandCoins} className="bg-rose-soft text-rose">
+      <Badge key="reimbursable" icon={HandCoins} className="bg-brass-soft text-brass-text">
         {t.reimbursementStatus === 'COMPLETE' ? (
-          'Reimbursable · reimbursed'
+          'Reimbursed'
         ) : (
           <>
-            Reimbursable ·{' '}
-            <Money value={t.reimbursementOutstanding} tone="neutral" className="text-[11px]" />{' '}
-            pending
+            <Money value={t.reimbursementOutstanding} tone="neutral" className="text-xs" /> to be
+            paid back
           </>
         )}
       </Badge>,

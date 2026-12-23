@@ -1,6 +1,10 @@
-import Link from 'next/link';
+import { ButtonLink } from '@/components/ui/button';
 import { getServerAuthSession } from '@/lib/auth/session';
-import { getCategorizeProgress, getCategorizeQueue } from '@/lib/services/categorize';
+import {
+  getCategorizeProgress,
+  getCategorizeQueue,
+  getFrequentCategoryIds,
+} from '@/lib/services/categorize';
 import { listCategories } from '@/lib/services/categories';
 import { getAiSettings } from '@/lib/services/aiSettings';
 import { CategorizeView } from '@/components/categorize/categorize-view';
@@ -27,10 +31,11 @@ const CategorizePage = async ({
         : { from: null, to: null };
   const session = await getServerAuthSession();
   const userId = session!.user.id;
-  const [queue, categories, progress, aiSettings] = await Promise.all([
+  const [queue, categories, progress, quickPicks, aiSettings] = await Promise.all([
     getCategorizeQueue(userId, range),
     listCategories(userId),
     getCategorizeProgress(userId),
+    getFrequentCategoryIds(userId),
     // Read on the server so a deployment without SECRET_ENCRYPTION_KEY renders
     // without the Suggest affordance in the first HTML, not after a client check.
     getAiSettings(userId),
@@ -41,14 +46,13 @@ const CategorizePage = async ({
       <ScreenHeader
         title="Categorize"
         periodSlot={<DateRangePopover fallback={range} />}
-        description={`${queue.length} left. Grouped by payee so you can clear them in batches.`}
+        description={`${queue.length} left. Grouped by payee so you can clear several at once.`}
         actions={
-          <Link
-            href="/categories"
-            className="border-line text-ink rounded-full border px-4 py-2 text-sm"
-          >
-            Manage categories
-          </Link>
+          <div className="hidden lg:block">
+            <ButtonLink href="/categories" variant="secondary">
+              Manage categories
+            </ButtonLink>
+          </div>
         }
       />
       {/* Keyed on the period: the view seeds its queue state from
@@ -58,8 +62,14 @@ const CategorizePage = async ({
         initialQueue={queue}
         categories={categories}
         progress={progress}
+        quickPicks={quickPicks}
         aiSettings={aiSettings}
       />
+      <div className="mt-6 text-center lg:hidden">
+        <ButtonLink href="/categories" variant="secondary">
+          Manage categories
+        </ButtonLink>
+      </div>
     </div>
   );
 };

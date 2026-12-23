@@ -3,16 +3,20 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/field';
+import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { FormError, Label, Select } from '@/components/ui/field';
 import { MoneyInput } from '@/components/ui/money-input';
+import { EmptyState } from '@/components/ui/empty-state';
+import { RowAction } from '@/components/ui/row-action';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AnimatedMoney } from '@/components/ui/animated-money';
-import { BudgetRing } from '@/components/budgets/budget-ring';
+import { Ring } from '@/components/ui/ring';
 import { patchJSON, postJSON, deleteJSON } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { daysInMonth } from '@/lib/date';
+import { formatMoney } from '@/lib/format';
+import { budgetStatus, STATUS_BAR, STATUS_TEXT, type BudgetStatus } from '@/lib/ui/budget-status';
 import { monthToRange } from '@/lib/period-selection';
 import { transactionsHref } from '@/lib/transactions/transaction-filters';
 import type { FrontendBudget } from '@/lib/services/budgets';
@@ -32,6 +36,12 @@ const MONTH_ONLY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'l
 const monthOnly = (month: number): string =>
   MONTH_ONLY.format(new Date(Date.UTC(Math.floor(month / 100), (month % 100) - 1, 1)));
 
+const STATUS_LABEL: Record<BudgetStatus, string> = {
+  fine: 'On track',
+  close: 'Close to the limit',
+  over: 'Over budget',
+};
+
 /** `today` is the viewer's date, resolved on the server (see `todayIn`) so
  * SSR and hydration agree */
 const paceText = (
@@ -43,11 +53,11 @@ const paceText = (
   const total = daysInMonth(month);
   const elapsed = month === today.month ? today.day : month > today.month ? 0 : total;
   const remaining = Math.max(total - elapsed, 0);
-  if (remaining === 0) return spent > limit ? 'Over for the month' : 'On track for the month';
-  const perDay = Math.max(limit - spent, 0) / remaining;
-  return spent > limit
-    ? `${remaining} ${remaining === 1 ? 'day' : 'days'} left, already over`
-    : `$${perDay.toFixed(2)}/day left to stay on track`;
+  const days = `${remaining} ${remaining === 1 ? 'day' : 'days'}`;
+  if (remaining === 0) return month === today.month ? 'Last day of the month' : 'Month finished';
+  return spent >= limit
+    ? `${days} left in the month`
+    : `${formatMoney((limit - spent) / remaining)} a day for ${days}`;
 };
 
 export const BudgetsView = ({
@@ -68,13 +78,9 @@ export const BudgetsView = ({
   const available = categories.filter((c) => !budgetedCategoryIds.has(c.id));
 
   const [showAddForm, setShowAddForm] = useState(false);
-  const [categoryId, setCategoryId] = useState(available[0]?.id ?? '');
-  // `available` is derived from props that change on month navigation, but
-  // `categoryId` is only initialized once — fall back when it no longer
-  // points at an available category instead of trusting the stale value.
-  const selectedCategoryId = available.some((c) => c.id === categoryId)
-    ? categoryId
-    : (available[0]?.id ?? '');
+  const [categoryId, setCategoryId] = useState('');
+  // `available` changes with the month; a choice that's no longer in it reads as none
+  const selectedCategoryId = available.some((c) => c.id === categoryId) ? categoryId : '';
   const [limitAmount, setLimitAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -133,6 +139,7 @@ export const BudgetsView = ({
       setError('Could not set that budget. It may already exist for this month.');
       return;
     }
+    setCategoryId('');
     setLimitAmount('');
     setShowAddForm(false);
     router.refresh();
@@ -151,101 +158,90 @@ export const BudgetsView = ({
   const totalLimit = initialBudgets.reduce((sum, b) => sum + Number(b.limitAmount), 0);
   const totalSpent = initialBudgets.reduce((sum, b) => sum + Number(b.spent), 0);
   const totalFraction = totalLimit > 0 ? totalSpent / totalLimit : 0;
-  const totalOver = totalSpent > totalLimit;
-  const totalNear = totalFraction >= 0.85;
-  const totalToneClass = totalOver ? 'text-rose' : totalNear ? 'text-iris' : 'text-sky';
-  const totalBarClass = totalOver ? 'bg-rose' : totalNear ? 'bg-iris' : 'bg-sky';
+  const totalStatus = budgetStatus(totalSpent, totalLimit);
 
   return (
     <div className="mt-6.5">
       {categories.length === 0 ? (
-        <div className="border-line bg-paper-raised flex flex-col items-center gap-3 rounded-2xl border border-dashed p-8 text-center">
-          <p className="text-ink-muted text-sm">
-            You don&apos;t have any categories yet. Add one to start setting budgets.
-          </p>
-          <Link
-            href="/categories"
-            className="bg-iris text-paper-raised focus-visible:outline-iris inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <Plus size={16} />
-            Add categories
-          </Link>
-        </div>
+        <EmptyState
+          title="Budgets need categories"
+          description="Add a few categories first, then give each one a monthly limit."
+          action={
+            <ButtonLink href="/categories" icon={Plus}>
+              Add categories
+            </ButtonLink>
+          }
+        />
       ) : (
         <>
           {initialBudgets.length > 0 && (
-            <div className="border-line bg-paper-raised rounded-[18px] border p-5.5">
+            <div className="bg-paper-raised rounded-card p-5.5">
               <div className="flex items-baseline justify-between gap-2.5">
-                <span className="text-ink-muted text-[11px] tracking-[0.08em] uppercase">
-                  All {initialBudgets.length} budget{initialBudgets.length === 1 ? '' : 's'} ·{' '}
+                <span className="text-ink-muted text-sm">
+                  All {initialBudgets.length} budget{initialBudgets.length === 1 ? '' : 's'} for{' '}
                   {monthOnly(month)}
                 </span>
-                <span
-                  className={cn(
-                    'flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.04em] uppercase',
-                    totalToneClass,
-                  )}
-                >
-                  <span className={cn('size-1.5 rounded-full', totalBarClass)} />
-                  {totalOver ? 'Over budget' : totalNear ? 'Close call' : 'On track'}
+                <span className={cn('text-sm font-semibold', STATUS_TEXT[totalStatus])}>
+                  {STATUS_LABEL[totalStatus]}
                 </span>
               </div>
-              <div className={cn('font-display mt-2 text-xl font-semibold', totalToneClass)}>
-                {totalOver
-                  ? `Over budget by $${(totalSpent - totalLimit).toFixed(2)}`
-                  : `Under budget by $${(totalLimit - totalSpent).toFixed(2)}`}
+              <div className="font-display mt-2 text-2xl">
+                {formatMoney(Math.abs(totalLimit - totalSpent))}{' '}
+                {totalStatus === 'over' ? 'over' : 'left'}
               </div>
-              <div className="text-ink-muted mt-1.5 font-mono text-[13px] tabular-nums">
-                ${totalSpent.toFixed(2)} of ${totalLimit.toFixed(2)}
+              <div className="text-ink-muted mt-1 text-sm">
+                {formatMoney(totalSpent)} spent of {formatMoney(totalLimit)}
               </div>
-              <div className="bg-paper-sunk mt-3 flex h-1.75 overflow-hidden rounded-full">
+              <div className="bg-paper-sunk mt-3 flex h-2 overflow-hidden rounded-full">
                 <span
-                  className={cn('block', totalBarClass)}
+                  className={cn('block', STATUS_BAR[totalStatus])}
                   style={{ width: `${Math.round(Math.min(totalFraction, 1) * 100)}%` }}
                 />
               </div>
               {uncategorized.count > 0 && (
                 <>
                   <div className="bg-line my-3.5 h-px" />
-                  <div className="flex items-start gap-2.5">
-                    <span className="bg-ink-muted mt-1 size-2.5 shrink-0 rounded-[3px]" />
-                    <div className="min-w-0">
-                      <p className="text-ink-muted text-[12.5px] leading-snug">
-                        {uncategorized.count} uncategorized transaction
-                        {uncategorized.count === 1 ? '' : 's'} — ${uncategorized.amount} — count
-                        toward none of these budgets, so every number here is understated.
-                      </p>
-                      <Link
-                        href="/categorize"
-                        className="border-line text-iris mt-2 inline-flex min-h-10 items-center rounded-full border px-3.5 text-[12.5px] font-semibold"
-                      >
-                        Categorize them
-                      </Link>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+                    <p className="text-ink-muted min-w-0 flex-1 basis-60 text-sm">
+                      {uncategorized.count} transaction{uncategorized.count === 1 ? '' : 's'} (
+                      {formatMoney(uncategorized.amount)}){' '}
+                      {uncategorized.count === 1 ? 'has' : 'have'} no category yet, so{' '}
+                      {uncategorized.count === 1 ? "it isn't" : "they aren't"} counted here.
+                    </p>
+                    <ButtonLink href="/categorize" variant="secondary">
+                      Categorize {uncategorized.count === 1 ? 'it' : 'them'}
+                    </ButtonLink>
                   </div>
                 </>
               )}
             </div>
           )}
 
-          {error && <p className="text-rose mt-3 text-sm">{error}</p>}
+          {error && <FormError className="mt-3">{error}</FormError>}
 
           {initialBudgets.length > 0 && (
             <div className="mt-4.5 grid grid-cols-1 gap-4 lg:grid-cols-2">
               {initialBudgets.map((budget, index) => {
                 const limit = Number(budget.limitAmount);
                 const spent = Number(budget.spent);
-                const fraction = limit > 0 ? spent / limit : 0;
-                const over = spent > limit;
-                const near = fraction >= 0.85;
-                const toneClass = over ? 'text-rose' : near ? 'text-iris' : 'text-sky';
+                const status = budgetStatus(spent, limit);
                 return (
                   <div
                     key={budget.id}
                     style={{ '--i': index } as React.CSSProperties}
-                    className="stagger-item border-line bg-paper-raised hover:border-iris relative flex items-center gap-4 rounded-2xl border p-4.5 transition-colors sm:gap-5.5 sm:p-5.5"
+                    className="stagger-item bg-paper-raised rounded-card relative flex items-center gap-4 p-4.5 transition-colors sm:gap-5.5 sm:p-5.5"
                   >
-                    <BudgetRing fraction={fraction} />
+                    <Ring
+                      share={limit > 0 ? spent / limit : spent > 0 ? 1 : 0}
+                      status={status}
+                      size={88}
+                    >
+                      {limit > 0 && (
+                        <span className="font-mono text-sm font-semibold">
+                          {Math.round((spent / limit) * 100)}%
+                        </span>
+                      )}
+                    </Ring>
                     <div className="min-w-0 flex-1">
                       {/* Stretched link: its ::after covers the whole card, so a
                           click anywhere opens the matching transactions. The
@@ -258,80 +254,69 @@ export const BudgetsView = ({
                           type: 'EXPENSE',
                           hideTransfers: true,
                         })}
-                        className="font-display block text-base font-semibold after:absolute after:inset-0 after:rounded-2xl"
+                        className="after:rounded-card block text-sm font-semibold after:absolute after:inset-0"
                       >
                         {budget.categoryName}
                       </Link>
-                      <div className={cn('font-display mt-1 text-lg font-semibold', toneClass)}>
-                        {over ? (
-                          <>
-                            Over by <AnimatedMoney value={spent - limit} />
-                          </>
-                        ) : (
-                          <>
-                            <AnimatedMoney value={limit - spent} /> left
-                          </>
-                        )}
+                      <div
+                        className={cn('font-display text-[23px] leading-7', STATUS_TEXT[status])}
+                      >
+                        <AnimatedMoney value={Math.abs(limit - spent)} />{' '}
+                        {status === 'over' ? 'over' : 'left'}
                       </div>
-                      <div className="text-ink-muted mt-1 font-mono text-[12.5px] tabular-nums">
-                        ${spent.toFixed(2)} of ${limit.toFixed(2)}
+                      <div className="text-ink-muted mt-0.5 text-sm">
+                        {formatMoney(spent)} spent of {formatMoney(limit)}
                       </div>
                       {editingId === budget.id ? (
                         <div className="relative z-10 mt-2.5">
-                          <div className="flex items-center gap-1.5">
-                            <MoneyInput
-                              className="rounded-[9px] font-mono"
-                              autoFocus
-                              value={editValue}
-                              onValueChange={setEditValue}
-                            />
-                            <button
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void handleEditSave(budget);
+                            }}
+                            className="flex flex-wrap items-center gap-2"
+                          >
+                            <div className="min-w-32 flex-1">
+                              <MoneyInput
+                                aria-label={`Monthly limit for ${budget.categoryName}`}
+                                autoFocus
+                                value={editValue}
+                                onValueChange={setEditValue}
+                                required
+                              />
+                            </div>
+                            <Button type="submit" loading={editPending}>
+                              Save
+                            </Button>
+                            <Button
                               type="button"
-                              onClick={() => handleEditSave(budget)}
-                              disabled={editPending}
-                              className="text-sky hover:text-ink inline-flex items-center p-1.5 disabled:opacity-50"
-                              aria-label="Save budget"
-                            >
-                              <Check size={16} />
-                            </button>
-                            <button
-                              type="button"
+                              variant="secondary"
                               onClick={cancelEdit}
                               disabled={editPending}
-                              className="text-ink-muted hover:text-ink inline-flex items-center p-1.5 disabled:opacity-50"
-                              aria-label="Cancel edit"
                             >
-                              <X size={16} />
-                            </button>
-                          </div>
-                          {editError && <p className="text-rose mt-1.5 text-xs">{editError}</p>}
+                              Cancel
+                            </Button>
+                          </form>
+                          {editError && <FormError className="mt-2">{editError}</FormError>}
                         </div>
                       ) : (
-                        <>
-                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-                            <span className="text-ink-muted min-w-0 text-xs">
-                              {paceText(limit, spent, month, today)}
-                            </span>
-                            <span className="relative z-10 ml-auto flex shrink-0 items-center gap-3">
-                              <button
-                                type="button"
-                                onClick={() => startEdit(budget)}
-                                className="text-ink-muted hover:text-iris inline-flex items-center gap-1 text-xs"
-                              >
-                                <Pencil size={14} />
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(budget.id)}
-                                className="text-ink-muted hover:text-rose inline-flex items-center gap-1 text-xs"
-                              >
-                                <Trash2 size={14} />
-                                Remove
-                              </button>
-                            </span>
-                          </div>
-                        </>
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3">
+                          <span className="text-ink-muted min-w-0 text-xs">
+                            {paceText(limit, spent, month, today)}
+                          </span>
+                          <span className="relative z-10 -mr-2 ml-auto flex shrink-0">
+                            <RowAction icon={Pencil} onClick={() => startEdit(budget)}>
+                              Edit
+                            </RowAction>
+                            <RowAction
+                              icon={Trash2}
+                              danger
+                              onClick={() => setConfirmDeleteId(budget.id)}
+                            >
+                              Remove
+                            </RowAction>
+                          </span>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -340,79 +325,78 @@ export const BudgetsView = ({
             </div>
           )}
 
-          {initialBudgets.length === 0 && (
-            <p className="text-ink-muted mt-4.5 text-sm">No budgets set for this month yet.</p>
-          )}
-
-          {available.length > 0 && (
-            <div className="border-line bg-iris-soft mt-3 rounded-[18px] border border-dashed p-4">
-              {showAddForm ? (
-                <form onSubmit={handleAdd} className="flex flex-col items-stretch gap-2.5">
-                  <div className="flex-1">
-                    <label className="text-ink-muted mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase">
-                      Category
-                    </label>
-                    <Select
-                      className="bg-paper-raised rounded-[9px]"
-                      value={selectedCategoryId}
-                      onChange={(e) => setCategoryId(e.target.value)}
-                      required
-                    >
-                      {available.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="w-full">
-                    <label className="text-ink-muted mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase">
-                      Monthly limit
-                    </label>
-                    <MoneyInput
-                      className="bg-paper-raised rounded-[9px] font-mono"
-                      placeholder="0.00"
-                      value={limitAmount}
-                      onValueChange={setLimitAmount}
-                      required
-                      autoFocus
-                    />
-                  </div>
-                  <div className="flex gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowAddForm(false)}
-                      className="border-line text-ink bg-paper-raised flex-1 rounded-full border py-2.5 text-[14px] font-medium"
-                    >
-                      Cancel
-                    </button>
-                    <Button
-                      type="submit"
-                      icon={Check}
-                      loading={pending}
-                      className="flex-[1.3] justify-center py-2.5"
-                    >
-                      Set budget
-                    </Button>
-                  </div>
-                </form>
-              ) : (
-                <>
-                  <div className="font-display text-[16.5px] font-semibold">Add a budget</div>
-                  <p className="text-ink-muted mt-1.5 text-[12.5px] leading-snug">
-                    {initialBudgets.length} of your {categories.length} categories have a limit.
-                    Spending in the other {available.length} never shows a status.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddForm(true)}
-                    className="bg-iris text-paper-raised mt-3.5 block w-full rounded-full py-3 text-[14px] font-semibold"
-                  >
+          {showAddForm ? (
+            <form
+              onSubmit={handleAdd}
+              className="bg-paper-raised rounded-card mt-4 flex max-w-xl flex-col gap-4 p-5.5"
+            >
+              <h2 className="font-display text-section">New budget</h2>
+              <div>
+                <Label htmlFor="budget-category">Category</Label>
+                <Select
+                  id="budget-category"
+                  value={selectedCategoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  required
+                  autoFocus
+                >
+                  <option value="" disabled>
+                    Choose a category
+                  </option>
+                  {available.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="budget-limit">Monthly limit</Label>
+                <MoneyInput
+                  id="budget-limit"
+                  placeholder="0.00"
+                  value={limitAmount}
+                  onValueChange={setLimitAmount}
+                  required
+                />
+              </div>
+              <div className="flex gap-2.5">
+                <Button type="submit" icon={Check} loading={pending}>
+                  Set budget
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => setShowAddForm(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          ) : (
+            available.length > 0 &&
+            (initialBudgets.length === 0 ? (
+              <EmptyState
+                title={`No budgets for ${monthOnly(month)} yet`}
+                description="Pick a category and how much you want to spend on it in a month. You'll see what's left as you go."
+                action={
+                  <Button type="button" icon={Plus} onClick={() => setShowAddForm(true)}>
                     New budget
-                  </button>
-                </>
-              )}
-            </div>
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2.5">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  icon={Plus}
+                  onClick={() => setShowAddForm(true)}
+                >
+                  New budget
+                </Button>
+                <p className="text-ink-muted text-sm">
+                  {available.length} categor{available.length === 1 ? 'y has' : 'ies have'} no limit
+                  yet.
+                </p>
+              </div>
+            ))
           )}
         </>
       )}

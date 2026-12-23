@@ -11,7 +11,7 @@ import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendCategory } from '@/lib/services/categories';
 
 /**
- * The sidebar's "+ Log a transaction" opens this from any screen via
+ * The "Log a transaction" links opens this from any screen via
  * ?overlay=add — URL-driven so no context provider is needed and the
  * back button closes it, consistent with Overview's ?day=N pattern.
  */

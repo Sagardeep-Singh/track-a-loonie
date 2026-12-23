@@ -7,7 +7,7 @@ const login = async (page: Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -104,10 +104,10 @@ test('a batch detail page lists the imported transactions read-only', async ({ p
   await expect(page).toHaveURL(/\/import\/history\/[^/]+$/);
 
   await expect(page.getByText(filename)).toBeVisible();
-  await expect(page.getByText('1 imported')).toBeVisible();
+  await expect(page.getByText(/1 of 1 rows added/)).toBeVisible();
   await expect(page.getByText(payee)).toBeVisible();
   // read-only for this pass: no add/edit affordances on the detail page
-  await expect(page.getByRole('button', { name: 'Add transaction' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Log a transaction' })).toBeHidden();
 });
 
 test('an unknown batch id renders a 404, not a crash', async ({ page }) => {

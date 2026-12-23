@@ -15,23 +15,28 @@ import {
   Upload,
 } from 'lucide-react';
 import { Drawer } from '@/components/ui/drawer';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { CategoryChip } from '@/components/ui/category-chip';
+import { EmptyState } from '@/components/ui/empty-state';
+import { FormError } from '@/components/ui/field';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Money } from '@/components/ui/money';
 import { TransactionBadges } from '@/components/transactions/transaction-badges';
 import { TransactionTotals } from '@/components/transactions/transaction-totals';
 import { TransactionForm } from '@/components/transactions/transaction-form';
 import { ReimbursedExpensesList } from '@/components/transactions/reimbursed-expenses-list';
-import { AddTransactionLink } from '@/components/transactions/add-transaction-link';
+import { MobileActionBar } from '@/components/nav/mobile-action-bar';
 import { TransactionFiltersDialog } from '@/components/transactions/transaction-filters-dialog';
 import { MatchTransfersDialog } from '@/components/transactions/match-transfers-dialog';
 import { StatementPicker } from '@/components/transactions/period-picker';
 import { deleteJSON, getJSON, postJSON, type ApiFailure } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
+import { TAB_TRACK, tabClass } from '@/lib/ui/choice';
 import { listItemMotion } from '@/lib/motion/tokens';
 import { useAnimateListChange } from '@/lib/motion/use-animate-list-change';
 import {
   countActiveFilterGroups,
+  needsCategory,
   parseTransactionFilters,
   transactionFiltersToSearchParams,
   type TransactionFilters,
@@ -49,8 +54,7 @@ import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendCategory } from '@/lib/services/categories';
 import type { FrontendTransaction } from '@/lib/services/transactions';
 import type { TransactionsPageResult } from '@/lib/services/transactionsPage';
-import { formatDate } from '@/lib/format';
-import { categoryColorVar } from '@/lib/ui/category-color';
+import { formatDay, formatMoney } from '@/lib/format';
 
 const toCents = (value: string | number): number => Math.round(Number(value) * 100);
 
@@ -143,7 +147,7 @@ export const TransactionsView = ({
   const [filtersDialogOpen, setFiltersDialogOpen] = useState(false);
   const [filtersDialogKey, setFiltersDialogKey] = useState(0);
   const [matchDialogOpen, setMatchDialogOpen] = useState(false);
-  const [inclusion, setInclusion] = useState<TotalsInclusion>({ transfers: true });
+  const [inclusion, setInclusion] = useState<TotalsInclusion>({ transfers: false });
   const [matchDialogKey, setMatchDialogKey] = useState(0);
 
   // Loaded pages for `pagesKey`. Key = `<scope query>#<reloadNonce>`; mutations bump the nonce.
@@ -483,9 +487,9 @@ export const TransactionsView = ({
             {moreError ? 'Try again' : 'Load more'}
           </Button>
           {moreError && (
-            <p role="alert" className="text-rose mt-2 text-center text-[13px]">
+            <FormError className="mt-2 text-center">
               Couldn&apos;t load more transactions. Try again.
-            </p>
+            </FormError>
           )}
         </>
       )}
@@ -504,13 +508,35 @@ export const TransactionsView = ({
 
   const renderScopeError = (): React.ReactElement | null =>
     currentScopeError ? (
-      <div role="alert" className="text-rose mt-3 flex items-center gap-3 text-[13px]">
-        <span>Couldn&apos;t load transactions. Try again.</span>
-        <Button type="button" variant="secondary" onClick={retryScope} className="px-3 py-1">
+      <div className="mt-3 flex items-center gap-3">
+        <FormError className="flex-1">Couldn&apos;t load transactions. Try again.</FormError>
+        <Button type="button" variant="secondary" onClick={retryScope}>
           Try again
         </Button>
       </div>
     ) : null;
+
+  const renderEmpty = (): React.ReactElement => {
+    if (accounts.length === 0) {
+      return (
+        <EmptyState
+          title="Add an account first"
+          description="Transactions belong to an account. Add the one you spend from most and you can log or import right away."
+          action={<ButtonLink href="/accounts">Add an account</ButtonLink>}
+        />
+      );
+    }
+    return (
+      <EmptyState
+        title="No transactions here"
+        description={
+          activeFilterCount > 0 || settledPayee || settledMobileSearch
+            ? 'Nothing matches this search and these filters. Try a wider period or fewer filters.'
+            : 'Import a CSV from your bank or add a transaction yourself.'
+        }
+      />
+    );
+  };
 
   const SearchIcon = pending ? Loader2 : Search;
   const searchIconClass = cn('text-ink-muted shrink-0', pending && 'animate-spin');
@@ -525,7 +551,7 @@ export const TransactionsView = ({
         <div
           data-testid="transactions-search-desktop"
           data-pending={pending ? 'true' : 'false'}
-          className="border-line bg-paper-raised flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2"
+          className="border-control bg-paper-raised rounded-control flex shrink-0 items-center gap-2 border px-3.5 py-2"
         >
           <SearchIcon size={15} className={searchIconClass} aria-hidden="true" />
           <input
@@ -533,7 +559,7 @@ export const TransactionsView = ({
             value={payeeDraft}
             onChange={(e) => setPayeeDraft(e.target.value)}
             placeholder="Search payee"
-            className="placeholder:text-ink-muted/70 w-36 bg-transparent text-[13px] outline-none"
+            className="placeholder:text-ink-muted/70 w-36 bg-transparent text-sm outline-none"
           />
         </div>
         <Button
@@ -541,43 +567,32 @@ export const TransactionsView = ({
           variant="secondary"
           onClick={openFiltersDialog}
           icon={SlidersHorizontal}
-          className="shrink-0 px-4 py-2"
+          className="shrink-0"
         >
           Filters
           {activeFilterCount > 0 && (
-            <span className="bg-iris text-paper-raised rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums">
+            <span className="bg-ink text-on-ink rounded-full px-1.5 py-0.5 font-mono text-xs tabular-nums">
               {activeFilterCount}
             </span>
           )}
         </Button>
         <div className="hidden flex-1 lg:block" />
-        <Link
-          href="/import"
-          className="border-line text-ink inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-sm"
-        >
-          <Upload size={15} />
+        <ButtonLink href="/import" variant="secondary" icon={Upload}>
           Import CSV
-        </Link>
+        </ButtonLink>
         <Button
           type="button"
           variant="secondary"
           onClick={openMatchDialog}
           icon={ArrowLeftRight}
           loading={matchPending}
-          className="shrink-0 px-4 py-2"
+          className="shrink-0"
         >
           Match transfers
         </Button>
-        {/* Desktop-only: below lg the sticky "+ Log a spend" CTA already covers
-            this screen, and a second entry point crowds the filter row.
-            Visibility lives on a wrapper, not the Button's className — `cn` is
-            a plain join, so `hidden` would sit alongside the Button's own base
-            `inline-flex` rather than overriding it. */}
-        <div className="hidden shrink-0 lg:block">
-          <Button type="button" onClick={openCreate} icon={Plus} className="px-4 py-2">
-            Add transaction
-          </Button>
-        </div>
+        <Button type="button" onClick={openCreate} icon={Plus} className="shrink-0">
+          Log a transaction
+        </Button>
       </div>
 
       {matchResult && (
@@ -625,10 +640,19 @@ export const TransactionsView = ({
           pending && 'pointer-events-none opacity-60',
         )}
       >
+        {rows.length > 0 && (
+          <div
+            aria-hidden="true"
+            className="text-ink-muted mt-5 flex items-center gap-5 px-6 text-xs font-semibold"
+          >
+            <span className="flex-1">Payee</span>
+            <span className="w-[150px]">Category</span>
+            <span className="w-[110px] text-right">Amount</span>
+            <span className="w-[110px] text-right">Running total</span>
+          </div>
+        )}
         {rows.length === 0 ? (
-          <p className="text-ink-muted mt-6 text-sm">
-            No transactions match. Log one to get started.
-          </p>
+          renderEmpty()
         ) : (
           <AnimatePresence mode="popLayout" initial={false} custom={animateRows}>
             {days.map(([day, dayRows]) => {
@@ -637,30 +661,28 @@ export const TransactionsView = ({
                 <m.div
                   key={day}
                   {...rowMotion}
-                  className="mt-5.5"
+                  className="mt-4"
                   data-testid="transaction-day-desktop"
                 >
                   <div className="flex items-baseline gap-3 px-0.5 pb-2">
-                    <span className="text-ink-muted font-mono text-xs tracking-[0.06em]">
-                      {formatDate(day)}
-                    </span>
+                    <h2 className="text-ink text-sm font-semibold">{formatDay(day)}</h2>
                     <span className="bg-line h-px flex-1" />
                     <span
                       data-testid="transaction-day-total"
-                      className={cn('font-mono text-xs', dayTotal >= 0 ? 'text-sky' : 'text-rose')}
+                      className="text-ink-muted font-money text-xs"
                     >
-                      {dayTotal >= 0 ? '+' : '−'}
-                      {Math.abs(dayTotal).toFixed(2)}
+                      {dayTotal > 0 ? '+' : dayTotal < 0 ? '-' : ''}
+                      {formatMoney(Math.abs(dayTotal))}
                     </span>
                   </div>
-                  <div className="border-line bg-paper-raised relative rounded-[14px] border px-6">
+                  <div className="bg-paper-raised rounded-card relative px-6">
                     <AnimatePresence mode="popLayout" initial={false} custom={animateRows}>
                       {dayRows.map((t) => (
                         <m.div
                           key={t.id}
                           {...rowMotion}
                           onClick={() => openDetail(t)}
-                          className="ledger-row flex cursor-pointer items-center gap-3 py-3.5 lg:gap-5"
+                          className="ledger-row flex cursor-pointer items-center gap-5 py-3.5"
                         >
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-sm font-medium">
@@ -671,7 +693,7 @@ export const TransactionsView = ({
                           (opens the detail drawer). The link to the history
                           entry lives in that drawer instead. */}
                             {t.importBatchFilename && (
-                              <div className="text-ink-muted mt-0.5 flex items-center gap-1 text-[11px]">
+                              <div className="text-ink-muted mt-0.5 flex items-center gap-1 text-xs">
                                 <Upload size={11} />
                                 <span className="truncate">{t.importBatchFilename}</span>
                               </div>
@@ -679,48 +701,39 @@ export const TransactionsView = ({
                             <TransactionBadges transaction={t} className="mt-1" />
                             {t.spreadMonths !== null && t.spreadMonthlyAmount !== null && (
                               <div
-                                className="text-ink-muted mt-0.5 flex items-center gap-1 text-[11px]"
+                                className="text-ink-muted mt-0.5 flex items-center gap-1 text-xs"
                                 data-testid="spread-chip"
                               >
                                 <CalendarRange size={11} />
                                 <span className="flex items-center gap-1">
-                                  Spread · {t.spreadMonths} mo ·{' '}
+                                  Spread over {t.spreadMonths} months,{' '}
                                   <Money
                                     value={t.spreadMonthlyAmount}
                                     tone="neutral"
-                                    className="text-[11px]"
+                                    className="text-xs"
                                   />
-                                  /mo
+                                  a month
                                 </span>
                               </div>
                             )}
                           </div>
-                          <span
-                            className={cn(
-                              'shrink-0 rounded-full px-2.5 py-1 text-[12.5px]',
-                              t.categoryName
-                                ? 'border-line text-ink-muted border'
-                                : 'border-rose bg-rose-soft text-rose border',
-                            )}
-                          >
-                            {t.categoryName ?? 'Uncategorized'}
+                          <span className="w-[150px] shrink-0">
+                            <CategoryChip
+                              name={t.categoryName}
+                              needsCategory={needsCategory(t)}
+                              className="max-w-full"
+                            />
                           </span>
-                          <span
-                            className={cn(
-                              'shrink-0 text-right font-mono text-sm tabular-nums lg:w-[100px]',
-                              t.type === 'INCOME' ? 'text-sky' : 'text-rose',
-                            )}
-                          >
-                            {t.type === 'INCOME' ? '+' : '−'}
-                            {Number(t.amount).toFixed(2)}
-                          </span>
-                          {/* Running balance is a desktop-only column: at 402px it squeezed
-                        the payee cell to zero width. */}
+                          <Money
+                            value={t.amount}
+                            tone={t.type === 'INCOME' ? 'income' : 'expense'}
+                            className="w-[110px] shrink-0 text-right text-sm font-medium"
+                          />
                           <span
                             data-testid="running-balance"
-                            className="text-ink-muted hidden w-[86px] shrink-0 text-right font-mono text-xs tabular-nums lg:block"
+                            className="text-ink-muted font-money w-[110px] shrink-0 text-right text-xs"
                           >
-                            {(runningBalance.get(t.id) ?? 0).toFixed(2)}
+                            {formatMoney(runningBalance.get(t.id) ?? 0)}
                           </span>
                         </m.div>
                       ))}
@@ -739,7 +752,7 @@ export const TransactionsView = ({
           <div
             data-testid="transactions-search-mobile"
             data-pending={pending ? 'true' : 'false'}
-            className="border-line bg-paper-raised flex flex-1 items-center gap-2.25 rounded-full border px-3.75 py-0"
+            className="border-control bg-paper-raised rounded-control flex flex-1 items-center gap-2.25 border px-3.75 py-0"
           >
             <SearchIcon size={15} className={searchIconClass} aria-hidden="true" />
             <input
@@ -755,11 +768,11 @@ export const TransactionsView = ({
             onClick={openFiltersDialog}
             aria-label="Filters"
             data-testid="mobile-filters-button"
-            className="border-line bg-paper-raised text-ink relative flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border"
+            className="border-control bg-paper-raised text-ink rounded-control relative flex h-[46px] w-[46px] shrink-0 items-center justify-center border"
           >
             <SlidersHorizontal size={17} />
             {activeFilterCount > 0 && (
-              <span className="bg-iris text-paper-raised absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-mono text-[10px] tabular-nums">
+              <span className="bg-ink text-on-ink absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-mono text-xs tabular-nums">
                 {activeFilterCount}
               </span>
             )}
@@ -768,28 +781,32 @@ export const TransactionsView = ({
 
         <div
           data-testid="transaction-filters"
-          className="-mx-4.5 mt-3 flex gap-2 overflow-x-auto px-4.5 pb-0.5"
+          role="group"
+          aria-label="Quick filters"
+          className={cn(TAB_TRACK, 'mt-3')}
         >
           {(
             [
               ['all', 'All'],
-              ['uncategorized', `Uncategorized ${uncategorizedCount}`],
               ['spending', 'Spending'],
               ['income', 'Income'],
+              ['uncategorized', 'Uncategorized'],
             ] as [QuickFilter, string][]
           ).map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => pushFilters({ ...filters, ...QUICK_FILTERS[key] })}
-              className={cn(
-                'shrink-0 rounded-full px-3.5 py-2 text-[12.5px] font-medium',
-                quickFilter === key
-                  ? 'bg-ink text-paper-raised'
-                  : 'border-line text-ink bg-paper-raised border',
-              )}
+              aria-pressed={quickFilter === key}
+              className={cn(tabClass(quickFilter === key, true), 'relative flex-auto')}
             >
               {label}
+              {key === 'uncategorized' && uncategorizedCount > 0 && (
+                <span className="bg-ink text-on-ink absolute -top-2 -right-2 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-mono text-xs tabular-nums">
+                  <span className="sr-only"> </span>
+                  {uncategorizedCount}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -810,9 +827,7 @@ export const TransactionsView = ({
           className={cn('relative transition-opacity', pending && 'pointer-events-none opacity-60')}
         >
           {rows.length === 0 ? (
-            <p className="text-ink-muted mt-6 text-sm">
-              No transactions match. Log one to get started.
-            </p>
+            renderEmpty()
           ) : (
             <AnimatePresence mode="popLayout" initial={false} custom={animateRows}>
               {days.map(([day, dayRows]) => {
@@ -820,14 +835,11 @@ export const TransactionsView = ({
                 return (
                   <m.div key={day} {...rowMotion} className="mt-5">
                     <div className="flex items-baseline justify-between gap-2.5 px-0.5 pb-2">
-                      <span className="text-ink-muted text-[11px] font-semibold tracking-[0.06em] uppercase">
-                        {formatDate(day)}
+                      <h2 className="text-ink text-sm font-semibold">{formatDay(day)}</h2>
+                      <span className="text-ink-muted font-money text-xs">
+                        {dayTotal > 0 ? '+' : dayTotal < 0 ? '-' : ''}
+                        {formatMoney(Math.abs(dayTotal))}
                       </span>
-                      <Money
-                        value={dayTotal}
-                        tone={dayTotal >= 0 ? 'income' : 'expense'}
-                        className="text-[11.5px]"
-                      />
                     </div>
                     <div className="relative flex flex-col gap-2">
                       <AnimatePresence mode="popLayout" initial={false} custom={animateRows}>
@@ -837,16 +849,16 @@ export const TransactionsView = ({
                             {...rowMotion}
                             data-testid="transaction-row-mobile"
                             onClick={() => openDetail(t)}
-                            className="border-line bg-paper-raised cursor-pointer rounded-2xl border p-3.5"
+                            className="bg-paper-raised rounded-card cursor-pointer p-3.5"
                           >
                             <div className="flex items-baseline justify-between gap-3">
-                              <span className="truncate text-[15.5px] font-semibold tracking-[-0.01em]">
+                              <span className="truncate text-base font-semibold tracking-[-0.01em]">
                                 {t.payee || t.categoryName || 'Transaction'}
                               </span>
                               <Money
                                 value={t.amount}
                                 tone={t.type === 'INCOME' ? 'income' : 'expense'}
-                                className="shrink-0 text-[15.5px]"
+                                className="shrink-0 text-base"
                               />
                             </div>
                             <TransactionBadges transaction={t} className="mt-1.5" />
@@ -854,21 +866,10 @@ export const TransactionsView = ({
                               <span className="text-ink-muted min-w-0 truncate text-xs">
                                 {t.accountName}
                               </span>
-                              {t.categoryName ? (
-                                <span
-                                  className="shrink-0 rounded-full px-2.75 py-1 text-xs font-medium"
-                                  style={{
-                                    background: `color-mix(in srgb, ${categoryColorVar(t.categoryName)} 20%, var(--paper-raised))`,
-                                    color: categoryColorVar(t.categoryName),
-                                  }}
-                                >
-                                  {t.categoryName}
-                                </span>
-                              ) : (
-                                <span className="border-line bg-paper text-ink-muted shrink-0 rounded-full border border-dashed px-2.75 py-1.5 text-xs font-medium">
-                                  Uncategorized
-                                </span>
-                              )}
+                              <CategoryChip
+                                name={t.categoryName}
+                                needsCategory={needsCategory(t)}
+                              />
                             </div>
                           </m.div>
                         ))}
@@ -887,7 +888,7 @@ export const TransactionsView = ({
         key={`dialog-${dialogKey}`}
         open={open}
         onClose={() => setOpen(false)}
-        title="Add transaction"
+        title="Log a transaction"
       >
         <TransactionForm
           accounts={accounts}
@@ -904,7 +905,7 @@ export const TransactionsView = ({
       >
         {detail && (
           <>
-            <div className="font-display mt-4 text-[22px] font-semibold tracking-[-0.02em]">
+            <div className="font-display text-section mt-4">
               {detail.payee || detail.categoryName || 'Transaction'}
             </div>
             <div className="mt-4.5">
@@ -930,14 +931,15 @@ export const TransactionsView = ({
                 Imported from {detail.importBatchFilename}
               </Link>
             )}
-            <button
+            <Button
               type="button"
+              variant="danger"
+              icon={Trash2}
               onClick={() => setConfirmDeleteId(detail.id)}
-              className="border-line text-rose mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border py-3 text-[14px]"
+              className="mt-3 w-full"
             >
-              <Trash2 size={15} />
-              Delete
-            </button>
+              Delete transaction
+            </Button>
           </>
         )}
       </Drawer>
@@ -967,20 +969,7 @@ export const TransactionsView = ({
         viewFrom={filters.from}
       />
 
-      <div
-        className="border-line bg-paper-raised fixed inset-x-0 z-20 flex gap-2.5 border-t px-4.5 py-2.5 lg:hidden"
-        style={{ bottom: 'calc(60px + env(safe-area-inset-bottom))' }}
-      >
-        <Link
-          href="/import"
-          className="border-line text-ink flex flex-1 items-center justify-center rounded-full border py-3 text-[14px] font-medium"
-        >
-          Import CSV
-        </Link>
-        <AddTransactionLink className="bg-iris text-paper-raised focus-visible:outline-paper-raised flex flex-[1.3] items-center justify-center gap-2 rounded-full py-3 text-[14.5px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
-          <Plus size={16} /> Log a spend
-        </AddTransactionLink>
-      </div>
+      <MobileActionBar />
     </div>
   );
 };

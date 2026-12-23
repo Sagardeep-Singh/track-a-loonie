@@ -29,7 +29,7 @@ type AccountTypeMeta = {
 };
 
 export const ACCOUNT_TYPES: Record<AccountTypeValue, AccountTypeMeta> = {
-  CHECKING: { label: 'Checking', group: 'Banking', isLiability: false, defaultOnBudget: true },
+  CHECKING: { label: 'Chequing', group: 'Banking', isLiability: false, defaultOnBudget: true },
   SAVINGS: { label: 'Savings', group: 'Banking', isLiability: false, defaultOnBudget: false },
   CASH: { label: 'Cash', group: 'Banking', isLiability: false, defaultOnBudget: true },
   CREDIT_CARD: { label: 'Credit card', group: 'Credit', isLiability: true, defaultOnBudget: true },

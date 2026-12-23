@@ -5,6 +5,7 @@ import { patchJSON } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
 import { pillOption } from '@/components/settings/pills';
+import { Button } from '@/components/ui/button';
 import { PillGroup, PillHighlight } from '@/components/settings/pill-group';
 import {
   reconcileRevokedPermission,
@@ -14,6 +15,7 @@ import {
 import { REMINDER_CADENCES, type ReminderCadence } from '@/lib/validators/reminders';
 import type { FrontendReminderPreference } from '@/lib/services/reminders';
 import type { FrontendPushSubscription } from '@/lib/services/pushSubscriptions';
+import { FormError } from '@/components/ui/field';
 
 const CADENCE_LABELS: Record<ReminderCadence, string> = {
   DAILY: 'Daily',
@@ -23,7 +25,7 @@ const CADENCE_LABELS: Record<ReminderCadence, string> = {
 };
 
 const BLOCKED_NOTICE =
-  'Notifications are blocked in your browser — enable them in your browser’s site settings to turn this on.';
+  'Notifications are blocked in your browser. Enable them in your browser’s site settings to turn this on.';
 
 export const RemindersSection = ({
   available,
@@ -141,9 +143,9 @@ export const RemindersSection = ({
 
   if (!available) {
     return (
-      <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-[15px] font-semibold">Reminders</h2>
-        <p className="text-ink-muted mt-3 text-[13.5px]">
+      <div className="bg-paper-raised rounded-card p-5">
+        <h2 className="font-display text-section">Reminders</h2>
+        <p className="text-ink-muted mt-3 text-sm">
           Reminders aren&rsquo;t available on this deployment.
         </p>
       </div>
@@ -151,13 +153,13 @@ export const RemindersSection = ({
   }
 
   return (
-    <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-[15px] font-semibold">Reminders</h2>
+    <div className="bg-paper-raised rounded-card p-5">
+      <h2 className="font-display text-section">Reminders</h2>
 
       <div className="ledger-row flex items-center gap-5 py-3.5">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">Remind me to log expenses</div>
-          <div className="text-ink-muted mt-0.5 text-[12.5px]">
+          <div className="text-ink-muted mt-0.5 text-xs">
             Only nudges you when you haven&rsquo;t logged anything
           </div>
         </div>
@@ -170,14 +172,14 @@ export const RemindersSection = ({
           onClick={handleToggle}
           className={cn(
             'relative h-7 w-12 shrink-0 rounded-full border transition-colors',
-            enabled ? 'bg-iris border-iris' : 'border-line bg-paper-sunk',
+            enabled ? 'bg-ink border-ink' : 'border-control',
             pending && 'opacity-60',
           )}
         >
           <span
             className={cn(
-              'bg-paper-raised absolute top-0.5 size-5.5 rounded-full shadow-sm transition-[left]',
-              enabled ? 'left-[22px]' : 'left-0.5',
+              'absolute top-0.5 size-5.5 rounded-full transition-[left]',
+              enabled ? 'bg-on-ink left-[22px]' : 'bg-control left-0.5',
             )}
           />
         </button>
@@ -186,7 +188,7 @@ export const RemindersSection = ({
       <div className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:gap-5">
         <div className="min-w-0 flex-1">
           <div className={cn('text-sm font-medium', !enabled && 'text-ink-muted')}>How often</div>
-          <div className="text-ink-muted mt-0.5 text-[12.5px]">At most one nudge per period</div>
+          <div className="text-ink-muted mt-0.5 text-xs">At most one nudge per period</div>
         </div>
         <PillGroup className="justify-start sm:justify-end">
           {REMINDER_CADENCES.map((option) => (
@@ -207,42 +209,36 @@ export const RemindersSection = ({
         </PillGroup>
       </div>
 
-      {notice && (
-        <p className="bg-rose-soft text-rose mt-1 rounded-lg px-3 py-2 text-[13px]" role="alert">
-          {notice}
-        </p>
-      )}
+      {notice && <FormError className="mt-1">{notice}</FormError>}
 
       {devices.length > 0 && (
         <div className="mt-2">
-          <h3 className="text-ink-muted text-[12.5px] font-medium">Devices</h3>
+          <h3 className="text-ink-muted text-xs font-medium">Devices</h3>
           {devices.map((device) => (
             <div key={device.endpoint} className="flex items-center gap-5 py-2.5">
               <div className="min-w-0 flex-1">
-                <div className="text-[13.5px] font-medium">{device.label}</div>
-                <div className="text-ink-muted mt-0.5 text-[12.5px]">
+                <div className="text-sm font-medium">{device.label}</div>
+                <div className="text-ink-muted mt-0.5 text-xs">
                   {device.expired
-                    ? 'Expired — re-enable reminders on that device'
+                    ? 'Expired. Re-enable reminders on that device'
                     : device.lastUsedAt
                       ? `Last reminder ${formatDate(device.lastUsedAt)}`
                       : `Added ${formatDate(device.createdAt)}`}
                 </div>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={() => handleRemoveDevice(device.endpoint)}
-                className="border-line text-ink shrink-0 rounded-full border px-3.5 py-2 text-[13px] font-medium"
               >
                 Remove
-              </button>
+              </Button>
             </div>
           ))}
         </div>
       )}
 
-      <p className="text-ink-muted mt-3 text-[12.5px]">
-        We check once a day, so delivery time varies.
-      </p>
+      <p className="text-ink-muted mt-3 text-xs">We check once a day, so delivery time varies.</p>
     </div>
   );
 };

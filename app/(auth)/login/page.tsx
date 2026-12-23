@@ -11,7 +11,7 @@ const VERIFY_MESSAGES: Record<string, { text: string; tone: 'success' | 'error' 
   verified: { text: 'Email verified. Thanks!', tone: 'success' },
   invalid: { text: "That verification link isn't valid.", tone: 'error' },
   expired: {
-    text: 'That verification link expired — request a new one from Settings.',
+    text: 'That verification link expired. Request a new one from Settings.',
     tone: 'error',
   },
 };
@@ -55,8 +55,8 @@ const LoginPage = async ({
       <AuthAside />
       <div className="flex flex-col px-6 py-8 lg:items-center lg:justify-center lg:p-14">
         <div className="w-full lg:max-w-[360px] lg:animate-[fade-up_0.3s_ease-out]">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em]">Sign in</h2>
-          <p className="text-ink-muted mt-2 mb-6.5 text-[13.5px]">Welcome back.</p>
+          <h2 className="font-display text-2xl">Sign in</h2>
+          <p className="text-ink-muted mt-2 mb-6.5 text-sm">Welcome back.</p>
           {passwordChanged === '1' && (
             <p className="bg-sky-soft text-sky mb-4 rounded-lg px-3 py-2 text-sm" role="status">
               Password changed. Sign in with your new password.
@@ -89,7 +89,7 @@ const LoginPage = async ({
           )}
           <LoginForm />
           {isPasswordResetConfigured() && (
-            <p className="mt-3 text-right text-[13px]">
+            <p className="mt-3 text-right text-sm">
               <Link href="/forgot-password" className="text-iris font-medium">
                 Forgot password?
               </Link>
@@ -105,7 +105,7 @@ const LoginPage = async ({
               <GoogleSignInButton label="Continue with Google" />
             </>
           )}
-          <p className="text-ink-muted mt-6 text-center text-[13.5px]">
+          <p className="text-ink-muted mt-6 text-center text-sm">
             New here?{' '}
             <Link href="/signup" className="text-iris font-medium">
               Create an account
@@ -114,7 +114,7 @@ const LoginPage = async ({
           <SourceLink className="mt-8 text-center" />
         </div>
       </div>
-      <p className="text-ink-muted px-6 pb-8 text-center text-[12.5px] lg:hidden">
+      <p className="text-ink-muted px-6 pb-8 text-center text-xs lg:hidden">
         Your data stays in your account. No bank credentials are stored.
       </p>
     </>

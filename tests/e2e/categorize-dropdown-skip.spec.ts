@@ -7,7 +7,7 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -16,14 +16,14 @@ const addUncategorizedTransaction = async (
   payee: string,
 ): Promise<void> => {
   // Fixture setup, not the subject under test: the Transactions header
-  // "Add transaction" button is desktop-only, so widen for the setup and
+  // "Log a transaction" button is desktop-only, so widen for the setup and
   // restore the test's own viewport afterwards.
   const original = page.viewportSize();
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto('/transactions');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
   await drawer.getByLabel('Payee').fill(payee);
   await drawer.locator('#amount').fill('9.99');
@@ -42,13 +42,13 @@ test('skipping a transaction persists — it does not reappear after reload', as
   // "By payee" is now the default tab; these row-level dropdown/Skip
   // interactions live in the "One by one" tab.
   await page.getByRole('button', { name: 'One by one' }).click();
-  const row = page.locator('.ledger-row').filter({ hasText: payee });
+  const row = page.getByTestId('categorize-row').filter({ hasText: payee });
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Skip' }).click();
   await expect(row).toBeHidden();
 
   await page.reload();
-  await expect(page.locator('.ledger-row').filter({ hasText: payee })).toHaveCount(0);
+  await expect(page.getByTestId('categorize-row').filter({ hasText: payee })).toHaveCount(0);
 });
 
 test('picking a category from the dropdown categorizes immediately, no separate confirm step', async ({
@@ -60,7 +60,7 @@ test('picking a category from the dropdown categorizes immediately, no separate 
 
   await page.goto('/categorize');
   await page.getByRole('button', { name: 'One by one' }).click();
-  const row = page.locator('.ledger-row').filter({ hasText: payee });
+  const row = page.getByTestId('categorize-row').filter({ hasText: payee });
   await expect(row).toBeVisible();
 
   // No "Change" button and no separate suggestion-accept button — just the
@@ -71,35 +71,38 @@ test('picking a category from the dropdown categorizes immediately, no separate 
   await expect(row).toBeHidden();
 
   await page.reload();
-  await expect(page.locator('.ledger-row').filter({ hasText: payee })).toHaveCount(0);
+  await expect(page.getByTestId('categorize-row').filter({ hasText: payee })).toHaveCount(0);
 });
 
 test.describe('mobile width', () => {
   test.use({ viewport: { width: 402, height: 874 } });
 
-  test('tapping a category chip categorizes immediately, no dropdown involved', async ({
-    page,
-  }) => {
-    const payee = `E2E Chip ${Date.now()}`;
+  test('tapping a quick pick categorizes immediately, no dropdown involved', async ({ page }) => {
+    const stamp = Date.now();
+    const payee = `E2E Chip ${stamp}`;
     await login(page);
+    await addUncategorizedTransaction(page, `E2E History ${stamp}`);
     await addUncategorizedTransaction(page, payee);
+
+    // quick picks are the categories used most, so there has to be one in use
+    await page.goto('/categorize');
+    const history = page
+      .getByTestId('payee-group-card')
+      .filter({ hasText: `E2E History ${stamp}` });
+    await history.locator('select').selectOption({ index: 1 });
+    await expect(history).toBeHidden();
 
     await page.goto('/categorize');
     await page.getByRole('button', { name: 'One by one' }).click();
-    const card = page.getByTestId('categorize-card-mobile').filter({ hasText: payee });
+    const card = page.getByTestId('categorize-row').filter({ hasText: payee });
     await expect(card).toBeVisible();
-
-    // the mobile card has no <select> at all — only chip buttons and Skip
-    await expect(card.locator('select')).toHaveCount(0);
 
     const firstChip = card.getByRole('button').filter({ hasNotText: 'Skip' }).first();
     await firstChip.click();
     await expect(card).toBeHidden();
 
     await page.reload();
-    await expect(page.getByTestId('categorize-card-mobile').filter({ hasText: payee })).toHaveCount(
-      0,
-    );
+    await expect(page.getByTestId('categorize-row').filter({ hasText: payee })).toHaveCount(0);
   });
 });
 
@@ -113,8 +116,8 @@ test("saving one row's category leaves the other rows' controls usable", async (
 
   await page.goto('/categorize');
   await page.getByRole('button', { name: 'One by one' }).click();
-  const slowRow = page.locator('.ledger-row').filter({ hasText: slowPayee });
-  const otherRow = page.locator('.ledger-row').filter({ hasText: otherPayee });
+  const slowRow = page.getByTestId('categorize-row').filter({ hasText: slowPayee });
+  const otherRow = page.getByTestId('categorize-row').filter({ hasText: otherPayee });
   await expect(slowRow).toBeVisible();
   await expect(otherRow).toBeVisible();
 

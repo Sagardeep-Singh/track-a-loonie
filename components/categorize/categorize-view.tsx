@@ -3,12 +3,14 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, m } from 'framer-motion';
-import { Check, CheckCheck, SkipForward } from 'lucide-react';
+import { CheckCheck, SkipForward } from 'lucide-react';
 import { patchJSON, postJSON, type ApiResult } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
-import { Button } from '@/components/ui/button';
+import { choiceClass, TAB_TRACK, tabClass } from '@/lib/ui/choice';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Money } from '@/components/ui/money';
-import { Select } from '@/components/ui/field';
+import { FormError, Select } from '@/components/ui/field';
 import { Toast } from '@/components/ui/toast';
 import { listItemMotion } from '@/lib/motion/tokens';
 import { SuggestAiButton } from '@/components/categorize/suggest-ai-button';
@@ -17,6 +19,7 @@ import type { FrontendCategory } from '@/lib/services/categories';
 import type { FrontendAiSettings } from '@/lib/services/aiSettings';
 import type { AiSuggestion } from '@/lib/services/aiCategorize';
 
+/** One card in the list: every waiting transaction of a payee, or a single one. */
 type PayeeGroup = {
   payee: string;
   rows: CategorizeQueueRow[];
@@ -29,6 +32,19 @@ type PayeeGroup = {
 
 const patchCategory = (id: string, categoryId: string | null): Promise<ApiResult<unknown>> =>
   patchJSON(`/api/transactions/${id}`, { categoryId });
+
+const toGroup = (rows: CategorizeQueueRow[]): PayeeGroup => ({
+  payee: rows[0].payee,
+  rows,
+  // signed, so a payee mixing refunds and charges nets out
+  totalAmount: rows.reduce((sum, r) => sum + (r.type === 'INCOME' ? 1 : -1) * Number(r.amount), 0),
+  meta: rows[0].meta,
+  suggestedCategoryId: rows[0].suggestedCategoryId,
+  suggestedCategoryName: rows[0].suggestedCategoryName,
+  why: rows[0].why,
+});
+
+const plural = (n: number): string => (n === 1 ? '' : 's');
 
 const skipTransaction = (id: string): Promise<ApiResult<unknown>> =>
   postJSON(`/api/transactions/${id}/skip`);
@@ -43,11 +59,14 @@ export const CategorizeView = ({
   initialQueue,
   categories,
   progress,
+  quickPicks,
   aiSettings,
 }: {
   initialQueue: CategorizeQueueRow[];
   categories: FrontendCategory[];
   progress: CategorizeProgress;
+  /** the user's most used categories, offered as one-tap buttons */
+  quickPicks: string[];
   aiSettings: FrontendAiSettings;
 }): React.ReactElement => {
   const router = useRouter();
@@ -58,8 +77,7 @@ export const CategorizeView = ({
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [acceptingAll, setAcceptingAll] = useState(false);
   const [toast, setToast] = useState<{ message: string; undo: () => void } | null>(null);
-  const [groupChoice, setGroupChoice] = useState<Record<string, string>>({});
-  const [groupMore, setGroupMore] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState<string | null>(null);
   // Renders in pages: a payee-per-card list has no natural cap, and a large
   // uncategorized backlog (many one-off, never-repeating payees) can mean
   // hundreds of groups — rendering them all at once is what made the page
@@ -112,7 +130,7 @@ export const CategorizeView = ({
       setAiResults((r) => ({
         ...r,
         [transactionId]: {
-          message: 'No confident match — pick a category yourself.',
+          message: 'No confident match. Pick a category yourself.',
           tone: 'status',
         },
       }));
@@ -123,10 +141,9 @@ export const CategorizeView = ({
 
   /** Rendered only for rows no rule matched — AI is for the leftovers, and the
    * server refuses a rule-matched row anyway. */
-  const renderSuggest = (transactionId: string, compact: boolean): React.ReactElement | null =>
+  const renderSuggest = (transactionId: string): React.ReactElement | null =>
     showSuggest ? (
       <SuggestAiButton
-        compact={compact}
         state={suggestingId === transactionId ? 'loading' : 'idle'}
         disabledReason={dailyCapHit}
         onClick={() => void suggestAi(transactionId)}
@@ -140,7 +157,7 @@ export const CategorizeView = ({
       <p
         role={result.tone}
         className={cn(
-          'mt-2 rounded-lg px-3 py-2 text-[12.5px]',
+          'mt-2 rounded-lg px-3 py-2 text-xs',
           result.tone === 'alert' ? 'bg-rose-soft text-rose' : 'border-line text-ink-muted border',
         )}
       >
@@ -160,19 +177,7 @@ export const CategorizeView = ({
       map.get(row.payee)!.push(row);
     }
     return Array.from(map.values())
-      .map((rows) => ({
-        payee: rows[0].payee,
-        rows,
-        // signed, so a payee mixing refunds and charges nets out
-        totalAmount: rows.reduce(
-          (sum, r) => sum + (r.type === 'INCOME' ? 1 : -1) * Number(r.amount),
-          0,
-        ),
-        meta: rows[0].meta,
-        suggestedCategoryId: rows[0].suggestedCategoryId,
-        suggestedCategoryName: rows[0].suggestedCategoryName,
-        why: rows[0].why,
-      }))
+      .map(toGroup)
       .sort((a, b) => {
         const aMatched = a.suggestedCategoryId ? 0 : 1;
         const bMatched = b.suggestedCategoryId ? 0 : 1;
@@ -196,80 +201,89 @@ export const CategorizeView = ({
     });
   };
 
-  const removeRow = (id: string): void => {
-    setQueue((q) => q.filter((r) => r.id !== id));
+  /** Saves one category per row, then drops the saved rows and offers an undo. */
+  const applyCategories = async (
+    choices: { row: CategorizeQueueRow; categoryId: string }[],
+    message: (count: number) => string,
+  ): Promise<void> => {
+    const ids = choices.map((c) => c.row.id);
+    setError(null);
+    setRowsPending(ids, true);
+    const results = await Promise.all(choices.map((c) => patchCategory(c.row.id, c.categoryId)));
+    setRowsPending(ids, false);
+
+    const saved = choices.filter((_, i) => results[i].ok).map((c) => c.row);
+    const failed = choices.length - saved.length;
+    if (failed > 0) {
+      setError(`Could not save ${failed} transaction${plural(failed)}. Try again.`);
+    }
+    if (saved.length === 0) return;
+
+    const savedIds = new Set(saved.map((r) => r.id));
+    setQueue((q) => q.filter((r) => !savedIds.has(r.id)));
+    router.refresh();
+    setToast({
+      message: message(saved.length),
+      undo: () => {
+        void Promise.all(saved.map((r) => patchCategory(r.id, null))).then(() => {
+          setQueue((q) => [...saved, ...q]);
+          router.refresh();
+        });
+        setToast(null);
+      },
+    });
   };
 
-  const confirm = async (row: CategorizeQueueRow, categoryId: string): Promise<void> => {
-    setRowsPending([row.id], true);
-    await patchCategory(row.id, categoryId);
-    setRowsPending([row.id], false);
-    removeRow(row.id);
-    router.refresh();
+  const confirmGroup = (group: PayeeGroup, categoryId: string): Promise<void> => {
+    const name = categories.find((c) => c.id === categoryId)?.name ?? 'that category';
+    return applyCategories(
+      group.rows.map((row) => ({ row, categoryId })),
+      (count) => `Put ${count} transaction${plural(count)} in ${name}`,
+    );
   };
 
   const skip = async (row: CategorizeQueueRow): Promise<void> => {
+    setError(null);
     setRowsPending([row.id], true);
-    await skipTransaction(row.id);
+    const res = await skipTransaction(row.id);
     setRowsPending([row.id], false);
-    removeRow(row.id);
+    if (!res.ok) {
+      setError('Could not skip that transaction. Try again.');
+      return;
+    }
+    setQueue((q) => q.filter((r) => r.id !== row.id));
     router.refresh();
   };
 
   const acceptAll = async (): Promise<void> => {
-    const accepted = matched;
-    const acceptedIds = accepted.map((r) => r.id);
     setAcceptingAll(true);
-    setRowsPending(acceptedIds, true);
-    await Promise.all(accepted.map((r) => patchCategory(r.id, r.suggestedCategoryId!)));
-    setRowsPending(acceptedIds, false);
+    await applyCategories(
+      matched.map((row) => ({ row, categoryId: row.suggestedCategoryId! })),
+      (count) => `Categorized ${count} transaction${plural(count)}`,
+    );
     setAcceptingAll(false);
-    setQueue((q) => q.filter((r) => !r.suggestedCategoryId));
-    router.refresh();
-    setToast({
-      message: `Categorized ${accepted.length} transaction${accepted.length === 1 ? '' : 's'}`,
-      undo: () => {
-        void Promise.all(accepted.map((r) => patchCategory(r.id, null))).then(() => {
-          setQueue((q) => [...accepted, ...q]);
-          router.refresh();
-        });
-        setToast(null);
-      },
-    });
   };
 
-  const confirmGroup = async (group: PayeeGroup, categoryId: string): Promise<void> => {
-    const groupIds = group.rows.map((r) => r.id);
-    setRowsPending(groupIds, true);
-    await Promise.all(group.rows.map((r) => patchCategory(r.id, categoryId)));
-    setRowsPending(groupIds, false);
-    const removedIds = new Set(group.rows.map((r) => r.id));
-    setQueue((q) => q.filter((r) => !removedIds.has(r.id)));
-    router.refresh();
-    setToast({
-      message: `Categorized ${group.rows.length} transaction${group.rows.length === 1 ? '' : 's'}`,
-      undo: () => {
-        void Promise.all(group.rows.map((r) => patchCategory(r.id, null))).then(() => {
-          setQueue((q) => [...group.rows, ...q]);
-          router.refresh();
-        });
-        setToast(null);
-      },
-    });
-  };
-
-  const reviewGroupIndividually = (): void => {
-    setReviewOne(true);
-  };
-
-  const visibleRows = queue;
+  const groups = reviewOne ? queue.map((row) => toGroup([row])) : payeeGroups;
+  const quickCategories = quickPicks
+    .map((id) => categories.find((c) => c.id === id))
+    .filter((c) => c !== undefined);
 
   if (queue.length === 0) {
     return (
       <div className="mt-6">
-        <div className="border-line bg-paper-raised rounded-[18px] border p-10 text-center">
-          <p className="text-ink-muted text-sm">Nothing left to categorize. Nice.</p>
-        </div>
+        {progress.totalCount === 0 ? (
+          <EmptyState
+            title="Nothing to categorize yet"
+            description="Import a CSV from your bank and the transactions that need a category line up here."
+            action={<ButtonLink href="/import">Import CSV</ButtonLink>}
+          />
+        ) : (
+          <EmptyState
+            title="Nothing left to categorize"
+            description="New transactions that need a category will show up here."
+          />
+        )}
         <AnimatePresence>
           {toast && (
             <Toast message={toast.message} onUndo={toast.undo} onDismiss={() => setToast(null)} />
@@ -281,360 +295,161 @@ export const CategorizeView = ({
 
   return (
     <div className="mt-6">
-      <div className="bg-paper-sunk flex gap-1 rounded-full p-1">
-        <button
-          type="button"
-          onClick={() => setReviewOne(false)}
-          className={cn(
-            'flex-1 rounded-full py-2.5 text-[13.5px] font-semibold',
-            !reviewOne ? 'bg-paper-raised text-ink shadow-sm' : 'text-ink-muted font-medium',
-          )}
-        >
-          By payee · {payeeGroups.length}
-        </button>
-        <button
-          type="button"
-          onClick={() => setReviewOne(true)}
-          className={cn(
-            'flex-1 rounded-full py-2.5 text-[13.5px] font-semibold',
-            reviewOne ? 'bg-paper-raised text-ink shadow-sm' : 'text-ink-muted font-medium',
-          )}
-        >
-          One by one
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className={cn(TAB_TRACK, 'w-full sm:w-auto')}>
+          <button
+            type="button"
+            aria-pressed={!reviewOne}
+            onClick={() => setReviewOne(false)}
+            className={cn(tabClass(!reviewOne), 'flex-1')}
+          >
+            By payee ({payeeGroups.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={reviewOne}
+            onClick={() => setReviewOne(true)}
+            className={cn(tabClass(reviewOne), 'flex-1')}
+          >
+            One by one ({queue.length})
+          </button>
+        </div>
+        {matched.length > 1 && (
+          <Button type="button" onClick={acceptAll} icon={CheckCheck} loading={acceptingAll}>
+            Accept all {matched.length} rule matches
+          </Button>
+        )}
       </div>
 
       <div className="mt-4 flex items-baseline justify-between gap-2 text-xs">
         <span className="text-ink-muted">
           {progress.categorizedCount} of {progress.totalCount} categorized
         </span>
-        <span className="font-mono">{progressPct}%</span>
+        <span className="font-money">{progressPct}%</span>
       </div>
       <div className="bg-paper-sunk mt-1.5 h-1.5 overflow-hidden rounded-full">
         <div
-          className="bg-iris h-full rounded-full transition-[width]"
+          className="bg-sky h-full rounded-full transition-[width]"
           style={{ width: `${progressPct}%` }}
         />
       </div>
 
-      {reviewOne ? (
-        matched.length > 0 && (
-          <div className="mt-4 flex justify-end">
-            <Button
-              type="button"
-              onClick={acceptAll}
-              icon={CheckCheck}
-              loading={acceptingAll}
-              className="px-4 py-2 text-[13.5px]"
-            >
-              Accept all {matched.length} match{matched.length === 1 ? '' : 'es'}
-            </Button>
-          </div>
-        )
-      ) : (
-        <div className="relative mt-5 flex flex-col gap-3">
-          <AnimatePresence mode="popLayout" initial={false}>
-            {payeeGroups.slice(0, visibleGroupCount).map((group) => {
-              const showMore = groupMore[group.payee] ?? false;
-              const chipCategories = showMore ? categories : categories.slice(0, 3);
-              // An AI suggestion lands here exactly like a chip tap would: it
-              // pre-selects, it does not apply. "Categorize all N" is still the
-              // user's explicit accept.
-              const chosenId = groupChoice[group.payee] ?? aiSuggestions[group.rows[0].id] ?? null;
-              const groupPending = pendingIds.has(group.rows[0].id);
-              return (
-                <m.div
-                  key={group.payee}
-                  {...listItemMotion}
-                  data-testid="payee-group-card"
-                  className="border-line bg-paper-raised rounded-[18px] border p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="truncate text-base font-semibold tracking-[-0.01em]">
-                        {group.payee}
-                      </div>
-                      <div className="text-ink-muted mt-0.5 text-xs">
-                        {group.rows.length} transaction{group.rows.length === 1 ? '' : 's'} ·{' '}
-                        {group.meta}
-                      </div>
-                    </div>
-                    <Money
-                      value={group.totalAmount}
-                      tone={group.totalAmount > 0 ? 'income' : 'expense'}
-                      className="text-sm"
-                    />
-                  </div>
+      {error && <FormError className="mt-4">{error}</FormError>}
 
-                  {group.suggestedCategoryId ? (
-                    <>
-                      <div className="bg-paper mt-3.5 flex items-center gap-2 rounded-xl px-3 py-2.5">
-                        <span className="bg-sky-soft text-sky rounded-full px-2 py-1 text-[10px] font-semibold tracking-[0.05em] uppercase">
-                          Rule match
-                        </span>
-                        <span className="text-[13.5px] font-medium">
-                          {group.suggestedCategoryName}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={groupPending}
-                        onClick={() => void confirmGroup(group, group.suggestedCategoryId!)}
-                        className="bg-iris text-paper-raised mt-3 block w-full rounded-full py-2.75 text-[14.5px] font-semibold disabled:opacity-50"
-                      >
-                        Categorize all {group.rows.length} as {group.suggestedCategoryName}
-                      </button>
-                      <div className="mt-3.5 flex items-start gap-2.5">
-                        <span className="bg-iris mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md">
-                          <Check size={12} className="text-paper-raised" strokeWidth={2.5} />
-                        </span>
-                        <span className="text-ink-muted text-[12.5px] leading-snug">
-                          Keeps matching future {group.payee} imports to{' '}
-                          {group.suggestedCategoryName} automatically.
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => reviewGroupIndividually()}
-                        className="text-iris mt-3 block w-full py-2 text-center text-[13px] font-medium"
-                      >
-                        Review these {group.rows.length} individually
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-ink-muted mt-2.5 text-[12.5px] leading-snug">
-                        {group.why ?? 'No rule matches this payee. Pick a category for the batch.'}
-                      </p>
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {renderSuggest(group.rows[0].id, false)}
-                      </div>
-                      {renderAiResult(group.rows[0].id)}
-                      <div className="mt-3.5 flex flex-wrap gap-2">
-                        {chipCategories.map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => setGroupChoice((g) => ({ ...g, [group.payee]: c.id }))}
-                            className={cn(
-                              'rounded-full border px-3.5 py-2 text-[13.5px]',
-                              chosenId === c.id
-                                ? 'border-iris bg-iris-soft text-iris font-medium'
-                                : 'border-line text-ink',
-                            )}
-                          >
-                            {c.name}
-                          </button>
-                        ))}
-                        {!showMore && categories.length > 3 && (
-                          <button
-                            type="button"
-                            onClick={() => setGroupMore((g) => ({ ...g, [group.payee]: true }))}
-                            className="border-line text-ink-muted rounded-full border px-3.5 py-2 text-[13.5px]"
-                          >
-                            More…
-                          </button>
-                        )}
-                      </div>
-                      <div className="mt-3.5 flex gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => reviewGroupIndividually()}
-                          className="border-line text-ink flex-1 rounded-full border py-3 text-[13.5px] font-medium"
-                        >
-                          Split individually
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!chosenId || groupPending}
-                          onClick={() => chosenId && void confirmGroup(group, chosenId)}
-                          className="bg-iris text-paper-raised flex-[1.2] rounded-full py-3 text-[13.5px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          Categorize all {group.rows.length}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </m.div>
-              );
-            })}
-          </AnimatePresence>
-          {visibleGroupCount < payeeGroups.length && (
-            <button
-              type="button"
-              onClick={() => setVisibleGroupCount((n) => n + GROUP_PAGE_SIZE)}
-              className="border-line text-ink rounded-full border py-3 text-[13.5px] font-medium"
-            >
-              Show {Math.min(GROUP_PAGE_SIZE, payeeGroups.length - visibleGroupCount)} more of{' '}
-              {payeeGroups.length - visibleGroupCount} remaining
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Desktop: table-style rows with a category dropdown — plenty of
-          width for a fixed-column layout. Only rendered in "one by one" mode;
-          the default "by payee" mode uses the grouped batch cards above. */}
-      <div
-        className={cn(
-          'border-line bg-paper-raised relative mt-4 rounded-[18px] border px-6',
-          reviewOne ? 'hidden lg:block' : 'hidden',
-        )}
-      >
+      <div className="relative mt-5 flex flex-col gap-3">
         <AnimatePresence mode="popLayout" initial={false}>
-          {visibleRows.map((row) => {
-            const aiChoice = aiSuggestions[row.id] ?? null;
-            const rowPending = pendingIds.has(row.id);
+          {groups.slice(0, visibleGroupCount).map((group) => {
+            const [first] = group.rows;
+            const count = group.rows.length;
+            const pending = group.rows.some((r) => pendingIds.has(r.id));
+            // a rule's suggestion wins; an AI one is asked for by the user
+            const aiChoice = aiSuggestions[first.id] ?? null;
+            const suggestedId = group.suggestedCategoryId ?? aiChoice;
+            const suggestedName =
+              group.suggestedCategoryName ?? categories.find((c) => c.id === aiChoice)?.name;
             return (
-              <m.div key={row.id} {...listItemMotion} className="ledger-row py-4.5">
-                <div className="flex items-center gap-5">
-                  <div className="w-[230px] min-w-0 shrink-0">
-                    <div className="truncate text-sm font-medium">{row.payee}</div>
-                    <div className="text-ink-muted mt-0.5 text-xs">{row.meta}</div>
+              <m.div
+                key={reviewOne ? first.id : group.payee}
+                {...listItemMotion}
+                data-testid={reviewOne ? 'categorize-row' : 'payee-group-card'}
+                className="bg-paper-raised rounded-card p-4 lg:px-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="truncate text-base font-semibold">{group.payee}</h2>
+                    <p className="text-ink-muted mt-0.5 text-xs">
+                      {count > 1 && `${count} transactions, latest from `}
+                      {group.meta}
+                    </p>
                   </div>
                   <Money
-                    value={row.amount}
-                    tone={row.type === 'INCOME' ? 'income' : 'expense'}
-                    className="w-24 shrink-0 text-right text-sm"
+                    value={group.totalAmount}
+                    tone={group.totalAmount > 0 ? 'income' : 'expense'}
+                    className="shrink-0 text-base font-medium"
                   />
-                  <div className="text-ink-muted w-[250px] shrink-0 text-[12.5px] leading-snug">
-                    {row.why ?? 'No rule matches this transaction.'}
-                  </div>
-                  <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                    {!row.suggestedCategoryId && renderSuggest(row.id, true)}
-                    {/* Controlled, so an AI suggestion has somewhere to land
-                    before it is accepted — exactly how a rule match already
-                    pre-fills it. Picking any option still applies
-                    immediately; there is no separate confirm step. */}
-                    <Select
-                      disabled={rowPending}
-                      className="border-line bg-paper rounded-full px-3 py-2 text-sm"
-                      onChange={(e) => {
-                        if (e.target.value) void confirm(row, e.target.value);
-                      }}
-                      value={aiChoice ?? row.suggestedCategoryId ?? ''}
+                </div>
+
+                <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                  {suggestedId ? (
+                    <Button
+                      type="button"
+                      variant="suggest"
+                      loading={pending}
+                      onClick={() => void confirmGroup(group, suggestedId)}
                     >
-                      {!row.suggestedCategoryId && !aiChoice && (
-                        <option value="" disabled>
-                          Choose category
-                        </option>
-                      )}
+                      Put {count > 1 && `all ${count} `}in {suggestedName}
+                    </Button>
+                  ) : (
+                    quickCategories.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        disabled={pending}
+                        onClick={() => void confirmGroup(group, c.id)}
+                        className={choiceClass(false)}
+                      >
+                        {c.name}
+                      </button>
+                    ))
+                  )}
+                  <div className="min-w-40 flex-1 sm:w-52 sm:flex-none">
+                    <Select
+                      aria-label={`Category for ${group.payee}`}
+                      disabled={pending}
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) void confirmGroup(group, e.target.value);
+                      }}
+                    >
+                      <option value="" disabled>
+                        {suggestedId || quickCategories.length > 0
+                          ? 'Another category'
+                          : 'Choose a category'}
+                      </option>
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>
                       ))}
                     </Select>
-                    {/* Only exists while an unaccepted AI suggestion is sitting in
-                    the select — re-picking the value already selected fires no
-                    change event, so without this the row would have no way to
-                    accept it. */}
-                    {aiChoice && (
-                      <Button
-                        type="button"
-                        onClick={() => void confirm(row, aiChoice)}
-                        icon={Check}
-                        loading={rowPending}
-                        className="px-3 py-2 text-[13px]"
-                      >
-                        Apply
-                      </Button>
-                    )}
+                  </div>
+                  {!suggestedId && renderSuggest(first.id)}
+                  {count > 1 ? (
+                    <Button type="button" variant="ghost" onClick={() => setReviewOne(true)}>
+                      Review one by one
+                    </Button>
+                  ) : (
                     <Button
                       type="button"
-                      variant="secondary"
-                      onClick={() => void skip(row)}
+                      variant="ghost"
                       icon={SkipForward}
-                      loading={rowPending}
-                      className="px-3 py-2 text-[13px]"
+                      disabled={pending}
+                      onClick={() => void skip(first)}
                     >
                       Skip
                     </Button>
-                  </div>
+                  )}
                 </div>
-                {renderAiResult(row.id)}
-              </m.div>
-            );
-          })}
-        </AnimatePresence>
-      </div>
-
-      {/* Mobile: one card, category chips instead of a dropdown — tapping a
-          chip confirms immediately (no separate confirm step), so
-          reassigning is a single tap. The rule's suggestion (if any) sorts
-          first and gets an accent ring so it's the easiest chip to reach. */}
-      <div className={cn('relative mt-4 flex flex-col gap-3', reviewOne ? 'lg:hidden' : 'hidden')}>
-        <AnimatePresence mode="popLayout" initial={false}>
-          {visibleRows.map((row) => {
-            // A rule match wins the top slot; an AI suggestion takes it otherwise,
-            // so the accent chip always means "the suggestion for this row".
-            const highlightId = row.suggestedCategoryId ?? aiSuggestions[row.id] ?? null;
-            const sortedCategories = highlightId
-              ? [
-                  ...categories.filter((c) => c.id === highlightId),
-                  ...categories.filter((c) => c.id !== highlightId),
-                ]
-              : categories;
-            const rowPending = pendingIds.has(row.id);
-            return (
-              <m.div
-                key={row.id}
-                {...listItemMotion}
-                data-testid="categorize-card-mobile"
-                className="border-line bg-paper-raised flex flex-col gap-4 rounded-[18px] border p-5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-[15px] font-medium">{row.payee}</div>
-                    <div className="text-ink-muted mt-0.5 text-xs">{row.meta}</div>
-                  </div>
-                  <Money
-                    value={row.amount}
-                    tone={row.type === 'INCOME' ? 'income' : 'expense'}
-                    className="shrink-0 text-base"
-                  />
-                </div>
-                <p className="text-ink-muted text-[12.5px] leading-snug">
-                  {row.why ?? 'No rule matches this transaction.'}
-                </p>
-                {!row.suggestedCategoryId && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {renderSuggest(row.id, false)}
-                  </div>
+                {suggestedId && (
+                  <p className="text-ink-muted mt-2.5 text-xs">
+                    {group.why ?? 'Suggested by AI. Nothing is saved until you accept it.'}
+                  </p>
                 )}
-                {renderAiResult(row.id)}
-                <div className="flex flex-wrap gap-2">
-                  {sortedCategories.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      disabled={rowPending}
-                      onClick={() => void confirm(row, c.id)}
-                      className={cn(
-                        'rounded-full border px-3.5 py-2 text-[13px] font-medium disabled:opacity-50',
-                        c.id === highlightId
-                          ? 'border-iris bg-iris-soft text-iris'
-                          : 'border-line text-ink',
-                      )}
-                    >
-                      {c.name}
-                    </button>
-                  ))}
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => void skip(row)}
-                  icon={SkipForward}
-                  loading={rowPending}
-                  className="justify-center py-2.5 text-[13px]"
-                >
-                  Skip
-                </Button>
+                {renderAiResult(first.id)}
               </m.div>
             );
           })}
         </AnimatePresence>
+        {visibleGroupCount < groups.length && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setVisibleGroupCount((n) => n + GROUP_PAGE_SIZE)}
+          >
+            Show {Math.min(GROUP_PAGE_SIZE, groups.length - visibleGroupCount)} more of{' '}
+            {groups.length - visibleGroupCount} remaining
+          </Button>
+        )}
       </div>
 
       <AnimatePresence>

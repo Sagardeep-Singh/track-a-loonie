@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
     categoryRule: { findMany: vi.fn() },
-    transaction: { findMany: vi.fn() },
+    transaction: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
   },
 }));
 
 vi.mock('@/lib/db/prisma', () => ({ prisma: prismaMock }));
 
-const { getCategorizeQueue, getCategorizeQueueStats } = await import('@/lib/services/categorize');
+const { getCategorizeProgress, getCategorizeQueue, getFrequentCategoryIds } =
+  await import('@/lib/services/categorize');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -52,7 +53,7 @@ describe('getCategorizeQueue', () => {
       {
         id: 't1',
         payee: 'Whole Foods #12',
-        meta: 'Checking · 2026-03-05',
+        meta: 'Checking, Thu, Mar 5',
         amount: '42.50',
         type: 'EXPENSE',
         suggestedCategoryId: 'cat-1',
@@ -62,7 +63,7 @@ describe('getCategorizeQueue', () => {
       {
         id: 't2',
         payee: 'Mystery Charge',
-        meta: 'Checking · 2026-03-06',
+        meta: 'Checking, Fri, Mar 6',
         amount: '10.00',
         type: 'INCOME',
         suggestedCategoryId: null,
@@ -145,82 +146,37 @@ describe('getCategorizeQueue', () => {
   });
 });
 
-describe('getCategorizeQueueStats', () => {
-  it('excludes transfers from the counted population', async () => {
-    prismaMock.categoryRule.findMany.mockResolvedValue([]);
-    prismaMock.transaction.findMany.mockResolvedValue([]);
+describe('getCategorizeProgress', () => {
+  it('leaves transfers and card payments out of both numbers', async () => {
+    prismaMock.transaction.count.mockResolvedValueOnce(20).mockResolvedValueOnce(6);
 
-    await getCategorizeQueueStats('user-1');
+    expect(await getCategorizeProgress('user-1')).toEqual({ categorizedCount: 14, totalCount: 20 });
 
-    expect(prismaMock.transaction.findMany).toHaveBeenCalledWith(
+    for (const [args] of prismaMock.transaction.count.mock.calls) {
+      expect(args.where).toMatchObject({ userId: 'user-1', isTransfer: false });
+    }
+  });
+});
+
+describe('getFrequentCategoryIds', () => {
+  it('returns the most used categories of this user, most used first', async () => {
+    prismaMock.transaction.groupBy.mockResolvedValue([
+      { categoryId: 'groceries', _count: { categoryId: 9 } },
+      { categoryId: 'dining', _count: { categoryId: 4 } },
+    ]);
+
+    expect(await getFrequentCategoryIds('user-1')).toEqual(['groceries', 'dining']);
+    expect(prismaMock.transaction.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          userId: 'user-1',
-          categoryId: null,
-          skippedAt: null,
-          isTransfer: false,
-        },
+        where: { userId: 'user-1', categoryId: { not: null } },
+        orderBy: { _count: { categoryId: 'desc' } },
+        take: 4,
       }),
     );
   });
 
-  it('returns zeroed counts when nothing is waiting in the queue', async () => {
-    prismaMock.categoryRule.findMany.mockResolvedValue([]);
-    prismaMock.transaction.findMany.mockResolvedValue([]);
-
-    await expect(getCategorizeQueueStats('user-1')).resolves.toEqual({ total: 0, matched: 0 });
-  });
-
-  it('counts every queued row in total and only rule-matched rows in matched', async () => {
-    prismaMock.categoryRule.findMany.mockResolvedValue([
-      { categoryId: 'cat-1', matchText: 'whole foods', priority: 0 },
-    ]);
-    prismaMock.transaction.findMany.mockResolvedValue([
-      { payee: 'Whole Foods #12', note: null },
-      { payee: 'Mystery Charge', note: null },
-      { payee: 'Another Mystery', note: null },
-    ]);
-
-    await expect(getCategorizeQueueStats('user-1')).resolves.toEqual({ total: 3, matched: 1 });
-  });
-
-  it('counts a row once even when several rules match it', async () => {
-    prismaMock.categoryRule.findMany.mockResolvedValue([
-      { categoryId: 'cat-1', matchText: 'whole', priority: 0 },
-      { categoryId: 'cat-2', matchText: 'foods', priority: 1 },
-    ]);
-    prismaMock.transaction.findMany.mockResolvedValue([{ payee: 'Whole Foods #12', note: null }]);
-
-    await expect(getCategorizeQueueStats('user-1')).resolves.toEqual({ total: 1, matched: 1 });
-  });
-
-  it('matches against the note when the payee is null', async () => {
-    prismaMock.categoryRule.findMany.mockResolvedValue([
-      { categoryId: 'cat-1', matchText: 'landlord llc', priority: 0 },
-    ]);
-    prismaMock.transaction.findMany.mockResolvedValue([
-      { payee: null, note: 'LANDLORD LLC rent' },
-      { payee: null, note: null },
-    ]);
-
-    await expect(getCategorizeQueueStats('user-1')).resolves.toEqual({ total: 2, matched: 1 });
-  });
-
-  it('scopes both queries to the requesting user', async () => {
-    prismaMock.categoryRule.findMany.mockResolvedValue([]);
-    prismaMock.transaction.findMany.mockResolvedValue([]);
-
-    await getCategorizeQueueStats('user-2');
-
-    expect(prismaMock.categoryRule.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ userId: 'user-2' }),
-      }),
-    );
-    expect(prismaMock.transaction.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ userId: 'user-2' }),
-      }),
-    );
+  it('returns nothing for a user who has categorized nothing', async () => {
+    prismaMock.transaction.groupBy.mockResolvedValue([]);
+    expect(await getFrequentCategoryIds('user-1')).toEqual([]);
   });
 });

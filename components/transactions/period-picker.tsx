@@ -1,5 +1,6 @@
 'use client';
 
+import { choiceClass } from '@/lib/ui/choice';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   getNextStatementPeriod,
@@ -52,7 +53,7 @@ export const StatementPicker = ({
       <button
         type="button"
         onClick={() => onSelect(periodToRange(getStatementPeriod(statementDay, new Date())))}
-        className="border-line bg-paper-raised text-ink rounded-full border px-3.5 py-1.5 text-xs font-medium"
+        className={choiceClass(false)}
       >
         View by statement
       </button>
@@ -66,7 +67,7 @@ export const StatementPicker = ({
         type="button"
         onClick={() => onSelect(periodToRange(getPreviousStatementPeriod(statementDay, active)))}
         aria-label="Previous statement"
-        className="hover:bg-paper-raised hover:text-ink rounded-full px-2 py-1"
+        className="hover:bg-paper-raised hover:text-ink flex size-11 items-center justify-center rounded-full lg:size-9"
       >
         <ChevronLeft size={16} />
       </button>
@@ -75,7 +76,7 @@ export const StatementPicker = ({
         type="button"
         onClick={() => onSelect(periodToRange(getNextStatementPeriod(statementDay, active)))}
         aria-label="Next statement"
-        className="hover:bg-paper-raised hover:text-ink rounded-full px-2 py-1"
+        className="hover:bg-paper-raised hover:text-ink flex size-11 items-center justify-center rounded-full lg:size-9"
       >
         <ChevronRight size={16} />
       </button>

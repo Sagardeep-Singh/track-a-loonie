@@ -27,8 +27,8 @@ const addAccountAndTransaction = async (
   await expect(modal).toBeHidden();
 
   await page.goto('/transactions');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const txDrawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const txDrawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(txDrawer).toBeVisible();
   await txDrawer.getByLabel('Payee').fill(payee);
   await txDrawer.locator('#amount').fill('12.34');
@@ -95,7 +95,7 @@ test('importing replaces the account data and reports the new counts', async ({ 
   await dialog.getByRole('button', { name: 'Replace data' }).click();
   await expect(dialog).toBeHidden();
 
-  await expect(page.getByText(/Import complete — replaced your data with/)).toBeVisible();
+  await expect(page.getByText(/Import complete. Your data is now/)).toBeVisible();
 
   await page.goto('/transactions');
   await expect(page.locator('.ledger-row').filter({ hasText: payee })).toBeVisible();

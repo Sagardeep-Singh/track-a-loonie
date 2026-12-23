@@ -126,6 +126,13 @@ export const transactionDetailHref = (date: string, transactionId: string): stri
   return `${transactionsHref({ from: day, to: day })}&tx=${encodeURIComponent(transactionId)}`;
 };
 
+/** What "Uncategorized" means: transfers (card payments included) never need a
+ * category, so they aren't in it, the same as on Categorize. */
+export const needsCategory = (transaction: {
+  categoryId: string | null;
+  isTransfer: boolean;
+}): boolean => !transaction.categoryId && !transaction.isTransfer;
+
 /** Every clause a transaction must pass to remain visible under the current
  * filters, including the period selector's `from`/`to` (the credit card
  * statement view writes into the same pair).
@@ -161,7 +168,7 @@ export const matchesTransactionFilters = (
   if (amountMax !== null && Number.isFinite(amountMax) && amount > amountMax) return false;
 
   if (filters.hideTransfers && transaction.isTransfer) return false;
-  if (filters.uncategorizedOnly && transaction.categoryId) return false;
+  if (filters.uncategorizedOnly && !needsCategory(transaction)) return false;
   if (
     filters.pendingReimbursementsOnly &&
     transaction.reimbursementStatus !== 'PENDING' &&

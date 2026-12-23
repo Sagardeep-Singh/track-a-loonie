@@ -9,12 +9,12 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
 const cta = (page: import('@playwright/test').Page) =>
-  page.getByRole('link', { name: /Log a spend/ });
+  page.getByRole('link', { name: /Log a transaction/ });
 
 const shell = (page: import('@playwright/test').Page) => page.getByTestId('log-a-spend-mobile');
 
@@ -60,10 +60,10 @@ test('the CTA opens the full-screen keypad shell, not the desktop drawer', async
   expect(box!.width).toBe(viewport!.width);
 });
 
-test('the Transactions header "Add transaction" button is desktop-only', async ({ page }) => {
+test('the Transactions header "Log a transaction" button is desktop-only', async ({ page }) => {
   await login(page);
   await page.goto('/transactions');
-  await expect(page.getByRole('button', { name: 'Add transaction' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Log a transaction' })).toBeHidden();
   await expect(cta(page)).toBeVisible();
 });
 

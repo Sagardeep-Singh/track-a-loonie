@@ -1,12 +1,12 @@
 import { allocateSpread, SPREAD_MAX_MONTHS, SPREAD_MIN_MONTHS, spreadEndMonth } from '@/lib/spread';
 import { monthInputToYyyymm } from '@/lib/transactions/transaction-payload';
+import { formatMoney } from '@/lib/format';
 
 const MONTH_LABEL = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
   month: 'short',
   year: 'numeric',
 });
-const MONEY = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
 /** "Jan 2026" for a YYYYMM month. */
 export const formatSpreadMonth = (month: number): string =>
@@ -37,5 +37,5 @@ export const spreadPreview = (
   const range = `${formatSpreadMonth(start)} to ${formatSpreadMonth(spreadEndMonth(start, count))}`;
   if (!Number.isFinite(cents) || cents <= 0) return `Over ${count} months, ${range}`;
   const [first] = allocateSpread(cents, start, count);
-  return `${MONEY.format(first.cents / 100)} a month, ${range}`;
+  return `${formatMoney(first.cents / 100)} a month, ${range}`;
 };

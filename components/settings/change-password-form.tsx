@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Lock } from 'lucide-react';
 import { signOutAfterPasswordChange } from '@/lib/auth/actions';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/field';
+import { FormError, Input, Label } from '@/components/ui/field';
 import { postJSON } from '@/lib/api-client';
 import { MIN_PASSWORD_LENGTH } from '@/lib/validators/password';
 
@@ -82,11 +82,7 @@ export const ChangePasswordForm = (): React.ReactElement => {
           autoComplete="new-password"
         />
       </div>
-      {error && (
-        <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError>{error}</FormError>}
       <Button type="submit" icon={Lock} loading={pending} className="self-start">
         Change password
       </Button>

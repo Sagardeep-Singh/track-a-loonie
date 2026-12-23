@@ -12,12 +12,12 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { accountTypeLabel, isLiabilityAccountType } from '@/lib/account-types';
 import { deleteJSON } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import type { AccountHistory } from '@/lib/services/accountBalances';
 import type { FrontendAccount } from '@/lib/services/accounts';
+import { FormError } from '@/components/ui/field';
 
-const money = (value: number): string =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(value));
+const money = (value: number): string => formatMoney(Math.abs(value));
 
 export const AccountDetailView = ({
   account,
@@ -51,39 +51,34 @@ export const AccountDetailView = ({
     <div className="mt-6.5 flex flex-col gap-4">
       <Link
         href="/accounts"
-        className="text-ink-muted hover:text-ink inline-flex w-fit items-center gap-1.5 text-[13px]"
+        className="text-ink-muted hover:text-ink inline-flex min-h-11 w-fit items-center gap-1.5 text-sm"
       >
         <ArrowLeft size={14} />
         All accounts
       </Link>
 
-      <section
-        aria-label="Balance history"
-        className="border-line bg-paper-raised rounded-2xl border p-5.5"
-      >
+      <section aria-label="Balance history" className="bg-paper-raised rounded-card p-5.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-ink-muted text-[12.5px]">{accountTypeLabel(account.type)}</div>
+            <div className="text-ink-muted text-xs">{accountTypeLabel(account.type)}</div>
             <div className="mt-1 flex items-baseline gap-2">
               <span
                 className={cn(
-                  'font-mono text-[28px] font-medium tracking-[-0.02em] tabular-nums',
+                  'font-mono text-2xl font-medium tracking-[-0.02em] tabular-nums',
                   !isLiability && balance < 0 && 'text-rose',
                 )}
               >
-                {!isLiability && balance < 0 ? '−' : ''}
+                {!isLiability && balance < 0 ? '-' : ''}
                 {money(balance)}
               </span>
-              {isLiability && balance < 0 && (
-                <span className="text-ink-muted text-[12.5px]">owing</span>
-              )}
+              {isLiability && balance < 0 && <span className="text-ink-muted text-xs">owing</span>}
             </div>
             <BalanceChange
               change={history.change}
               rangeLabel={`the last ${history.range} months`}
             />
             {account.balanceUpdatedAt && (
-              <p className="text-ink-muted mt-0.5 text-[12.5px]">
+              <p className="text-ink-muted mt-0.5 text-xs">
                 Updated {formatDate(account.balanceUpdatedAt)}
               </p>
             )}
@@ -97,7 +92,7 @@ export const AccountDetailView = ({
           />
         </div>
         {!account.tracksBalance && (
-          <p className="text-ink-muted mt-3 text-[12.5px]">
+          <p className="text-ink-muted mt-3 text-xs">
             Month-end balances from your starting balance and transactions.{' '}
             <Link
               href={`/transactions?accountIds=${account.id}`}
@@ -111,24 +106,14 @@ export const AccountDetailView = ({
 
       {account.tracksBalance && (
         <>
-          <section
-            aria-label="Log a balance"
-            className="border-line bg-paper-raised rounded-2xl border p-5.5"
-          >
-            <h2 className="font-display mb-3 text-[17px] font-semibold">Log a balance</h2>
+          <section aria-label="Log a balance" className="bg-paper-raised rounded-card p-5.5">
+            <h2 className="font-display text-section mb-3">Log a balance</h2>
             <BalanceUpdateForm accountId={account.id} currentBalance={account.balance} />
           </section>
 
-          <section
-            aria-label="Balance updates"
-            className="border-line bg-paper-raised rounded-2xl border p-5.5"
-          >
-            <h2 className="font-display mb-3 text-[17px] font-semibold">Balance updates</h2>
-            {deleteError && (
-              <p className="bg-rose-soft text-rose mb-3 rounded-lg px-3 py-2 text-sm" role="alert">
-                {deleteError}
-              </p>
-            )}
+          <section aria-label="Balance updates" className="bg-paper-raised rounded-card p-5.5">
+            <h2 className="font-display text-section mb-3">Balance updates</h2>
+            {deleteError && <FormError className="mb-3">{deleteError}</FormError>}
             {history.updates.length === 0 ? (
               <p className="text-ink-muted text-sm">
                 No balance updates yet. The balance is the starting balance until you log one.
@@ -139,32 +124,32 @@ export const AccountDetailView = ({
                   <li key={update.id} className="flex items-center gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
-                        <span className="font-mono text-[14px] tabular-nums">
-                          {Number(update.balance) < 0 ? '−' : ''}
+                        <span className="font-mono text-sm tabular-nums">
+                          {Number(update.balance) < 0 ? '-' : ''}
                           {money(Number(update.balance))}
                         </span>
                         {update.change !== null && Number(update.change) !== 0 && (
                           <span
                             className={cn(
-                              'font-mono text-[12px] tabular-nums',
+                              'font-mono text-xs tabular-nums',
                               Number(update.change) > 0 ? 'text-sky' : 'text-rose',
                             )}
                           >
-                            {Number(update.change) > 0 ? '+' : '−'}
+                            {Number(update.change) > 0 ? '+' : '-'}
                             {money(Number(update.change))}
                           </span>
                         )}
                       </div>
-                      <div className="text-ink-muted truncate text-[12px]">
+                      <div className="text-ink-muted truncate text-xs">
                         {formatDate(update.date)}
-                        {update.note ? ` · ${update.note}` : ''}
+                        {update.note ? `, ${update.note}` : ''}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(update.id)}
                       aria-label={`Delete balance update from ${formatDate(update.date)}`}
-                      className="text-ink-muted hover:text-rose p-2"
+                      className="text-ink-muted hover:text-rose flex size-11 items-center justify-center rounded-lg lg:size-9"
                     >
                       <Trash2 size={14} />
                     </button>

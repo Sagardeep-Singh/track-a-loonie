@@ -48,7 +48,7 @@ test('a TFSA is tracked by balance updates and logs new balances', async ({ page
   // log a new balance from the card
   await registered.getByRole('button', { name: 'Log balance' }).click();
   const logDialog = page.getByRole('dialog');
-  await expect(logDialog.getByRole('heading', { name: 'Log balance · My TFSA' })).toBeVisible();
+  await expect(logDialog.getByRole('heading', { name: 'Log balance for My TFSA' })).toBeVisible();
   await logDialog.getByLabel('New balance').fill('5500');
   await logDialog.getByLabel('Note (optional)').fill('Monthly check');
   await logDialog.getByRole('button', { name: 'Log balance' }).click();
@@ -98,7 +98,7 @@ test('balance-tracked accounts are left out of the transaction account picker', 
   page,
 }) => {
   await signUp(page);
-  await addAccount(page, { name: 'Chequing', type: 'Checking', balance: '1000' });
+  await addAccount(page, { name: 'Chequing', type: 'Chequing', balance: '1000' });
   await addAccount(page, { name: 'Retirement', type: 'RRSP', balance: '20000' });
 
   await page.goto('/transactions?overlay=add');
@@ -121,7 +121,7 @@ test('balance-tracked accounts are left out of the transaction account picker', 
 
 test('a checking account and net worth chart their balance over time', async ({ page }) => {
   await signUp(page);
-  await addAccount(page, { name: 'Chequing', type: 'Checking', balance: '1000' });
+  await addAccount(page, { name: 'Chequing', type: 'Chequing', balance: '1000' });
 
   await expect(
     page
@@ -139,7 +139,7 @@ test('a checking account and net worth chart their balance over time', async ({ 
 
 test('turning tracking on is refused while the account has transactions', async ({ page }) => {
   await signUp(page);
-  await addAccount(page, { name: 'Chequing', type: 'Checking', balance: '1000' });
+  await addAccount(page, { name: 'Chequing', type: 'Chequing', balance: '1000' });
   const [account] = (await (await page.request.get('/api/accounts')).json()) as { id: string }[];
   await page.request.post('/api/transactions', {
     data: { accountId: account!.id, amount: 10, type: 'EXPENSE', date: '2026-01-05' },

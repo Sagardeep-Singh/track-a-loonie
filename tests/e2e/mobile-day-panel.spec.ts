@@ -13,11 +13,16 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
-const dayPanel = (page: import('@playwright/test').Page) => page.getByTestId('day-panel-mobile');
+/** The Overview's title is the month it shows. */
+// Inside `main`, because the page streams in as a hidden copy outside it first.
+const overviewTitle = (page: import('@playwright/test').Page) =>
+  page.getByRole('main').getByRole('heading', { level: 1, includeHidden: true });
+const dayPanel = (page: import('@playwright/test').Page) =>
+  page.getByRole('main').getByTestId('day-panel-mobile');
 
 /**
  * Guarantees the current month isn't empty — the Overview's pre-existing
@@ -30,8 +35,8 @@ const ensureCurrentMonthHasData = async (page: import('@playwright/test').Page):
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto('/transactions');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
   await drawer.getByLabel('Payee').fill(`E2E Day Panel ${Date.now()}`);
   await drawer.locator('#amount').fill('6.50');
@@ -49,16 +54,16 @@ test('?day= turns the Day panel into the whole screen below lg', async ({ page }
   await expect(dayPanel(page)).toBeVisible();
 
   // The Overview body (header, hero ring, by-day chart) collapses away.
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'By day' })).toBeHidden();
-  await expect(page.getByTestId('day-panel-desktop')).toBeHidden();
+  await expect(overviewTitle(page)).toBeHidden();
+  await expect(page.getByRole('main').getByRole('heading', { name: 'By day' })).toBeHidden();
+  await expect(page.getByRole('main').getByTestId('day-panel-desktop')).toBeHidden();
 });
 
 test('the Overview stays intact when no ?day= is present', async ({ page }) => {
   await login(page);
 
   await page.goto('/dashboard');
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(overviewTitle(page)).toBeVisible();
   await expect(dayPanel(page)).toHaveCount(0);
 });
 
@@ -79,7 +84,7 @@ test('the back link clears ?day= and returns to the Overview', async ({ page }) 
 
   await expect(page).toHaveURL(new RegExp(`/dashboard\\?month=${QUIET_MONTH}$`));
   await expect(dayPanel(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(overviewTitle(page)).toBeVisible();
 });
 
 test('prev/next step through days and clamp at both ends of the month', async ({ page }) => {
@@ -105,19 +110,19 @@ test('prev/next step through days and clamp at both ends of the month', async ({
   await expect(dayPanel(page)).toBeVisible();
 });
 
-test('the sticky "Log a spend" CTA is still reachable from the Day screen', async ({ page }) => {
+test('the sticky "Log a transaction" CTA is still reachable from the Day screen', async ({
+  page,
+}) => {
   await login(page);
 
   await page.goto(`/dashboard?month=${QUIET_MONTH}&day=12`);
-  const cta = page.getByRole('link', { name: /Log a spend/ });
+  const cta = page.getByRole('link', { name: /Log a transaction/ });
   await expect(cta).toBeVisible();
 
   await cta.click();
   await expect(page.getByTestId('log-a-spend-mobile')).toBeVisible();
-  // Pre-existing Phase 1 CTA behaviour: href="?overlay=add" replaces the whole
-  // query string, so month/day are dropped and closing lands on the collapsed
-  // Overview rather than back on the Day screen.
-  await expect(page).toHaveURL(/\/dashboard\?overlay=add$/);
+  // Closing the form lands back on the same day.
+  await expect(page).toHaveURL(/month=202001&day=12&overlay=add$/);
 });
 
 test('at desktop width ?day= leaves the Overview in place', async ({ page }) => {
@@ -129,7 +134,7 @@ test('at desktop width ?day= leaves the Overview in place', async ({ page }) => 
   // presentation of the panel stays hidden. (A month with no data renders
   // the pre-existing Overview empty state instead of the card grid, so the
   // side panel itself isn't asserted here — see the current-month case.)
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(overviewTitle(page)).toBeVisible();
   await expect(page.getByTestId('day-panel-mobile')).toBeHidden();
   await expect(page.getByRole('link', { name: /Back to Overview/ })).toBeHidden();
 });
@@ -142,8 +147,8 @@ test('at desktop width the current month keeps the by-day chart and side panel',
   await ensureCurrentMonthHasData(page);
 
   await page.goto('/dashboard?day=12');
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'By day' })).toBeVisible();
-  await expect(page.getByTestId('day-panel-desktop')).toBeVisible();
+  await expect(overviewTitle(page)).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { name: 'By day' })).toBeVisible();
+  await expect(page.getByRole('main').getByTestId('day-panel-desktop')).toBeVisible();
   await expect(page.getByTestId('day-panel-mobile')).toBeHidden();
 });

@@ -93,15 +93,28 @@ describe('getOverviewData', () => {
     ];
     prismaMock.transaction.findMany
       .mockResolvedValueOnce(monthTransactions) // month-scoped query
-      .mockResolvedValueOnce([{ payee: 'Uncategorized Co', note: null }]); // triage: uncategorized
-    prismaMock.categoryRule.findMany.mockResolvedValue([]);
+      .mockResolvedValueOnce(
+        ['Corner Store', 'Uber Trip', 'Market', 'Cafe'].map((payee, i) => ({
+          id: `u${i}`,
+          payee,
+          note: null,
+          amount: 5,
+          type: 'EXPENSE',
+          date: new Date(Date.UTC(2026, 2, 5)),
+          account: { name: 'Chequing' },
+        })),
+      ); // triage: uncategorized
+    prismaMock.categoryRule.findMany.mockResolvedValue([
+      { categoryId: 'cat-2', matchText: 'uber', priority: 1, category: { name: 'Transport' } },
+    ]);
 
     const result = await getOverviewData('user-1', { month: 202603, day: 5 });
 
-    expect(result.hero.usedFraction).toBeCloseTo(0.75);
     expect(result.hero.hasBudget).toBe(true);
-    expect(result.hero.leftLabel).toBe('Left to spend');
-    expect(result.hero.leftAmount).toBe('50.00');
+    expect(result.hero.limit).toBe('200.00');
+    expect(result.hero.spent).toBe('150.00');
+    expect(result.hero.timing).toMatchObject({ name: 'March', daysInMonth: 31 });
+    expect(result.hero.net).toBe('350.00');
     expect(result.hero.income).toBe('500.00');
     expect(result.hero.expense).toBe('150.00');
 
@@ -112,7 +125,13 @@ describe('getOverviewData', () => {
     expect(result.selectedDay.spent).toBe('150.00');
     expect(result.selectedDay.rows).toHaveLength(2);
 
-    expect(result.triage).toEqual({ total: 1, matched: 0 });
+    // three of the four, the one a rule already knows first
+    expect(result.triage.total).toBe(4);
+    expect(result.triage.rows.map((r) => [r.payee, r.suggestedCategoryName])).toEqual([
+      ['Uber Trip', 'Transport'],
+      ['Corner Store', null],
+      ['Market', null],
+    ]);
     expect(result.cycleCard).toBeNull();
   });
 
@@ -126,7 +145,7 @@ describe('getOverviewData', () => {
     const result = await getOverviewData('user-1', { month: 202603 });
 
     expect(result.hero.hasBudget).toBe(false);
-    expect(result.hero.leftAmount).toBe('0.00');
+    expect(result.hero.limit).toBe('0.00');
   });
 
   it('breaks down every expense by category, including unbudgeted, uncategorized, and excluding transfers', async () => {
@@ -442,7 +461,7 @@ describe('getOverviewData', () => {
     expect(prismaMock.reimbursementLink.findMany).not.toHaveBeenCalled();
   });
 
-  it('does not net reimbursements out of the credit card cycle balance/spend', async () => {
+  it('does not net reimbursements out of the credit card cycle spend', async () => {
     prismaMock.budget.findMany.mockResolvedValue([]);
     prismaMock.transaction.groupBy.mockResolvedValue([]);
     const statementDay = 1;
@@ -464,17 +483,7 @@ describe('getOverviewData', () => {
           date: new Date(),
           isTransfer: false,
         },
-      ]) // cycle-scoped query
-      .mockResolvedValueOnce([
-        {
-          id: 'exp-1',
-          accountId: 'card-1',
-          type: 'EXPENSE',
-          amount: 100,
-          date: new Date(),
-          isTransfer: false,
-        },
-      ]); // all-time query for balance
+      ]); // cycle-scoped query
     prismaMock.reimbursementLink.findMany.mockResolvedValue([
       {
         amount: 40,
@@ -489,7 +498,7 @@ describe('getOverviewData', () => {
     const result = await getOverviewData('user-1');
 
     expect(result.cycleCard?.cycleSpend).toBe('100.00');
-    expect(result.cycleCard?.balance).toBe('-100.00');
+    expect(result.cycleCard?.closesOn).toMatch(/^[A-Z][a-z]+ \d+$/);
   });
 
   it('exposes the category ids behind each budget ring and expense slice for drill-downs', async () => {
@@ -505,7 +514,7 @@ describe('getOverviewData', () => {
     prismaMock.transaction.groupBy.mockResolvedValue([]);
     prismaMock.account.findFirst.mockResolvedValue(null);
     // Eight named categories (80 down to 10) plus a small uncategorized spend:
-    // the top six get their own slice, the rest fold into "Other".
+    // the top six get their own slice, the rest fold into "Everything else".
     const expenses = Array.from({ length: 8 }, (_, i) => ({
       id: `t${i + 1}`,
       type: 'EXPENSE',
@@ -537,7 +546,7 @@ describe('getOverviewData', () => {
 
     const result = await getOverviewData('user-1', { month: 202603 });
 
-    expect(result.budgetRings[0].categoryId).toBe('cat-1');
+    expect(result.budgets[0].categoryId).toBe('cat-1');
     expect(result.expenseBreakdown.slice(0, 6).map((s) => s.categoryIds)).toEqual([
       ['cat-1'],
       ['cat-2'],
@@ -547,9 +556,9 @@ describe('getOverviewData', () => {
       ['cat-6'],
     ]);
     const other = result.expenseBreakdown[6];
-    expect(other.categoryName).toBe('Other');
+    expect(other.categoryName).toBe('Everything else');
     expect(other.amount).toBe('35.00');
-    // Uncategorized spend folded into Other can't be expressed as an id.
+    // Uncategorized spend folded into the remainder can't be expressed as an id.
     expect(other.categoryIds).toEqual(['cat-7', 'cat-8']);
   });
   it('counts spread expenses through their monthly shares, never on their own day', async () => {
@@ -732,14 +741,25 @@ describe('getOverviewData viewer timezone', () => {
     try {
       prismaMock.budget.findMany.mockResolvedValue([]);
       prismaMock.transaction.groupBy.mockResolvedValue([]);
-      prismaMock.account.findFirst.mockResolvedValue(null);
-      prismaMock.transaction.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      prismaMock.account.findFirst.mockResolvedValue({
+        id: 'card',
+        name: 'Visa',
+        statementDay: 30,
+      });
+      prismaMock.transaction.findMany.mockResolvedValue([]);
       prismaMock.categoryRule.findMany.mockResolvedValue([]);
 
       const result = await getOverviewData('user-1', { timeZone: 'America/Toronto' });
 
       expect(result.month).toBe(202611);
       expect(result.selectedDay.day).toBe(30);
+      expect(result.hero.timing).toEqual({
+        name: 'November',
+        phase: 'current',
+        daysInMonth: 30,
+        daysLeft: 0,
+      });
+      expect(result.cycleCard?.closesOn).toBe('November 30');
     } finally {
       vi.useRealTimers();
     }

@@ -4,6 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChartLine, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { RowAction } from '@/components/ui/row-action';
 import { Modal } from '@/components/ui/modal';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AccountForm } from '@/components/accounts/account-form';
@@ -19,14 +22,13 @@ import {
   accountTypeLabel,
   isLiabilityAccountType,
 } from '@/lib/account-types';
-import { formatDate, ordinal } from '@/lib/format';
+import { formatDate, formatMoney, ordinal } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import type { NetWorthHistory } from '@/lib/services/accountBalances';
 import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendReimbursementPendingSummary } from '@/lib/services/reimbursements';
 
-const money = (value: number): string =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(value));
+const money = (value: number): string => formatMoney(Math.abs(value));
 
 export const AccountsView = ({
   initialAccounts,
@@ -43,7 +45,7 @@ export const AccountsView = ({
   const [dialogKey, setDialogKey] = useState(0);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<FrontendAccount | undefined>(undefined);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<FrontendAccount | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [loggingFor, setLoggingFor] = useState<FrontendAccount | null>(null);
 
@@ -63,7 +65,7 @@ export const AccountsView = ({
     setDeletePending(true);
     await deleteJSON(`/api/accounts/${id}`);
     setDeletePending(false);
-    setConfirmDeleteId(null);
+    setConfirmDelete(null);
     router.refresh();
   };
 
@@ -86,59 +88,55 @@ export const AccountsView = ({
         key={account.id}
         style={{ '--i': index } as React.CSSProperties}
         className={cn(
-          'stagger-item bg-paper-raised rounded-2xl border p-5.5',
-          noStartingBalance ? 'border-iris/35' : 'border-line',
+          'stagger-item bg-paper-raised rounded-card p-5.5',
+          noStartingBalance && 'ring-brass ring-1',
         )}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <Link
               href={`/accounts/${account.id}`}
-              className="font-display text-[17px] font-semibold hover:underline"
+              className="-my-3 inline-block py-3 text-base font-semibold hover:underline"
             >
               {account.name}
             </Link>
-            <div className="text-ink-muted mt-0.5 text-[12.5px]">
-              {accountTypeLabel(account.type)}
-            </div>
+            <div className="text-ink-muted mt-0.5 text-xs">{accountTypeLabel(account.type)}</div>
           </div>
         </div>
         <div className="mt-2.5 flex items-baseline gap-2">
           <span
             className={cn(
-              'font-mono text-[26px] font-medium tracking-[-0.02em] tabular-nums',
+              'font-mono text-2xl font-medium tracking-[-0.02em] tabular-nums',
               !isLiability && balance < 0 && 'text-rose',
             )}
           >
-            {!isLiability && balance < 0 ? '−' : ''}
+            {!isLiability && balance < 0 ? '-' : ''}
             {money(balance)}
           </span>
-          {owing && <span className="text-ink-muted text-[12.5px]">owing</span>}
+          {owing && <span className="text-ink-muted text-xs">owing</span>}
         </div>
 
         {noStartingBalance && (
-          <div className="bg-iris-soft mt-3 flex items-start gap-2.5 rounded-xl px-3.5 py-3">
-            <span className="bg-iris text-paper-raised mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold">
-              !
-            </span>
+          <div className="bg-brass-soft mt-3 flex items-start gap-2.5 rounded-xl px-3.5 py-3">
             <div className="min-w-0">
-              <p className="text-ink-muted text-[12.5px] leading-snug">
-                This is negative because no starting balance was set — it&rsquo;s the sum of
+              <p className="text-ink text-xs leading-snug">
+                This is negative because no starting balance was set. It&rsquo;s the sum of
                 transactions only.
               </p>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={() => openEdit(account)}
-                className="bg-iris text-paper-raised mt-2 rounded-full px-3.5 py-2 text-[12.5px] font-semibold"
+                className="mt-2"
               >
                 Set starting balance
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
-        <div className="text-ink-muted mt-3 text-[11.5px]">
-          {zeroBased && !account.onBudget ? 'Off-budget · ' : ''}
+        <div className="text-ink-muted mt-3 text-xs">
+          {zeroBased && !account.onBudget ? 'Off-budget, ' : ''}
           {account.tracksBalance ? (
             account.balanceUpdatedAt ? (
               `Balance updated ${formatDate(account.balanceUpdatedAt)}`
@@ -148,49 +146,35 @@ export const AccountsView = ({
           ) : (
             <>
               {isCreditCard && account.statementDay
-                ? `Statement closes the ${ordinal(account.statementDay)} · `
+                ? `Statement closes the ${ordinal(account.statementDay)}, `
                 : ''}
               {account.transactionCount} transaction{account.transactionCount === 1 ? '' : 's'}
               {!isCreditCard &&
-                (account.lastImportAt ? ` · last import ${formatDate(account.lastImportAt)}` : '')}
+                (account.lastImportAt ? `, last import ${formatDate(account.lastImportAt)}` : '')}
             </>
           )}
         </div>
 
         <div className="border-line mt-4.5 flex flex-wrap gap-2 border-t pt-4">
           {account.tracksBalance && (
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              icon={RefreshCw}
               onClick={() => setLoggingFor(account)}
-              className="bg-iris text-paper-raised inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium"
             >
-              <RefreshCw size={13} />
               Log balance
-            </button>
+            </Button>
           )}
-          <Link
-            href={`/accounts/${account.id}`}
-            className="border-line text-ink inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px]"
-          >
-            <ChartLine size={13} />
+          <ButtonLink href={`/accounts/${account.id}`} variant="secondary" icon={ChartLine}>
             History
-          </Link>
-          <button
-            type="button"
-            onClick={() => openEdit(account)}
-            className="border-line text-ink inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px]"
-          >
-            <Pencil size={13} />
+          </ButtonLink>
+          <RowAction icon={Pencil} onClick={() => openEdit(account)}>
             Edit
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmDeleteId(account.id)}
-            className="text-ink-muted hover:text-rose inline-flex items-center gap-1.5 px-1 py-2 text-[13px]"
-          >
-            <Trash2 size={13} />
+          </RowAction>
+          <RowAction icon={Trash2} danger onClick={() => setConfirmDelete(account)}>
             Delete
-          </button>
+          </RowAction>
         </div>
       </div>
     );
@@ -206,31 +190,32 @@ export const AccountsView = ({
     startIndex += accounts.length;
   }
 
+  const addButton = (
+    <Button type="button" icon={Plus} onClick={openCreate}>
+      Add an account
+    </Button>
+  );
+
   return (
     <div className="mt-6.5">
-      <ReimbursementSummaryCard summary={pendingReimbursement} />
-      {initialAccounts.length === 0 && (
-        <p className="text-ink-muted mb-4 text-sm">
-          No accounts yet. Add one to start logging transactions.
-        </p>
-      )}
+      {initialAccounts.length > 0 && <ReimbursementSummaryCard summary={pendingReimbursement} />}
 
       {initialAccounts.length > 0 && (
-        <div className="border-line bg-paper-raised mb-4 rounded-2xl border p-5.5">
-          <div className="text-ink-muted text-[11px] tracking-[0.08em] uppercase">
+        <div className="bg-paper-raised rounded-card mb-4 p-5.5">
+          <div className="text-ink-muted text-xs">
             Net across {initialAccounts.length} account{initialAccounts.length === 1 ? '' : 's'}
           </div>
           <div
             className={cn(
-              'mt-1.5 font-mono text-[28px] font-medium tracking-[-0.02em] tabular-nums',
+              'mt-1.5 font-mono text-2xl font-medium tracking-[-0.02em] tabular-nums',
               netWorth < 0 ? 'text-rose' : 'text-ink',
             )}
           >
-            {netWorth < 0 ? '−' : ''}
+            {netWorth < 0 ? '-' : ''}
             {money(netWorth)}
           </div>
-          <div className="text-ink-muted mt-1.5 text-[12.5px]">
-            {lastImportAt ? `As of your ${formatDate(lastImportAt)} import · ` : ''}
+          <div className="text-ink-muted mt-1.5 text-xs">
+            {lastImportAt ? `As of your ${formatDate(lastImportAt)} import, ` : ''}
             {totalTransactions} transaction{totalTransactions === 1 ? '' : 's'}
           </div>
           <section aria-label="Net worth over time" className="border-line mt-4 border-t pt-4">
@@ -251,23 +236,22 @@ export const AccountsView = ({
 
       {groups.map(({ group, accounts, startIndex }) => (
         <section key={group} aria-label={group} className="mb-6">
-          <h2 className="text-ink-muted mb-2.5 text-[11px] tracking-[0.08em] uppercase">{group}</h2>
+          <h2 className="text-ink-muted mb-2.5 text-xs">{group}</h2>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {accounts.map((account, i) => renderAccountCard(account, startIndex + i))}
           </div>
         </section>
       ))}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <button
-          type="button"
-          onClick={openCreate}
-          className="border-ink-muted/40 hover:border-iris hover:text-iris focus-visible:outline-iris text-ink-muted flex min-h-[190px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          <Plus size={22} />
-          <span className="text-sm font-medium">Add an account</span>
-        </button>
-      </div>
+      {initialAccounts.length === 0 ? (
+        <EmptyState
+          title="No accounts yet"
+          description="Add the account your money moves through, like chequing or a credit card. You can add the rest any time."
+          action={addButton}
+        />
+      ) : (
+        addButton
+      )}
 
       <Modal
         key={dialogKey}
@@ -280,7 +264,7 @@ export const AccountsView = ({
       <Modal
         open={loggingFor !== null}
         onClose={() => setLoggingFor(null)}
-        title={loggingFor ? `Log balance · ${loggingFor.name}` : 'Log balance'}
+        title={loggingFor ? `Log balance for ${loggingFor.name}` : 'Log balance'}
       >
         {loggingFor && (
           <BalanceUpdateForm
@@ -291,12 +275,16 @@ export const AccountsView = ({
         )}
       </Modal>
       <ConfirmDialog
-        open={confirmDeleteId !== null}
-        title="Delete account"
-        description="Delete this account and all its transactions? This can't be undone."
+        open={confirmDelete !== null}
+        title={confirmDelete ? `Delete ${confirmDelete.name}` : 'Delete account'}
+        description={
+          confirmDelete?.transactionCount
+            ? `Delete this account and its ${confirmDelete.transactionCount} transaction${confirmDelete.transactionCount === 1 ? '' : 's'}? This can't be undone.`
+            : "Delete this account? This can't be undone."
+        }
         pending={deletePending}
-        onConfirm={() => confirmDeleteId && handleDelete(confirmDeleteId)}
-        onCancel={() => setConfirmDeleteId(null)}
+        onConfirm={() => confirmDelete && handleDelete(confirmDelete.id)}
+        onCancel={() => setConfirmDelete(null)}
       />
     </div>
   );

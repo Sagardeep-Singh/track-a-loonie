@@ -36,13 +36,13 @@ export const Switch = ({
       />
       <span
         aria-hidden="true"
-        className="border-line bg-paper-sunk peer-checked:border-iris peer-checked:bg-iris peer-focus-visible:ring-iris/40 pointer-events-none h-full w-full rounded-full border transition-colors peer-focus-visible:ring-2 peer-disabled:opacity-50"
+        className="border-control peer-checked:border-ink peer-checked:bg-ink peer-focus-visible:outline-iris pointer-events-none h-full w-full rounded-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:opacity-50"
       />
       <span
         aria-hidden="true"
-        className="bg-paper-raised pointer-events-none absolute top-[3px] left-[3px] size-3.5 rounded-full shadow-sm transition-[left] peer-checked:left-[19px] motion-reduce:transition-none"
+        className="bg-control peer-checked:bg-on-ink pointer-events-none absolute top-[3px] left-[3px] size-3.5 rounded-full transition-[left] peer-checked:left-[19px] motion-reduce:transition-none"
       />
     </span>
-    {children}
+    <span>{children}</span>
   </label>
 );

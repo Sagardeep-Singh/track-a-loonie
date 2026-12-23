@@ -11,7 +11,7 @@ import type { ReminderCadence, UpdateReminderPreferenceInput } from '@/lib/valid
 export const REMINDER_TARGET_URL = '/dashboard?overlay=add';
 
 const REMINDER_TITLE = 'Track a Loonie';
-const REMINDER_BODY = 'No spending logged lately — want to catch up?';
+const REMINDER_BODY = 'No spending logged lately. Want to catch up?';
 
 /**
  * Cadence as an elapsed-time floor in days, not a calendar boundary: "monthly"

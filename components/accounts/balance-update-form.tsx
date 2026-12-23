@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/field';
+import { FormError, Input, Label } from '@/components/ui/field';
 import { MoneyInput } from '@/components/ui/money-input';
 import { postJSON } from '@/lib/api-client';
 import { todayDateKey } from '@/lib/date';
@@ -74,11 +74,7 @@ export const BalanceUpdateForm = ({
         <Label htmlFor={id('note')}>Note (optional)</Label>
         <Input id={id('note')} name="note" maxLength={200} placeholder="e.g. Q3 statement" />
       </div>
-      {error && (
-        <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError>{error}</FormError>}
       <Button type="submit" icon={Plus} loading={pending}>
         Log balance
       </Button>
