@@ -24,17 +24,17 @@ test.describe('desktop', () => {
     await login(page);
     await trigger(page).click();
 
-    const presets = page.getByRole('button', { name: 'This month' });
-    await expect(presets).toBeVisible();
+    const january = page.getByRole('button', { name: 'Jan', exact: true });
+    await expect(january).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
 
     const triggerBox = await trigger(page).boundingBox();
-    const presetBox = await presets.boundingBox();
+    const monthBox = await january.boundingBox();
     expect(triggerBox).not.toBeNull();
-    expect(presetBox).not.toBeNull();
+    expect(monthBox).not.toBeNull();
     // Anchored under the trigger, not pinned to the bottom of the viewport.
-    expect(presetBox!.y).toBeGreaterThan(triggerBox!.y);
-    expect(presetBox!.y).toBeLessThan(triggerBox!.y + 200);
+    expect(monthBox!.y).toBeGreaterThan(triggerBox!.y);
+    expect(monthBox!.y).toBeLessThan(triggerBox!.y + 200);
   });
 
   test('an outside click still closes the popover, and the page still scrolls', async ({
@@ -42,13 +42,13 @@ test.describe('desktop', () => {
   }) => {
     await login(page);
     await trigger(page).click();
-    await expect(page.getByRole('button', { name: 'This month' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Jan', exact: true })).toBeVisible();
 
     // A hidden mobile sheet must not lock body scroll at desktop width.
     expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
 
     await page.mouse.click(1100, 600);
-    await expect(page.getByRole('button', { name: 'This month' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Jan', exact: true })).toBeHidden();
   });
 });
 
@@ -60,8 +60,7 @@ test.describe('mobile width', () => {
     await trigger(page).click();
 
     await expect(sheet(page)).toBeVisible();
-    await expect(sheet(page).getByRole('button', { name: 'This month' })).toBeVisible();
-    await expect(sheet(page).getByRole('button', { name: 'Last month' })).toBeVisible();
+    await expect(sheet(page).getByRole('button', { name: 'Previous year' })).toBeVisible();
     await expect(sheet(page).getByRole('button', { name: 'Jul', exact: true })).toBeVisible();
 
     const box = await sheet(page).boundingBox();
@@ -103,5 +102,38 @@ test.describe('mobile width', () => {
     await expect(page).toHaveURL(new RegExp(`month=${year}01`));
     await expect(sheet(page)).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: 'January' })).toBeVisible();
+  });
+
+  test('the arrows step a month at a time, also when tapped quickly', async ({ page }) => {
+    await login(page);
+    const year = new Date().getUTCFullYear();
+    await page.goto(`/dashboard?month=${year}03`);
+
+    const previous = page.getByRole('main').getByRole('button', { name: 'Previous month' });
+    await previous.click();
+    await previous.click();
+    await previous.click();
+    await expect(page).toHaveURL(new RegExp(`month=${year - 1}12`));
+    await expect(
+      page.getByRole('heading', { level: 1, name: `December ${year - 1}` }),
+    ).toBeVisible();
+
+    await page.getByRole('main').getByRole('button', { name: 'Next month' }).click();
+    await expect(page).toHaveURL(new RegExp(`month=${year}01`));
+  });
+
+  test('the arrows sit in the same place on every screen', async ({ page }) => {
+    await login(page);
+    const places: string[] = [];
+    for (const path of ['/dashboard', '/transactions', '/categorize', '/budgets', '/trends']) {
+      await page.goto(path);
+      const next = page.getByRole('main').getByRole('button', { name: 'Next month' });
+      await expect(next).toBeVisible();
+      // settle the page's fade-up entrance
+      await page.waitForTimeout(400);
+      const box = (await next.boundingBox())!;
+      places.push(`${Math.round(box.x)},${Math.round(box.y)}`);
+    }
+    expect(new Set(places).size).toBe(1);
   });
 });

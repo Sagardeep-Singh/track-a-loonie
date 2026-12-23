@@ -48,9 +48,11 @@ const CategorizePage = async ({
         periodSlot={<DateRangePopover fallback={range} />}
         description={`${queue.length} left. Grouped by payee so you can clear several at once.`}
         actions={
-          <ButtonLink href="/categories" variant="secondary">
-            Manage categories
-          </ButtonLink>
+          <div className="hidden lg:block">
+            <ButtonLink href="/categories" variant="secondary">
+              Manage categories
+            </ButtonLink>
+          </div>
         }
       />
       {/* Keyed on the period: the view seeds its queue state from
@@ -63,6 +65,11 @@ const CategorizePage = async ({
         quickPicks={quickPicks}
         aiSettings={aiSettings}
       />
+      <div className="mt-6 text-center lg:hidden">
+        <ButtonLink href="/categories" variant="secondary">
+          Manage categories
+        </ButtonLink>
+      </div>
     </div>
   );
 };

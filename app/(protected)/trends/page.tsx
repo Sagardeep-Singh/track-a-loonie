@@ -77,12 +77,8 @@ const TrendsPage = async ({
       <ScreenHeader
         title="Trends"
         description={subtitle}
-        periodSlot={
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <PeriodPopover month={month} basePath="/trends" />
-            <RangeTabs range={range} month={month} />
-          </div>
-        }
+        periodSlot={<PeriodPopover month={month} basePath="/trends" />}
+        actions={<RangeTabs range={range} month={month} />}
       />
 
       {isEmpty ? (

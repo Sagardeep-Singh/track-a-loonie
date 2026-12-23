@@ -13,7 +13,7 @@ export const RangeTabs = ({
   range: TrendsRange;
   month: number;
 }): React.ReactElement => (
-  <nav aria-label="Months shown" className={cn(TAB_TRACK, 'w-full sm:w-auto')}>
+  <nav aria-label="Months shown" className={cn(TAB_TRACK, 'mt-4 w-full sm:w-auto lg:mt-0')}>
     {RANGES.map((r) => (
       <Link
         key={r}

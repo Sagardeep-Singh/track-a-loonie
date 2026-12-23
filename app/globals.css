@@ -9,6 +9,7 @@
  * checks the contrast.
  */
 :root {
+  color-scheme: light;
   --paper: #e8eeed;
   --paper-raised: #fbfdfc;
   --paper-sunk: #cfd8d6;
@@ -37,6 +38,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
+    color-scheme: dark;
     --paper: #0f1b1d;
     --paper-raised: #18282a;
     --paper-sunk: #2c3f41;
@@ -65,6 +67,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   --paper: #0f1b1d;
   --paper-raised: #18282a;
   --paper-sunk: #2c3f41;

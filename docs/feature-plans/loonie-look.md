@@ -49,6 +49,7 @@ The token values are in `app/globals.css`. `tests/unit/lib/design-tokens.test.ts
 - [x] Categorize: one tap applies a category, with Undo, on phones too
 - [x] Accounts, Trends, Rules, Import, Categories and Settings use the shared parts
 - [x] Intro for new users: take-home pay, monthly bills, then a plan they can adjust. It becomes this month's budgets
+- [x] Month selector: the month's name opens a 12-month grid, arrows step to the month before and after, in the same corner of every screen
 - [x] App pages for an unknown address and for a failed load
 - [x] Unit and end to end tests
 

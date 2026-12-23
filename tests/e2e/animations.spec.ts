@@ -90,7 +90,7 @@ test.describe('bottom sheet', () => {
     await dragHandle(page, 30);
     await page.waitForTimeout(600);
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'This month' })).toBeInViewport();
+    await expect(sheet.getByRole('button', { name: 'Jan', exact: true })).toBeInViewport();
   });
 
   test('backdrop click still closes it', async ({ page }) => {

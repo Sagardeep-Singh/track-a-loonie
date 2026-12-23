@@ -1,12 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useId,
+  useOptimistic,
+  useRef,
+  useState,
+} from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/field';
+import { Input } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
+import { shiftMonth } from '@/lib/date';
 import { currentMonthNumber } from '@/lib/format';
 import { choiceClass } from '@/lib/ui/choice';
 import {
@@ -20,6 +29,9 @@ import {
 } from '@/lib/period-selection';
 
 const MONTH_SHORT = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' });
+const MONTH_LONG = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long' });
+const monthName = (month: number): string =>
+  MONTH_LONG.format(new Date(Date.UTC(Math.floor(month / 100), (month % 100) - 1, 1)));
 const monthShort = (monthIndex: number): string =>
   MONTH_SHORT.format(new Date(Date.UTC(2000, monthIndex, 1)));
 
@@ -29,21 +41,41 @@ const viewerMonth = (): number => {
   return now.getFullYear() * 100 + (now.getMonth() + 1);
 };
 
-const shiftMonth = (month: number, delta: number): number => {
-  const year = Math.floor(month / 100);
-  const idx = (month % 100) - 1 + delta;
-  const date = new Date(Date.UTC(year, idx, 1));
-  return date.getUTCFullYear() * 100 + (date.getUTCMonth() + 1);
-};
+/** The round previous/next pair, for months in the header and years in the picker. */
+const StepArrows = ({
+  unit,
+  onStep,
+  className,
+}: {
+  unit: 'month' | 'year';
+  onStep: (delta: -1 | 1) => void;
+  className: string;
+}): React.ReactElement => (
+  <>
+    {([-1, 1] as const).map((delta) => (
+      <button
+        key={delta}
+        type="button"
+        onClick={() => onStep(delta)}
+        aria-label={`${delta < 0 ? 'Previous' : 'Next'} ${unit}`}
+        className={cn(
+          'text-ink hover:bg-paper-sunk flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors lg:size-10',
+          className,
+        )}
+      >
+        {delta < 0 ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+      </button>
+    ))}
+  </>
+);
 
-/** The preset pills, 12-month grid and (optionally) custom range, shared by
+/** The year's months and (optionally) all time and custom dates, shared by
  * the popover and the sheet. */
 const PeriodPickerBody = ({
   selection,
   now,
   viewYear,
-  onPrevYear,
-  onNextYear,
+  onYearStep,
   onSelect,
   allowCustom,
   customDraft,
@@ -52,8 +84,7 @@ const PeriodPickerBody = ({
   selection: PeriodSelection;
   now: number;
   viewYear: number;
-  onPrevYear: () => void;
-  onNextYear: () => void;
+  onYearStep: (delta: -1 | 1) => void;
   onSelect: (selection: PeriodSelection) => void;
   allowCustom: boolean;
   customDraft: { from: string; to: string };
@@ -63,74 +94,63 @@ const PeriodPickerBody = ({
   // input ids must be per instance for each label to find its own input.
   const idPrefix = useId();
   const selectedMonth = selection.kind === 'month' ? selection.month : null;
-  const lastMonth = shiftMonth(now, -1);
+  const [customOpen, setCustomOpen] = useState(selection.kind === 'custom');
   const customInvalid =
     (!customDraft.from && !customDraft.to) ||
     (!!customDraft.from && !!customDraft.to && customDraft.from > customDraft.to);
   return (
     <>
-      <div className="flex flex-wrap gap-1.5">
-        <button
-          type="button"
-          onClick={() => onSelect({ kind: 'month', month: now })}
-          className={choiceClass(selectedMonth === now)}
-        >
-          This month
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelect({ kind: 'month', month: lastMonth })}
-          className={choiceClass(selectedMonth === lastMonth)}
-        >
-          Last month
-        </button>
-        {allowCustom && (
-          <button
-            type="button"
-            onClick={() => onSelect({ kind: 'all' })}
-            className={choiceClass(selection.kind === 'all')}
-          >
-            All time
-          </button>
-        )}
+      <div className="flex items-center gap-2">
+        <span className="font-display mr-auto text-2xl">{viewYear}</span>
+        <StepArrows unit="year" onStep={onYearStep} className="bg-paper" />
       </div>
-      <div className="mt-5 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onPrevYear}
-          aria-label="Previous year"
-          className="text-ink-muted hover:text-ink -ml-2 flex size-11 items-center justify-center"
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <span className="font-mono text-sm font-medium">{viewYear}</span>
-        <button
-          type="button"
-          onClick={onNextYear}
-          aria-label="Next year"
-          className="text-ink-muted hover:text-ink -mr-2 flex size-11 items-center justify-center"
-        >
-          <ChevronRight size={16} />
-        </button>
-      </div>
-      <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5">
         {Array.from({ length: 12 }, (_, i) => viewYear * 100 + i + 1).map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => onSelect({ kind: 'month', month: m })}
+            aria-pressed={m === selectedMonth}
+            aria-current={m === now ? 'date' : undefined}
             className={cn(
-              'rounded-control min-h-11 text-sm font-medium lg:min-h-9',
+              'rounded-control relative min-h-13 cursor-pointer text-sm font-medium lg:min-h-10',
               m === selectedMonth ? 'bg-ink text-on-ink' : 'text-ink hover:bg-paper',
             )}
           >
             {monthShort((m % 100) - 1)}
+            {m === now && (
+              <span
+                aria-hidden
+                className="bg-brass absolute bottom-1.5 left-1/2 h-[3px] w-4 -translate-x-1/2 rounded-full lg:bottom-1"
+              />
+            )}
           </button>
         ))}
       </div>
       {allowCustom && (
+        <div className="mt-3.5 flex gap-2">
+          <button
+            type="button"
+            onClick={() => onSelect({ kind: 'all' })}
+            aria-pressed={selection.kind === 'all'}
+            className={cn(choiceClass(selection.kind === 'all'), 'flex-1 whitespace-nowrap')}
+          >
+            All time
+          </button>
+          <button
+            type="button"
+            onClick={() => setCustomOpen((open) => !open)}
+            aria-expanded={customOpen}
+            className={cn(choiceClass(selection.kind === 'custom'), 'flex-1 whitespace-nowrap')}
+          >
+            Custom dates
+          </button>
+        </div>
+      )}
+      {allowCustom && customOpen && (
         <form
-          className="border-line mt-5 border-t pt-4"
+          aria-label="Custom dates"
+          className="mt-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (customInvalid) return;
@@ -141,9 +161,8 @@ const PeriodPickerBody = ({
             });
           }}
         >
-          <Label htmlFor={`${idPrefix}-from`}>Custom range</Label>
           {/* stacked: two native date inputs don't fit side by side in the
-              280px popover */}
+              320px popover */}
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
             <span aria-hidden className="text-ink-muted text-xs">
               From
@@ -169,7 +188,7 @@ const PeriodPickerBody = ({
             />
           </div>
           <Button type="submit" disabled={customInvalid} className="mt-3 w-full py-2">
-            Apply range
+            Apply dates
           </Button>
         </form>
       )}
@@ -178,10 +197,14 @@ const PeriodPickerBody = ({
 };
 
 /**
- * The one period control every screen uses: a pill that opens presets + a
- * 12-month grid, anchored below the pill at lg and in a `BottomSheet` below
- * it. `allowCustom` adds "All time" and a custom date range, for the screens
- * whose data isn't calendar-month shaped (Transactions, Categorize).
+ * The one period control every screen uses: the month's name, which opens a
+ * 12-month grid, and arrows to the month before and after. The grid is anchored
+ * below the name at lg and in a `BottomSheet` below it. `allowCustom` adds "All
+ * time" and custom dates, for the screens whose data isn't calendar-month
+ * shaped (Transactions, Categorize); the arrows need a month, so they go away.
+ *
+ * Below lg the arrows sit in the top right corner of `ScreenHeader`, their
+ * nearest positioned ancestor, so they are in the same place on every screen.
  *
  * The sheet is rendered *inside* the ref-wrapped div on purpose: the
  * outside-click effect below closes on any mousedown outside that ref, so a
@@ -192,34 +215,36 @@ export const PeriodSelector = ({
   selection,
   onSelect,
   allowCustom = false,
-  label,
+  titleYear,
 }: {
   selection: PeriodSelection;
   onSelect: (selection: PeriodSelection) => void;
   allowCustom?: boolean;
-  /** replaces the period's name, for a screen whose title already is the month */
-  label?: string;
+  /** makes the month the page's title; its year shows only when it isn't this one */
+  titleYear?: number;
 }): React.ReactElement => {
+  // the pick shows at once, so tapping an arrow again steps on from it
+  const [shown, setShown] = useOptimistic(selection);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => currentMonthNumber());
   const anchorMonth =
-    selection.kind === 'month'
-      ? selection.month
-      : selection.kind === 'custom' && selection.from
-        ? Number(selection.from.slice(0, 4)) * 100 + Number(selection.from.slice(5, 7))
+    shown.kind === 'month'
+      ? shown.month
+      : shown.kind === 'custom' && shown.from
+        ? Number(shown.from.slice(0, 4)) * 100 + Number(shown.from.slice(5, 7))
         : now;
   const year = Math.floor(anchorMonth / 100);
   // Independent of the selected month's year, so ‹ › can browse years that
-  // have no selection in them yet without changing what's actually applied.
+  // have no shown in them yet without changing what's actually applied.
   const [viewYear, setViewYear] = useState(year);
   const [customDraft, setCustomDraft] = useState({ from: '', to: '' });
 
   const openPicker = (): void => {
     const viewerNow = viewerMonth();
     setNow(viewerNow);
-    setViewYear(selection.kind === 'all' ? Math.floor(viewerNow / 100) : year);
-    const range = rangeFromSelection(selection);
+    setViewYear(shown.kind === 'all' ? Math.floor(viewerNow / 100) : year);
+    const range = rangeFromSelection(shown);
     setCustomDraft({ from: range.from ?? '', to: range.to ?? '' });
     setOpen(true);
   };
@@ -237,16 +262,18 @@ export const PeriodSelector = ({
 
   const select = (next: PeriodSelection): void => {
     setOpen(false);
-    onSelect(next);
+    startTransition(() => {
+      setShown(next);
+      onSelect(next);
+    });
   };
 
   const body = (
     <PeriodPickerBody
-      selection={selection}
+      selection={shown}
       now={now}
       viewYear={viewYear}
-      onPrevYear={() => setViewYear((y) => y - 1)}
-      onNextYear={() => setViewYear((y) => y + 1)}
+      onYearStep={(delta) => setViewYear((y) => y + delta)}
       onSelect={select}
       allowCustom={allowCustom}
       customDraft={customDraft}
@@ -254,33 +281,74 @@ export const PeriodSelector = ({
     />
   );
 
-  return (
-    <div ref={ref} className="relative">
+  const toggle = (): void => (open ? setOpen(false) : openPicker());
+
+  const trigger =
+    titleYear !== undefined && shown.kind === 'month' ? (
+      <h1 className="font-display text-ink text-[36px] leading-[45px] tracking-[-0.015em]">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          className="flex cursor-pointer items-start gap-1.5 text-left"
+        >
+          <span>
+            {monthName(shown.month)}
+            {year !== titleYear && (
+              // under the month on phones, where both don't fit beside the arrows
+              <span className="text-iris lg:font-display lg:text-ink block font-sans text-[17px] leading-6 font-semibold tracking-normal lg:inline lg:text-[36px] lg:leading-[45px] lg:font-extrabold lg:tracking-[-0.015em]">
+                {' '}
+                {year}
+              </span>
+            )}
+            <span className="sr-only">, change month</span>
+          </span>
+          <ChevronDown size={24} strokeWidth={2.5} className="text-iris mt-3.5 shrink-0" />
+        </button>
+      </h1>
+    ) : (
       <button
         type="button"
-        onClick={() => (open ? setOpen(false) : openPicker())}
-        className="border-control hover:border-ink text-ink rounded-control flex min-h-11 items-center gap-2 border px-3.5 py-2 text-sm font-semibold whitespace-nowrap lg:min-h-10"
+        onClick={toggle}
+        aria-expanded={open}
+        className="text-iris -my-2 flex min-h-11 cursor-pointer items-center gap-1.5 text-[17px] font-semibold hover:underline lg:my-0"
       >
-        {label ?? (
-          <>
-            <Calendar size={14} />
-            {periodSelectionLabel(selection)}
-            <ChevronDown size={13} className="text-ink-muted" />
-          </>
-        )}
+        {periodSelectionLabel(shown)}
+        <ChevronDown size={17} strokeWidth={2.5} />
       </button>
-      {open && (
-        <div className="hidden lg:block">
-          <div className="bg-paper-raised rounded-card shadow-overlay absolute top-full left-0 z-20 mt-3 w-[280px] p-5">
-            {body}
+    );
+
+  return (
+    <div ref={ref} className="flex items-center gap-3 lg:gap-4">
+      <div className="lg:relative">
+        {trigger}
+        {open && (
+          <div className="hidden lg:block">
+            <div className="bg-paper-raised rounded-card shadow-overlay absolute top-full left-0 z-20 mt-3 w-[320px] p-5">
+              {body}
+            </div>
           </div>
+        )}
+        <div className="lg:hidden">
+          <BottomSheet open={open} onClose={close} title="Pick a period" titleHidden>
+            {body}
+          </BottomSheet>
+        </div>
+      </div>
+      {shown.kind === 'month' && (
+        <div
+          className={cn(
+            'absolute top-3 right-0 flex gap-2 lg:static',
+            titleYear === undefined ? 'lg:order-first' : undefined,
+          )}
+        >
+          <StepArrows
+            unit="month"
+            onStep={(delta) => select({ kind: 'month', month: shiftMonth(shown.month, delta) })}
+            className="bg-paper-raised"
+          />
         </div>
       )}
-      <div className="lg:hidden">
-        <BottomSheet open={open} onClose={close} title="Pick a period">
-          {body}
-        </BottomSheet>
-      </div>
     </div>
   );
 };
@@ -295,11 +363,12 @@ export const PeriodSelector = ({
 export const PeriodPopover = ({
   month,
   basePath = '/dashboard',
-  label,
+  titleYear,
 }: {
   month: number;
   basePath?: string;
-  label?: string;
+  /** see `PeriodSelector` */
+  titleYear?: number;
 }): React.ReactElement => {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -322,7 +391,13 @@ export const PeriodPopover = ({
     router.push(`${basePath}?${params.toString()}`);
   };
 
-  return <PeriodSelector selection={{ kind: 'month', month }} onSelect={onSelect} label={label} />;
+  return (
+    <PeriodSelector
+      selection={{ kind: 'month', month }}
+      onSelect={onSelect}
+      titleYear={titleYear}
+    />
+  );
 };
 
 /**

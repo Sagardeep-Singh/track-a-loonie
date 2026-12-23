@@ -114,6 +114,7 @@ test('the period selector, quick filters and dialog share one URL state', async 
 
   // Custom range from the selector writes from/to and relabels the pill.
   await period.click();
+  await page.getByRole('button', { name: 'Custom dates' }).click();
   // The picker body also sits in the (hidden) mobile sheet, so scope to the visible one.
   await page
     .getByLabel('From', { exact: true })
@@ -123,7 +124,7 @@ test('the period selector, quick filters and dialog share one URL state', async 
     .getByLabel('To', { exact: true })
     .filter({ visible: true })
     .fill(`${now.getUTCFullYear()}-01-20`);
-  await page.getByRole('button', { name: 'Apply range' }).click();
+  await page.getByRole('button', { name: 'Apply dates' }).click();
   await expect(page).toHaveURL(new RegExp(`from=${now.getUTCFullYear()}-01-03`));
   await expect(page.getByRole('button', { name: /^Jan 3 – Jan 20, \d{4}$/ })).toBeVisible();
 

@@ -25,12 +25,15 @@ export const BottomSheet = ({
   open,
   onClose,
   title,
+  titleHidden = false,
   children,
   className,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** hides the title row until a keyboard reaches its Close button, for content with its own heading */
+  titleHidden?: boolean;
   children: React.ReactNode;
   className?: string;
 }): React.ReactElement => {
@@ -135,16 +138,18 @@ export const BottomSheet = ({
           >
             <span className="bg-line h-1.5 w-10 rounded-full" />
           </div>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-section">{title}</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="text-ink-muted hover:text-ink focus-visible:ring-iris -mr-3 flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <X size={18} />
-            </button>
+          <div className={titleHidden ? 'sr-only has-[:focus-visible]:not-sr-only' : undefined}>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-section">{title}</h2>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="text-ink-muted hover:text-ink focus-visible:ring-iris -mr-3 flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <X size={18} />
+              </button>
+            </div>
           </div>
           {children}
         </m.div>

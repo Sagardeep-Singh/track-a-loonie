@@ -135,9 +135,6 @@ const DashboardPage = async ({
   // "no new route" decision). The swap lives on new wrapper divs rather than
   // appended classes: `cn` is a plain join, so a `hidden` tacked onto an
   // existing className can lose to whatever display utility is already there.
-  // the year only when it isn't this one
-  const isThisYear = Math.floor(data.month / 100) === Math.floor(currentMonth / 100);
-
   const dayFocus = day !== undefined;
 
   return (
@@ -145,10 +142,9 @@ const DashboardPage = async ({
       <BudgetModeCookieSync mode={budgetSettings.mode} />
       <div className={dayFocus ? 'hidden lg:block' : undefined}>
         <ScreenHeader
-          title={
-            isThisYear ? hero.timing.name : `${hero.timing.name} ${Math.floor(data.month / 100)}`
+          periodSlot={
+            <PeriodPopover month={data.month} titleYear={Math.floor(currentMonth / 100)} />
           }
-          periodSlot={<PeriodPopover month={data.month} label="Change month" />}
           actions={
             // the empty state below has the same two buttons
             isEmpty && !needsSetup ? undefined : (

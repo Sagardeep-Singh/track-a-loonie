@@ -90,10 +90,12 @@ const pickRange = async (from: string, to: string): Promise<void> => {
     .filter({ visible: true })
     .first()
     .click();
+  const custom = page.getByRole('button', { name: 'Custom dates' });
+  if ((await custom.getAttribute('aria-expanded')) === 'false') await custom.click();
   await page.getByLabel('From', { exact: true }).filter({ visible: true }).fill(from);
   await page.getByLabel('To', { exact: true }).filter({ visible: true }).fill(to);
   const response = page.waitForResponse((r) => isPaginatedResponse(r.url()));
-  await page.getByRole('button', { name: 'Apply range' }).click();
+  await page.getByRole('button', { name: 'Apply dates' }).click();
   await response;
 };
 
