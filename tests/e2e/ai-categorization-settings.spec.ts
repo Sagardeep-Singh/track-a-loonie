@@ -31,7 +31,7 @@ test('first-time save shows the disclosure; accepting saves and masks the key', 
   await seedAccountAndCategories(page);
   await programProbe(page.request, apiKey, { status: 200 });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
 
   const dialog = disclosureDialog(page);
@@ -78,7 +78,7 @@ test('if recording disclosure acceptance fails after a successful save, the key 
     await route.continue();
   });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
 
   const dialog = disclosureDialog(page);
@@ -111,7 +111,7 @@ test('swapping to the second provider does not re-show the disclosure', async ({
   await programProbe(page.request, anthropicKey, { status: 200 });
   await programProbe(page.request, openaiKey, { status: 200 });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, anthropicKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
   await expect(page.getByText('Anthropic key saved and verified.')).toBeVisible();
@@ -130,7 +130,7 @@ test('a key the provider rejects is refused, not persisted', async ({ page }) =>
   await seedAccountAndCategories(page);
   await programProbe(page.request, apiKey, { status: 401 });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
 
@@ -151,7 +151,7 @@ test('a provider outage on save persists the key unverified, with an information
   await seedAccountAndCategories(page);
   await programProbe(page.request, apiKey, { status: 500 });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
 
@@ -170,7 +170,7 @@ test('removing the key takes the Suggest affordance away app-wide', async ({ pag
   await addTransactionThroughApi(page, accountId, { payee: `Suggestable ${Date.now()}` });
   await programProbe(page.request, apiKey, { status: 200 });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
   await expect(page.getByText('Anthropic key saved and verified.')).toBeVisible();
@@ -178,7 +178,7 @@ test('removing the key takes the Suggest affordance away app-wide', async ({ pag
   await page.goto('/categorize');
   await expect(page.getByRole('button', { name: 'Suggest with AI' }).first()).toBeEnabled();
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await page.getByRole('button', { name: 'Remove key' }).click();
   await expect(page.getByRole('button', { name: 'Remove key' })).toHaveCount(0);
 
@@ -194,7 +194,7 @@ test('the toggles gate on a configured key and persist independently', async ({ 
   await seedAccountAndCategories(page);
   await programProbe(page.request, apiKey, { status: 200 });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   const note = page.getByRole('switch', { name: 'Include the transaction note' });
   const amount = page.getByRole('switch', { name: 'Include the amount' });
 
@@ -259,7 +259,7 @@ test('the picker populates from the save response, and a pick survives a reload'
   await seedAccountAndCategories(page);
   await programModels(page.request, apiKey, CHAT_MODELS);
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
   await expect(page.getByText('Anthropic key saved and verified.')).toBeVisible();
@@ -289,7 +289,7 @@ test('non-chat OpenAI entries never reach the picker', async ({ page }) => {
     { id: 'gpt-4o-mini', created: 300 },
   ]);
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
   await saveKey(page, apiKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
@@ -307,7 +307,7 @@ test('a list we cannot load leaves the stored model visible but not changeable',
   await seedAccountAndCategories(page);
   await programModels(page.request, apiKey, CHAT_MODELS);
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
   await expect(modelSelect(page)).toHaveValue('gpt-newest');
@@ -335,7 +335,7 @@ test('a list that is empty from the very first probe renders a notice and no pic
   await seedAccountAndCategories(page);
   await programModels(page.request, apiKey, []);
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
   await expect(page.getByText('Anthropic key saved')).toBeVisible();
@@ -353,7 +353,7 @@ test('changing the model does not spin the key form or disable the toggles', asy
   await seedAccountAndCategories(page);
   await programModels(page.request, apiKey, CHAT_MODELS);
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
   await expect(modelSelect(page)).toHaveValue('gpt-newest');
@@ -399,7 +399,7 @@ test('saving another key rewrites the model selection rather than keeping a stal
     { id: 'gpt-second-key-b', created: 800 },
   ]);
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, anthropicKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
   await expect(modelSelect(page)).toHaveValue('gpt-newest');
@@ -425,7 +425,7 @@ test('a second Settings render shows the current list, not a cached copy', async
   await seedAccountAndCategories(page);
   await programModels(page.request, apiKey, CHAT_MODELS);
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
   await saveKey(page, apiKey);
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
   await expect(modelSelect(page)).toHaveValue('gpt-newest');
@@ -437,7 +437,7 @@ test('a second Settings render shows the current list, not a cached copy', async
     { id: 'gpt-list-b-two', created: 600 },
     { id: 'gpt-list-b-three', created: 500 },
   ]);
-  await page.goto('/settings');
+  await page.goto('/settings?tab=ai');
 
   await expect(modelSelect(page).locator('option')).toHaveCount(4);
   await expect(page.locator('#ai-model option[value="gpt-list-b-one"]')).toHaveCount(1);

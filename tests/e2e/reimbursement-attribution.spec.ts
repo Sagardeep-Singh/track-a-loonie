@@ -62,7 +62,7 @@ test('a reimbursable expense stays in full in its month unless the user picks th
   const payback = page.locator('.ledger-row').filter({ hasText: 'Payback' });
   await expect(payback.getByTestId('transaction-badge')).toHaveText(['Reimbursement']);
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
   const option = page.getByRole('button', { name: 'Expense month' });
   await option.click();
   await expect(option).toHaveAttribute('aria-pressed', 'true');
@@ -73,7 +73,7 @@ test('a reimbursable expense stays in full in its month unless the user picks th
   await expect(budgetCard(page)).toContainText('$90.00 spent of $400.00');
 
   // and back to the default
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
   await page.getByRole('button', { name: 'When received' }).click();
   await expect(page.getByRole('button', { name: 'When received' })).toHaveAttribute(
     'aria-pressed',

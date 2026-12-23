@@ -54,8 +54,13 @@ test('with billing off, nothing is gated and no plan card shows', async ({ page 
     password: PASSWORD,
   });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
   await expect(page.locator('main').getByRole('heading', { name: 'Preferences' })).toBeVisible();
+
+  await page.goto('/settings');
+  await expect(
+    page.locator('main').getByRole('heading', { name: 'Account', exact: true }),
+  ).toBeVisible();
   await expect(
     page.locator('main').getByRole('heading', { name: 'Plan', exact: true }),
   ).toHaveCount(0);
