@@ -32,6 +32,20 @@ export const getEntitlements = async (userId: string): Promise<Entitlements> => 
   return subscription ? readStoredEntitlements(subscription.plan.entitlements) : FREE_ENTITLEMENTS;
 };
 
+export type CurrentPlan = { name: string; isPaid: boolean };
+
+/** The plan to show the user; null when billing is off and there are no plans. */
+export const getCurrentPlan = async (userId: string): Promise<CurrentPlan | null> => {
+  if (!isBillingEnabled()) return null;
+  const subscription = await prisma.subscription.findFirst({
+    where: { userId, status: { in: ENTITLED_STATUSES } },
+    select: { plan: { select: { name: true } } },
+  });
+  return subscription
+    ? { name: subscription.plan.name, isPaid: true }
+    : { name: 'Free', isPaid: false };
+};
+
 const LIMIT_MESSAGES: Record<LimitKey, (limit: number) => string> = {
   accounts: (limit) =>
     `Your plan includes ${limit} accounts. Upgrade to Plus for unlimited accounts.`,

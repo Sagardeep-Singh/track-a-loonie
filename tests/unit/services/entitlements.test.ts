@@ -17,6 +17,7 @@ const {
   clampMonthToHistory,
   clampRangeToHistory,
   filterUsersWithFeature,
+  getCurrentPlan,
   getEntitlements,
   getHistoryFloor,
 } = await import('@/lib/services/entitlements');
@@ -55,6 +56,24 @@ describe('getEntitlements', () => {
   it("is the plan's entitlements with an entitled subscription", async () => {
     prismaMock.subscription.findFirst.mockResolvedValue(plusSubscription);
     expect(await getEntitlements('user-1')).toEqual(UNLIMITED_ENTITLEMENTS);
+  });
+});
+
+describe('getCurrentPlan', () => {
+  it('is null without touching the database when billing is off', async () => {
+    vi.stubEnv('STRIPE_SECRET_KEY', '');
+    expect(await getCurrentPlan('user-1')).toBeNull();
+    expect(prismaMock.subscription.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('is Free with no entitled subscription, else the plan by name', async () => {
+    expect(await getCurrentPlan('user-1')).toEqual({ name: 'Free', isPaid: false });
+    prismaMock.subscription.findFirst.mockResolvedValue({ plan: { name: 'Plus' } });
+    expect(await getCurrentPlan('user-1')).toEqual({ name: 'Plus', isPaid: true });
+    expect(prismaMock.subscription.findFirst).toHaveBeenLastCalledWith({
+      where: { userId: 'user-1', status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] } },
+      select: { plan: { select: { name: true } } },
+    });
   });
 });
 

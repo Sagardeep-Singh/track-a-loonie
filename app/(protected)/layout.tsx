@@ -9,7 +9,7 @@ import { listCategories } from '@/lib/services/categories';
 import { getNavCounts } from '@/lib/services/nav';
 import { getEmailVerificationStatus } from '@/lib/services/emailVerification';
 import { UnverifiedEmailBanner } from '@/components/nav/unverified-email-banner';
-import { getEntitlements, getHistoryFloorMonth } from '@/lib/services/entitlements';
+import { getCurrentPlan, getEntitlements, getHistoryFloorMonth } from '@/lib/services/entitlements';
 import { PlanProvider } from '@/components/billing/plan-provider';
 import { TimezoneCookieSync } from '@/components/nav/timezone-cookie-sync';
 
@@ -23,7 +23,7 @@ const ProtectedLayout = async ({
     redirect('/login');
   }
 
-  const [accounts, categories, counts, emailVerification, entitlements, historyFloorMonth] =
+  const [accounts, categories, counts, emailVerification, entitlements, historyFloorMonth, plan] =
     await Promise.all([
       listAccounts(session.user.id),
       listCategories(session.user.id),
@@ -31,10 +31,11 @@ const ProtectedLayout = async ({
       getEmailVerificationStatus(session.user.id),
       getEntitlements(session.user.id),
       getHistoryFloorMonth(session.user.id),
+      getCurrentPlan(session.user.id),
     ]);
 
   return (
-    <PlanProvider value={{ entitlements, historyFloorMonth }}>
+    <PlanProvider value={{ plan, entitlements, historyFloorMonth }}>
       <div className="bg-paper flex min-h-screen">
         <Sidebar accounts={accounts} counts={counts} />
         <main className="min-w-0 flex-1 px-5 pt-8.5 pb-[calc(60px+env(safe-area-inset-bottom)+24px)] lg:px-10 lg:pb-14">

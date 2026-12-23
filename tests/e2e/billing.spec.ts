@@ -60,6 +60,8 @@ test('with billing off, nothing is gated and no plan card shows', async ({ page 
     page.locator('main').getByRole('heading', { name: 'Plan', exact: true }),
   ).toHaveCount(0);
 
+  await expect(page.getByTestId('plan-badge')).toHaveCount(0);
+
   await page.goto('/trends');
   await expect(page.locator('main').getByText('Spending trends are part of Plus')).toHaveCount(0);
 

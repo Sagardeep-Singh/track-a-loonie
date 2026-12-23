@@ -397,6 +397,7 @@ card through the full subscribe, switch, cancel flow.
 - [x] `/upgrade` page with Embedded Checkout and `/upgrade/complete`
 - [x] Plan card in Settings, `UpgradePrompt`, gated form fields and picker months
 - [x] Cancel and resume in Settings, without the portal
+- [x] Plan badge in the sidebar and the phone's More menu
 - [ ] Point the marketing site's "Upgrade to Plus" button at `/upgrade` (outside this repo)
 - [x] Unit tests and e2e spec
 - [x] README: Stripe setup steps (products, metadata keys, webhook endpoint, portal config)
