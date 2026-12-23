@@ -55,8 +55,8 @@ test('?day= turns the Day panel into the whole screen below lg', async ({ page }
 
   // The Overview body (header, hero ring, by-day chart) collapses away.
   await expect(overviewTitle(page)).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'By day' })).toBeHidden();
-  await expect(page.getByTestId('day-panel-desktop')).toBeHidden();
+  await expect(page.getByRole('main').getByRole('heading', { name: 'By day' })).toBeHidden();
+  await expect(page.getByRole('main').getByTestId('day-panel-desktop')).toBeHidden();
 });
 
 test('the Overview stays intact when no ?day= is present', async ({ page }) => {
@@ -148,7 +148,7 @@ test('at desktop width the current month keeps the by-day chart and side panel',
 
   await page.goto('/dashboard?day=12');
   await expect(overviewTitle(page)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'By day' })).toBeVisible();
-  await expect(page.getByTestId('day-panel-desktop')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { name: 'By day' })).toBeVisible();
+  await expect(page.getByRole('main').getByTestId('day-panel-desktop')).toBeVisible();
   await expect(page.getByTestId('day-panel-mobile')).toBeHidden();
 });

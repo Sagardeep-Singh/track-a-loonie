@@ -152,12 +152,15 @@ const DashboardPage = async ({
           }
           periodSlot={<PeriodPopover month={data.month} label="Change month" />}
           actions={
-            <div className="hidden gap-2 lg:flex">
-              <ButtonLink href="/import" variant="secondary">
-                Import CSV
-              </ButtonLink>
-              <AddTransactionLink />
-            </div>
+            // the empty state below has the same two buttons
+            isEmpty && !needsSetup ? undefined : (
+              <div className="hidden gap-2 lg:flex">
+                <ButtonLink href="/import" variant="secondary">
+                  Import CSV
+                </ButtonLink>
+                <AddTransactionLink />
+              </div>
+            )
           }
         />
 

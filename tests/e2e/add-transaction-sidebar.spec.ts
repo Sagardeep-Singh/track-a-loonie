@@ -38,7 +38,8 @@ test('global "Log a transaction" opens a right-side drawer, not a centered dialo
 
   await expect(drawer).toBeHidden();
   await expect(page).not.toHaveURL(/overlay=add/);
-  await expect(page.getByText(payee)).toBeVisible();
+  // listed under today, and under "need a category"
+  await expect(page.getByText(payee).first()).toBeVisible();
 });
 
 test('Escape closes the global add-transaction drawer without creating a transaction', async ({
