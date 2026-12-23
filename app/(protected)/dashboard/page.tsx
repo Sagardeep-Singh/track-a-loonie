@@ -18,6 +18,8 @@ import { getByDayBars } from '@/lib/dashboard/day-bars';
 import { Section } from '@/components/ui/section';
 import { cn } from '@/lib/cn';
 import { getStoredPeriod } from '@/lib/period-cookie';
+import { getViewerTimeZone } from '@/lib/timezone-cookie';
+import { currentMonthNumber } from '@/lib/format';
 import { getBudgetSettings, getZbbOverview } from '@/lib/services/zeroBased';
 import {
   ZbbAllocationCard,
@@ -33,11 +35,6 @@ import { formatMoney } from '@/lib/format';
 
 const RANGE_MONTH = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' });
 
-const currentMonthNum = (): number => {
-  const now = new Date();
-  return now.getUTCFullYear() * 100 + (now.getUTCMonth() + 1);
-};
-
 const DashboardPage = async ({
   searchParams,
 }: {
@@ -46,14 +43,15 @@ const DashboardPage = async ({
   const { day, month } = await searchParams;
   const session = await getServerAuthSession();
   const userId = session!.user.id;
+  const timeZone = await getViewerTimeZone();
+  const currentMonth = currentMonthNumber(timeZone);
   // No month in the URL: open on the period last picked on any screen.
-  const storedMonth = month
-    ? undefined
-    : selectionMonth(await getStoredPeriod(), currentMonthNum());
+  const storedMonth = month ? undefined : selectionMonth(await getStoredPeriod(), currentMonth);
   const [data, budgetSettings, setup] = await Promise.all([
     getOverviewData(userId, {
       day: day ? Number(day) : undefined,
       month: month ? Number(month) : storedMonth,
+      timeZone,
     }),
     getBudgetSettings(userId),
     getSetupStatus(userId),
@@ -65,7 +63,7 @@ const DashboardPage = async ({
     budgetSettings.mode === 'ZERO_BASED' &&
     budgetSettings.zbbStartMonth !== null &&
     data.month >= budgetSettings.zbbStartMonth
-      ? await getZbbOverview(userId, data.month)
+      ? await getZbbOverview(userId, data.month, timeZone)
       : null;
   const monthShort = RANGE_MONTH.format(
     new Date(Date.UTC(Math.floor(data.month / 100), (data.month % 100) - 1, 1)),
@@ -138,7 +136,7 @@ const DashboardPage = async ({
   // appended classes: `cn` is a plain join, so a `hidden` tacked onto an
   // existing className can lose to whatever display utility is already there.
   // the year only when it isn't this one
-  const isThisYear = Math.floor(data.month / 100) === new Date().getUTCFullYear();
+  const isThisYear = Math.floor(data.month / 100) === Math.floor(currentMonth / 100);
 
   const dayFocus = day !== undefined;
 

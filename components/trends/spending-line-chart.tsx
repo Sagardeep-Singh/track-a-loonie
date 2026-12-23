@@ -1,14 +1,21 @@
 import { LineChart } from '@/components/ui/line-chart';
-import { currentMonthNumber, formatMoney } from '@/lib/format';
+import { formatMoney } from '@/lib/format';
 import type { TrendsMonth } from '@/lib/services/trends';
 
 /**
  * Income and spending across the selected range on one dollar scale, in the
  * same In/Out colors Overview uses.
  */
-export const SpendingLineChart = ({ months }: { months: TrendsMonth[] }): React.ReactElement => {
+export const SpendingLineChart = ({
+  months,
+  currentMonth,
+}: {
+  months: TrendsMonth[];
+  /** the viewer's current YYYYMM, resolved on the server */
+  currentMonth: number;
+}): React.ReactElement => {
   const isEmpty = months.every((m) => m.income === 0 && m.expense === 0);
-  const partial = months.find((m) => m.month === currentMonthNumber());
+  const partial = months.find((m) => m.month === currentMonth);
 
   return (
     <div>

@@ -42,14 +42,19 @@ const STATUS_LABEL: Record<BudgetStatus, string> = {
   over: 'Over budget',
 };
 
-const paceText = (limit: number, spent: number, month: number): string => {
-  const now = new Date();
-  const currentMonth = now.getUTCFullYear() * 100 + (now.getUTCMonth() + 1);
+/** `today` is the viewer's date, resolved on the server (see `todayIn`) so
+ * SSR and hydration agree */
+const paceText = (
+  limit: number,
+  spent: number,
+  month: number,
+  today: { month: number; day: number },
+): string => {
   const total = daysInMonth(month);
-  const elapsed = month === currentMonth ? now.getUTCDate() : month > currentMonth ? 0 : total;
+  const elapsed = month === today.month ? today.day : month > today.month ? 0 : total;
   const remaining = Math.max(total - elapsed, 0);
   const days = `${remaining} ${remaining === 1 ? 'day' : 'days'}`;
-  if (remaining === 0) return month === currentMonth ? 'Last day of the month' : 'Month finished';
+  if (remaining === 0) return month === today.month ? 'Last day of the month' : 'Month finished';
   return spent >= limit
     ? `${days} left in the month`
     : `${formatMoney((limit - spent) / remaining)} a day for ${days}`;
@@ -60,10 +65,12 @@ export const BudgetsView = ({
   categories,
   month,
   uncategorized,
+  today,
 }: {
   initialBudgets: FrontendBudget[];
   categories: FrontendCategory[];
   month: number;
+  today: { month: number; day: number };
   uncategorized: UncategorizedMonthSummary;
 }): React.ReactElement => {
   const router = useRouter();
@@ -295,7 +302,7 @@ export const BudgetsView = ({
                       ) : (
                         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3">
                           <span className="text-ink-muted min-w-0 text-xs">
-                            {paceText(limit, spent, month)}
+                            {paceText(limit, spent, month, today)}
                           </span>
                           <span className="relative z-10 -mr-2 ml-auto flex shrink-0">
                             <RowAction icon={Pencil} onClick={() => startEdit(budget)}>

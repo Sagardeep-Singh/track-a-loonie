@@ -7,6 +7,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
+import { currentMonthNumber } from '@/lib/format';
 import { choiceClass } from '@/lib/ui/choice';
 import {
   parseDateParam,
@@ -22,9 +23,10 @@ const MONTH_SHORT = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: '
 const monthShort = (monthIndex: number): string =>
   MONTH_SHORT.format(new Date(Date.UTC(2000, monthIndex, 1)));
 
-const currentMonth = (): number => {
+/** the viewer's own month, so only read in an event handler: the server's clock can differ */
+const viewerMonth = (): number => {
   const now = new Date();
-  return now.getUTCFullYear() * 100 + (now.getUTCMonth() + 1);
+  return now.getFullYear() * 100 + (now.getMonth() + 1);
 };
 
 const shiftMonth = (month: number, delta: number): number => {
@@ -200,7 +202,7 @@ export const PeriodSelector = ({
 }): React.ReactElement => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const now = currentMonth();
+  const [now, setNow] = useState(() => currentMonthNumber());
   const anchorMonth =
     selection.kind === 'month'
       ? selection.month
@@ -214,7 +216,9 @@ export const PeriodSelector = ({
   const [customDraft, setCustomDraft] = useState({ from: '', to: '' });
 
   const openPicker = (): void => {
-    setViewYear(year);
+    const viewerNow = viewerMonth();
+    setNow(viewerNow);
+    setViewYear(selection.kind === 'all' ? Math.floor(viewerNow / 100) : year);
     const range = rangeFromSelection(selection);
     setCustomDraft({ from: range.from ?? '', to: range.to ?? '' });
     setOpen(true);

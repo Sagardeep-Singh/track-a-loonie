@@ -1,4 +1,4 @@
-import { daysInMonth as daysInMonthOf, monthRange } from '@/lib/date';
+import { daysInMonth as daysInMonthOf, monthRange, todayIn } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { listBudgets } from '@/lib/services/budgets';
 import { getCategorizeQueue, type CategorizeQueueRow } from '@/lib/services/categorize';
@@ -104,11 +104,6 @@ const TRIAGE_ROWS = 3;
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long' });
 
-const currentMonth = (): number => {
-  const now = new Date();
-  return now.getUTCFullYear() * 100 + (now.getUTCMonth() + 1);
-};
-
 const WEEKDAY_FORMATTER = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' });
 const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
@@ -118,14 +113,15 @@ const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
 
 export const getOverviewData = async (
   userId: string,
-  options: { month?: number; day?: number } = {},
+  /** `timeZone` is the viewer's, so "this month" and "today" follow their clock */
+  options: { month?: number; day?: number; timeZone?: string } = {},
 ): Promise<OverviewData> => {
-  const month = options.month ?? currentMonth();
+  const today = todayIn(options.timeZone ?? 'UTC');
+  const month = options.month ?? today.month;
   const { start, end } = monthRange(month);
   const daysInMonth = daysInMonthOf(month);
-  const isCurrentMonth = month === currentMonth();
-  const now = new Date();
-  const todayOfMonth = isCurrentMonth ? now.getUTCDate() : daysInMonth;
+  const isCurrentMonth = month === today.month;
+  const todayOfMonth = isCurrentMonth ? today.day : daysInMonth;
 
   // By default a reimbursement is income in the month it arrives and the
   // expense stays in full in its own month; with the expense-month setting
@@ -263,8 +259,7 @@ export const getOverviewData = async (
     fraction: expense > 0 ? s.amount / expense : 0,
   }));
 
-  const thisMonth = currentMonth();
-  const phase = month < thisMonth ? 'past' : month > thisMonth ? 'future' : 'current';
+  const phase = month < today.month ? 'past' : month > today.month ? 'future' : 'current';
   const timing: MonthTiming = {
     name: MONTH_FORMATTER.format(start),
     phase,
@@ -309,7 +304,9 @@ export const getOverviewData = async (
 
   let cycleCard: OverviewCycleCard | null = null;
   if (cardAccount && cardAccount.statementDay) {
-    const period = getStatementPeriod(cardAccount.statementDay, now);
+    const { start: thisMonthStart } = monthRange(today.month);
+    const todayDate = new Date(thisMonthStart.getTime() + (today.day - 1) * 86_400_000);
+    const period = getStatementPeriod(cardAccount.statementDay, todayDate);
     const cycleTransactions = await prisma.transaction.findMany({
       where: { accountId: cardAccount.id, date: { gte: period.start, lt: period.end } },
     });
