@@ -44,7 +44,6 @@ const baseTx = {
   date: new Date('2026-03-16'),
   payee: 'Card payment',
   note: null,
-  isPayment: true,
   importBatchId: null,
   isTransfer: false,
   transferMatchId: null,
@@ -65,7 +64,6 @@ const baseExisting = {
   amount: 50,
   type: 'INCOME' as const,
   isTransfer: false,
-  isPayment: false,
   isReimbursable: false,
   reimbursementExpectedAmount: null as number | null,
   reimbursementCompletedAt: null as Date | null,
@@ -140,159 +138,7 @@ describe('listTransactions import batch mapping', () => {
   });
 });
 
-describe('createTransaction isPayment', () => {
-  it('persists isPayment when flagged as a card payment', async () => {
-    prismaMock.transaction.create.mockResolvedValue(baseTx);
-
-    const result = await createTransaction('user-1', {
-      accountId: 'acc-1',
-      amount: 50,
-      type: 'INCOME',
-      date: new Date('2026-03-16'),
-      payee: 'Card payment',
-      isPayment: true,
-      isTransfer: false,
-      isReimbursable: false,
-    });
-
-    expect(prismaMock.transaction.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ isPayment: true }) }),
-    );
-    expect(result.isPayment).toBe(true);
-  });
-
-  it('defaults isPayment to false for ordinary transactions', async () => {
-    prismaMock.transaction.create.mockResolvedValue({ ...baseTx, isPayment: false });
-
-    await createTransaction('user-1', {
-      accountId: 'acc-1',
-      amount: 12,
-      type: 'EXPENSE',
-      date: new Date('2026-03-16'),
-      isPayment: false,
-      isTransfer: false,
-      isReimbursable: false,
-    });
-
-    expect(prismaMock.transaction.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ isPayment: false }) }),
-    );
-  });
-
-  const paymentInput = {
-    accountId: 'acc-1',
-    amount: 50,
-    type: 'INCOME' as const,
-    date: new Date('2026-03-16'),
-    isPayment: true,
-    isTransfer: false,
-    isReimbursable: false,
-  };
-
-  it('accepts a payment on a line of credit', async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: 'acc-1', type: 'LINE_OF_CREDIT' });
-    prismaMock.transaction.create.mockResolvedValue(baseTx);
-
-    await createTransaction('user-1', paymentInput);
-
-    expect(prismaMock.transaction.create).toHaveBeenCalled();
-  });
-
-  it('rejects a payment on a non-liability account', async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: 'acc-1', type: 'CHECKING' });
-
-    await expect(createTransaction('user-1', paymentInput)).rejects.toThrow(
-      'Only a credit card or line of credit can receive a card payment',
-    );
-    expect(prismaMock.transaction.create).not.toHaveBeenCalled();
-  });
-
-  it('rejects a payment on an expense', async () => {
-    await expect(createTransaction('user-1', { ...paymentInput, type: 'EXPENSE' })).rejects.toThrow(
-      'Only income can be marked as a card payment',
-    );
-    expect(prismaMock.transaction.create).not.toHaveBeenCalled();
-  });
-});
-
-describe('updateTransaction isPayment', () => {
-  it('passes isPayment through on update', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting });
-    prismaMock.transaction.update.mockResolvedValue(baseTx);
-
-    await updateTransaction('user-1', 'tx-1', { isPayment: true });
-
-    expect(prismaMock.transaction.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ isPayment: true }) }),
-    );
-  });
-
-  it('checks the new account when a payment is moved to another account', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, isPayment: true });
-    prismaMock.account.findFirst.mockImplementation(({ where }: { where: { id: string } }) =>
-      Promise.resolve(
-        where.id === 'acc-2'
-          ? { id: 'acc-2', type: 'SAVINGS' }
-          : { id: where.id, type: 'CREDIT_CARD' },
-      ),
-    );
-
-    await expect(updateTransaction('user-1', 'tx-1', { accountId: 'acc-2' })).rejects.toThrow(
-      'Only a credit card or line of credit can receive a card payment',
-    );
-    expect(prismaMock.transaction.update).not.toHaveBeenCalled();
-  });
-
-  it('rejects turning an existing payment into an expense', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, isPayment: true });
-
-    await expect(updateTransaction('user-1', 'tx-1', { type: 'EXPENSE' })).rejects.toThrow(
-      'Only income can be marked as a card payment',
-    );
-  });
-
-  it('allows the same edit once isPayment is cleared with it', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, isPayment: true });
-    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, isPayment: false });
-
-    await updateTransaction('user-1', 'tx-1', { type: 'EXPENSE', isPayment: false });
-
-    expect(prismaMock.transaction.update).toHaveBeenCalled();
-  });
-
-  it('skips the account lookup for an edit that leaves isPayment off', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting });
-    prismaMock.transaction.update.mockResolvedValue(baseTx);
-
-    await updateTransaction('user-1', 'tx-1', { payee: 'Coffee' });
-
-    expect(prismaMock.account.findFirst).not.toHaveBeenCalled();
-  });
-});
-
 describe('updateTransaction isTransfer', () => {
-  it('rejects marking a card payment as a transfer', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, isPayment: true });
-
-    await expect(updateTransaction('user-1', 'tx-1', { isTransfer: true })).rejects.toThrow(
-      'A card payment cannot also be a transfer',
-    );
-    expect(prismaMock.transaction.update).not.toHaveBeenCalled();
-  });
-
-  it('allows swapping a card payment for a transfer in one update', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, isPayment: true });
-    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, isTransfer: true });
-
-    await updateTransaction('user-1', 'tx-1', { isTransfer: true, isPayment: false });
-
-    expect(prismaMock.transaction.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ isTransfer: true, isPayment: false }),
-      }),
-    );
-  });
-
   it('clears the correlation id when a transfer is un-marked', async () => {
     prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, isTransfer: true });
     prismaMock.transaction.update.mockResolvedValue({ ...baseTx, isTransfer: false });
@@ -449,18 +295,6 @@ describe('updateTransaction reimbursement blocking rules', () => {
     ).rejects.toThrow(ServiceValidationError);
   });
 
-  it('4: blocks setting isReimbursable true together with isPayment true', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, type: 'EXPENSE' });
-
-    await expect(
-      updateTransaction('user-1', 'tx-1', {
-        isReimbursable: true,
-        reimbursementExpectedAmount: 10,
-        isPayment: true,
-      }),
-    ).rejects.toThrow(ServiceValidationError);
-  });
-
   it('5: blocks marking an income-side-linked row as a transfer', async () => {
     prismaMock.transaction.findFirst.mockResolvedValue({
       ...baseExisting,
@@ -469,18 +303,6 @@ describe('updateTransaction reimbursement blocking rules', () => {
     });
 
     await expect(updateTransaction('user-1', 'tx-1', { isTransfer: true })).rejects.toThrow(
-      ReimbursementConflictError,
-    );
-  });
-
-  it('5b: blocks marking an income-side-linked row as a card payment', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({
-      ...baseExisting,
-      type: 'INCOME',
-      reimbursementIncomeLinks: [{ amount: 10 }],
-    });
-
-    await expect(updateTransaction('user-1', 'tx-1', { isPayment: true })).rejects.toThrow(
       ReimbursementConflictError,
     );
   });
@@ -753,7 +575,6 @@ describe('transaction spreading', () => {
   const spreadExpenseTx = {
     ...baseTx,
     type: 'EXPENSE' as const,
-    isPayment: false,
     amount: 3600,
     date: new Date('2026-06-15'),
     spreadStartMonth: 202601,
@@ -776,7 +597,6 @@ describe('transaction spreading', () => {
       amount: 3600,
       type: 'EXPENSE',
       date: new Date('2026-06-15'),
-      isPayment: false,
       isTransfer: false,
       isReimbursable: false,
       spreadStartMonth: 202601,
@@ -803,7 +623,6 @@ describe('transaction spreading', () => {
       amount: 12,
       type: 'EXPENSE',
       date: new Date('2026-03-16'),
-      isPayment: false,
       isTransfer: false,
       isReimbursable: false,
     });
@@ -929,7 +748,6 @@ describe('balance-tracked accounts', () => {
         amount: 100,
         type: 'INCOME',
         date: new Date('2026-03-16'),
-        isPayment: false,
         isTransfer: false,
         isReimbursable: false,
       }),
@@ -938,7 +756,7 @@ describe('balance-tracked accounts', () => {
   });
 
   it('refuses to move a transaction onto a balance-tracked account', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, isPayment: false });
+    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting });
     prismaMock.account.findFirst.mockImplementation(({ where }: { where: { id: string } }) =>
       Promise.resolve({ id: where.id, type: 'TFSA', tracksBalance: where.id === 'acc-2' }),
     );
@@ -951,12 +769,11 @@ describe('balance-tracked accounts', () => {
 });
 
 describe('updateTransaction partial edits keep stored flags', () => {
-  it('a categoryId-only PATCH leaves the reimbursable, transfer and payment flags alone', async () => {
+  it('a categoryId-only PATCH leaves the reimbursable and transfer flags alone', async () => {
     const { updateTransactionSchema } = await import('@/lib/validators/transactions');
     prismaMock.transaction.findFirst.mockResolvedValue({
       ...baseExisting,
       type: 'EXPENSE',
-      isPayment: false,
       isReimbursable: true,
       reimbursementExpectedAmount: 20,
       reimbursementExpenseLinks: [{ amount: 10 }],
@@ -970,7 +787,6 @@ describe('updateTransaction partial edits keep stored flags', () => {
     const data = prismaMock.transaction.update.mock.calls[0][0].data;
     expect(data.isReimbursable).toBeUndefined();
     expect(data.isTransfer).toBeUndefined();
-    expect(data.isPayment).toBeUndefined();
     expect(data.reimbursementExpectedAmount).toBeUndefined();
   });
 
@@ -979,7 +795,6 @@ describe('updateTransaction partial edits keep stored flags', () => {
     prismaMock.transaction.findFirst.mockResolvedValue({
       ...baseExisting,
       type: 'EXPENSE',
-      isPayment: false,
       isReimbursable: true,
       reimbursementExpectedAmount: 20,
       reimbursementExpenseLinks: [{ amount: 10 }],
@@ -994,7 +809,6 @@ describe('updateTransaction partial edits keep stored flags', () => {
     prismaMock.transaction.findFirst.mockResolvedValue({
       ...baseExisting,
       type: 'EXPENSE',
-      isPayment: false,
       amount: 50,
     });
 

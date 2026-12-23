@@ -193,10 +193,6 @@ model Transaction {
   payee         String?
   note          String?
   importBatchId String?
-  /// marks an INCOME transaction on a credit card account as a payment toward
-  /// the previous statement's balance, so it's excluded from the current
-  /// statement period's credit/debit/net totals
-  isPayment     Boolean         @default(false)
   /// marks one leg of a transfer between two of the user's own accounts (e.g.
   /// the checking-side EXPENSE and the card-side INCOME of a card payment), so
   /// neither leg is counted as real income or spending in any aggregate
@@ -205,7 +201,7 @@ model Transaction {
   /// a foreign key — it exists for display, debugging, and future unlinking
   transferMatchId String?
   /// marks an EXPENSE the user expects to be paid back for (work expense, split
-  /// bill). Mutually exclusive with isTransfer/isPayment. Invariant:
+  /// bill). Mutually exclusive with isTransfer. Invariant:
   /// isReimbursable === true <=> reimbursementExpectedAmount !== null
   isReimbursable  Boolean         @default(false)
   /// how much of this expense is expected back; <= amount. equal = fully
@@ -219,7 +215,7 @@ model Transaction {
   /// spread over for reporting. Invariant: all three spread* columns are set
   /// together or all null. Only budgets/overview/trends read them; the ledger,
   /// balances and the Transactions page keep using amount/date as-is.
-  /// Mutually exclusive with isTransfer/isPayment/isReimbursable.
+  /// Mutually exclusive with isTransfer/isReimbursable.
   spreadStartMonth Int?
   /// number of months (2-24) the amount is split evenly across, remainder
   /// cents going to the earliest months. null when not spread

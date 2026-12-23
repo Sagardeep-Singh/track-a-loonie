@@ -11,14 +11,13 @@ import { parseTransactionFilters } from '@/lib/transactions/transaction-filters'
 const paramsOf = (href: string): URLSearchParams => new URL(href, 'http://x').searchParams;
 
 describe('overview drill-down hrefs', () => {
-  it('scopes income to the month without transfers or card payments', () => {
+  it('scopes income to the month without transfers', () => {
     const filters = parseTransactionFilters(paramsOf(overviewIncomeHref(202602)));
     expect(filters).toMatchObject({
       from: '2026-02-01',
       to: '2026-02-28',
       type: 'INCOME',
       hideTransfers: true,
-      hidePayments: true,
     });
   });
 
@@ -29,7 +28,6 @@ describe('overview drill-down hrefs', () => {
       to: '2026-03-31',
       type: 'EXPENSE',
       hideTransfers: true,
-      hidePayments: false,
     });
   });
 
@@ -37,7 +35,6 @@ describe('overview drill-down hrefs', () => {
     const filters = parseTransactionFilters(paramsOf(overviewNetHref(202603)));
     expect(filters.type).toBeNull();
     expect(filters.hideTransfers).toBe(true);
-    expect(filters.hidePayments).toBe(true);
   });
 
   it('filters to the given categories', () => {

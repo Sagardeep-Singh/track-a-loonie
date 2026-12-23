@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/field';
 import { InfoPopover } from '@/components/ui/info-popover';
 import { MoneyInput } from '@/components/ui/money-input';
+import { Switch } from '@/components/ui/switch';
 import { ReimbursementPanel } from '@/components/transactions/reimbursement-panel';
 import { useTransactionForm } from '@/lib/transactions/use-transaction-form';
 import { spreadPreview } from '@/lib/transactions/spread-preview';
@@ -37,11 +38,8 @@ export const TransactionForm = ({
     setType,
     accountId,
     setAccountId,
-    isPayment,
-    setIsPayment,
     isTransfer,
     setIsTransfer,
-    canBePayment,
     isReimbursable,
     setIsReimbursable,
     reimbursementExpectedAmount,
@@ -201,51 +199,25 @@ export const TransactionForm = ({
           </Select>
         </div>
       </div>
-      {canBePayment && (
-        <div className="flex items-center gap-1.5">
-          <label className="text-ink flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={isPayment}
-              onChange={(e) => setIsPayment(e.target.checked)}
-              className="accent-iris h-4 w-4"
-            />
-            Card payment
-          </label>
-          <InfoPopover label="About card payments">
-            A payment toward the card&apos;s balance. It&apos;s excluded from the statement total
-            and can&apos;t also be a transfer.
-          </InfoPopover>
-        </div>
-      )}
       <div className="flex items-center gap-1.5">
-        <label className="text-ink flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isTransfer}
-            onChange={(e) => setIsTransfer(e.target.checked)}
-            className="accent-iris h-4 w-4"
-          />
+        <Switch checked={isTransfer} onCheckedChange={setIsTransfer}>
           Transfer
-        </label>
+        </Switch>
         <InfoPopover label="About transfers">
-          Money moved between your own accounts. It&apos;s excluded from income and spending
-          {canBePayment && <> and can&apos;t also be a card payment</>}.
+          Money moved between your own accounts, like paying a credit card. It&apos;s excluded from
+          income and spending.
         </InfoPopover>
       </div>
       {canBeReimbursable && (
         <div>
           <div className="flex items-center gap-1.5">
-            <label className="text-ink flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={isReimbursable}
-                disabled={hasReimbursementLinks || isSpread}
-                onChange={(e) => toggleReimbursable(e.target.checked)}
-                className="accent-iris h-4 w-4"
-              />
+            <Switch
+              checked={isReimbursable}
+              disabled={hasReimbursementLinks || isSpread}
+              onCheckedChange={toggleReimbursable}
+            >
               Reimbursable
-            </label>
+            </Switch>
             <InfoPopover label="About reimbursable expenses">
               This expense will be paid back to you. Income you link to it as repayment isn&apos;t
               counted as income.
@@ -291,17 +263,10 @@ export const TransactionForm = ({
       )}
       {canBeSpread && (
         <div>
-          <label className="text-ink flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={isSpread}
-              disabled={isReimbursable}
-              onChange={(e) => toggleSpread(e.target.checked)}
-              className="accent-iris h-4 w-4"
-            />
+          <Switch checked={isSpread} disabled={isReimbursable} onCheckedChange={toggleSpread}>
             Spread this cost over several months
             <span className="text-ink-muted text-xs">(budgets and reports only)</span>
-          </label>
+          </Switch>
           {isReimbursable && (
             <p className="text-ink-muted mt-1 pl-6 text-xs">
               A reimbursable expense can&apos;t also be spread.

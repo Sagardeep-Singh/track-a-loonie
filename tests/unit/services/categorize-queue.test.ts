@@ -77,7 +77,6 @@ describe('getCategorizeQueue', () => {
           categoryId: null,
           skippedAt: null,
           isTransfer: false,
-          isPayment: false,
         },
       }),
     );
@@ -147,7 +146,7 @@ describe('getCategorizeQueue', () => {
 });
 
 describe('getCategorizeQueueStats', () => {
-  it('excludes transfers and card payments from the counted population', async () => {
+  it('excludes transfers from the counted population', async () => {
     prismaMock.categoryRule.findMany.mockResolvedValue([]);
     prismaMock.transaction.findMany.mockResolvedValue([]);
 
@@ -160,7 +159,6 @@ describe('getCategorizeQueueStats', () => {
           categoryId: null,
           skippedAt: null,
           isTransfer: false,
-          isPayment: false,
         },
       }),
     );

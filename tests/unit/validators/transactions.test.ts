@@ -38,27 +38,6 @@ describe('createTransactionSchema reimbursement rules', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects isPayment combined with isTransfer', () => {
-    const result = createTransactionSchema.safeParse({
-      ...base,
-      type: 'INCOME',
-      isPayment: true,
-      isTransfer: true,
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toBe('A card payment cannot also be a transfer');
-  });
-
-  it('rejects isReimbursable combined with isPayment', () => {
-    const result = createTransactionSchema.safeParse({
-      ...base,
-      isReimbursable: true,
-      reimbursementExpectedAmount: 5,
-      isPayment: true,
-    });
-    expect(result.success).toBe(false);
-  });
-
   it('rejects isReimbursable without an expected amount', () => {
     const result = createTransactionSchema.safeParse({ ...base, isReimbursable: true });
     expect(result.success).toBe(false);
@@ -137,7 +116,6 @@ describe('updateTransactionSchema stays fully partial', () => {
       expect(result.data).toEqual({ categoryId: 'cat-1' });
       expect(result.data.isReimbursable).toBeUndefined();
       expect(result.data.isTransfer).toBeUndefined();
-      expect(result.data.isPayment).toBeUndefined();
     }
   });
 
@@ -172,16 +150,6 @@ describe('updateTransactionSchema stays fully partial', () => {
     const result = updateTransactionSchema.safeParse({ isTransfer: true, isReimbursable: true });
     expect(result.success).toBe(false);
   });
-
-  it('allows isPayment alone, since the isReimbursable conflict needs the DB row', () => {
-    const result = updateTransactionSchema.safeParse({ isPayment: true });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects isPayment + isTransfer together on a partial update', () => {
-    const result = updateTransactionSchema.safeParse({ isPayment: true, isTransfer: true });
-    expect(result.success).toBe(false);
-  });
 });
 
 describe('transactionsPageQuerySchema', () => {
@@ -198,7 +166,6 @@ describe('transactionsPageQuerySchema', () => {
       categoryIds: [],
       payee: '',
       hideTransfers: false,
-      hidePayments: false,
       uncategorizedOnly: false,
       pendingReimbursementsOnly: false,
       mobileSearch: '',
@@ -273,13 +240,10 @@ describe('transaction spread rules', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects spread combined with a transfer, a card payment or reimbursable', () => {
+  it('rejects spread combined with a transfer or reimbursable', () => {
     expect(
       createTransactionSchema.safeParse({ ...base, ...spread, isTransfer: true }).success,
     ).toBe(false);
-    expect(createTransactionSchema.safeParse({ ...base, ...spread, isPayment: true }).success).toBe(
-      false,
-    );
     expect(
       createTransactionSchema.safeParse({
         ...base,

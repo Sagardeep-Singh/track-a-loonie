@@ -1,4 +1,3 @@
-import { isLiabilityAccountType } from '@/lib/account-types';
 import { monthOfDate, monthsBetween } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import {
@@ -30,7 +29,6 @@ export type FrontendTransaction = {
   date: string;
   payee: string | null;
   note: string | null;
-  isPayment: boolean;
   importBatchId: string | null;
   /** null when the transaction was entered manually rather than imported */
   importBatchFilename: string | null;
@@ -61,7 +59,6 @@ export const toFrontend = (tx: {
   date: Date;
   payee: string | null;
   note: string | null;
-  isPayment: boolean;
   importBatchId: string | null;
   isTransfer: boolean;
   transferMatchId: string | null;
@@ -102,7 +99,6 @@ export const toFrontend = (tx: {
     date: tx.date.toISOString(),
     payee: tx.payee,
     note: tx.note,
-    isPayment: tx.isPayment,
     importBatchId: tx.importBatchId,
     importBatchFilename: tx.importBatch?.filename ?? null,
     isTransfer: tx.isTransfer,
@@ -192,36 +188,11 @@ const assertOwnedRefs = async (
   }
 };
 
-/** A card payment settles a liability's previous statement, so only INCOME on
- * a liability account (credit card, line of credit) can carry `isPayment`. The
- * form already hides the checkbox elsewhere; this keeps API callers honest. */
-const assertPaymentAllowed = async (
-  userId: string,
-  accountId: string,
-  type: string,
-): Promise<void> => {
-  if (type !== 'INCOME') {
-    throw new ServiceValidationError('Only income can be marked as a card payment');
-  }
-  const account = await prisma.account.findFirst({
-    where: { id: accountId, userId },
-    select: { type: true },
-  });
-  if (!isLiabilityAccountType(account?.type)) {
-    throw new ServiceValidationError(
-      'Only a credit card or line of credit can receive a card payment',
-    );
-  }
-};
-
 export const createTransaction = async (
   userId: string,
   input: CreateTransactionInput,
 ): Promise<FrontendTransaction> => {
   await assertOwnedRefs(userId, input.accountId, input.categoryId);
-  if (input.isPayment) {
-    await assertPaymentAllowed(userId, input.accountId, input.type);
-  }
 
   const transaction = await prisma.transaction.create({
     data: {
@@ -233,7 +204,6 @@ export const createTransaction = async (
       date: input.date,
       payee: input.payee,
       note: input.note,
-      isPayment: input.isPayment,
       isTransfer: input.isTransfer,
       isReimbursable: input.isReimbursable,
       reimbursementExpectedAmount: input.isReimbursable ? input.reimbursementExpectedAmount : null,
@@ -268,7 +238,6 @@ export const updateTransaction = async (
   }
 
   const resultingIsTransfer = input.isTransfer ?? existing.isTransfer;
-  const resultingIsPayment = input.isPayment ?? existing.isPayment;
   const resultingIsReimbursable = input.isReimbursable ?? existing.isReimbursable;
   const resultingAmountCents = toCents(input.amount ?? existing.amount);
   const resultingExpectedCents =
@@ -301,25 +270,12 @@ export const updateTransaction = async (
     }
   }
 
-  if (resultingIsTransfer && resultingIsPayment) {
-    throw new ServiceValidationError('A card payment cannot also be a transfer');
+  if (resultingIsReimbursable && resultingIsTransfer) {
+    throw new ServiceValidationError('A reimbursable expense cannot also be a transfer');
   }
-  if (resultingIsReimbursable && (resultingIsTransfer || resultingIsPayment)) {
-    throw new ServiceValidationError(
-      'A reimbursable expense cannot also be a transfer or a card payment',
-    );
-  }
-  if ((resultingIsTransfer || resultingIsPayment) && incomeLinkedCents > 0) {
+  if (resultingIsTransfer && incomeLinkedCents > 0) {
     throw new ReimbursementConflictError(
-      'This income is linked to a reimbursable expense; it cannot also be a transfer or card payment',
-    );
-  }
-
-  if (resultingIsPayment) {
-    await assertPaymentAllowed(
-      userId,
-      input.accountId ?? existing.accountId,
-      input.type ?? existing.type,
+      'This income is linked to a reimbursable expense; it cannot also be a transfer',
     );
   }
 
@@ -375,8 +331,8 @@ export const updateTransaction = async (
     if ((input.type ?? existing.type) !== 'EXPENSE') {
       throw new ServiceValidationError('Only an expense can be spread');
     }
-    if (resultingIsTransfer || resultingIsPayment) {
-      throw new ServiceValidationError('A transfer or card payment cannot be spread');
+    if (resultingIsTransfer) {
+      throw new ServiceValidationError('A transfer cannot be spread');
     }
     if (resultingIsReimbursable) {
       throw new ServiceValidationError('A reimbursable expense cannot also be spread');
@@ -392,6 +348,9 @@ export const updateTransaction = async (
     }
   }
 
+  // A row leaves its matched pair once it's no longer a transfer.
+  const leavesPair = existing.transferMatchId !== null && !resultingIsTransfer;
+
   const updateRow = prisma.transaction.update({
     where: { id: transactionId },
     data: {
@@ -402,11 +361,10 @@ export const updateTransaction = async (
       date: input.date,
       payee: input.payee,
       note: input.note,
-      isPayment: input.isPayment,
       isTransfer: input.isTransfer,
-      // un-marking a transfer drops the correlation id too; the partner leg is
+      // leaving the pair drops the correlation id too; the partner leg is
       // unlinked below so the pair never ends up half-excluded
-      transferMatchId: input.isTransfer === false ? null : undefined,
+      transferMatchId: leavesPair ? null : undefined,
       isReimbursable: input.isReimbursable,
       reimbursementExpectedAmount:
         input.isReimbursable === false ? null : input.reimbursementExpectedAmount,
@@ -423,7 +381,7 @@ export const updateTransaction = async (
 
   // A matched pair is one transfer: un-marking either leg un-marks both, so a
   // bad auto-match is fixed in one step and both legs can be re-matched later.
-  if (input.isTransfer === false && existing.transferMatchId) {
+  if (leavesPair) {
     const [, transaction] = await prisma.$transaction([
       prisma.transaction.updateMany({
         where: { userId, transferMatchId: existing.transferMatchId, id: { not: transactionId } },

@@ -16,8 +16,6 @@ const base = {
   values,
   categoryId: 'cat-1',
   type: 'EXPENSE',
-  canBePayment: false,
-  isPayment: false,
   isTransfer: false,
   canBeReimbursable: false,
   isReimbursable: false,
@@ -34,7 +32,6 @@ describe('buildTransactionPayload', () => {
       date: '2026-09-14',
       payee: 'Coffee',
       note: 'morning',
-      isPayment: false,
       isTransfer: false,
       isReimbursable: false,
       reimbursementExpectedAmount: undefined,
@@ -65,27 +62,7 @@ describe('buildTransactionPayload', () => {
     expect(payload.note).toBeUndefined();
   });
 
-  it('keeps isPayment true when the account and type allow a payment', () => {
-    const payload = buildTransactionPayload({
-      ...base,
-      type: 'INCOME',
-      canBePayment: true,
-      isPayment: true,
-    });
-    expect(payload.isPayment).toBe(true);
-  });
-
-  it('forces isPayment false when the combination is ineligible, even if the checkbox state is stale', () => {
-    const payload = buildTransactionPayload({
-      ...base,
-      type: 'EXPENSE',
-      canBePayment: false,
-      isPayment: true,
-    });
-    expect(payload.isPayment).toBe(false);
-  });
-
-  it('carries isTransfer independently of payment eligibility', () => {
+  it('carries isTransfer through', () => {
     expect(buildTransactionPayload({ ...base, isTransfer: true }).isTransfer).toBe(true);
   });
 
