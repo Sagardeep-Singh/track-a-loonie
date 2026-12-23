@@ -65,12 +65,11 @@ describe('ring geometry', () => {
 });
 
 describe('needsCategory', () => {
-  const row = { categoryId: null, isTransfer: false, isPayment: false };
+  const row = { categoryId: null, isTransfer: false };
 
   it('is true only for uncategorized spending and income', () => {
     expect(needsCategory(row)).toBe(true);
     expect(needsCategory({ ...row, categoryId: 'c1' })).toBe(false);
     expect(needsCategory({ ...row, isTransfer: true })).toBe(false);
-    expect(needsCategory({ ...row, isPayment: true })).toBe(false);
   });
 });

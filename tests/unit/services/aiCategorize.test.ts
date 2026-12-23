@@ -200,24 +200,20 @@ describe('suggestCategoryWithAi — eligibility', () => {
         categoryId: null,
         skippedAt: null,
         isTransfer: false,
-        isPayment: false,
       },
     });
   });
 
-  it.each([
-    'already categorized',
-    'skipped',
-    'a transfer leg',
-    'a card payment',
-    "another user's row",
-  ])('rejects a row that is %s (the where-clause simply misses)', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue(null);
-    await expect(suggestCategoryWithAi('user-1', 'txn-1')).rejects.toThrowError(
-      'That transaction is no longer in the categorize queue.',
-    );
-    expect(clientMock.suggestCategory).not.toHaveBeenCalled();
-  });
+  it.each(['already categorized', 'skipped', 'a transfer leg', "another user's row"])(
+    'rejects a row that is %s (the where-clause simply misses)',
+    async () => {
+      prismaMock.transaction.findFirst.mockResolvedValue(null);
+      await expect(suggestCategoryWithAi('user-1', 'txn-1')).rejects.toThrowError(
+        'That transaction is no longer in the categorize queue.',
+      );
+      expect(clientMock.suggestCategory).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a row a rule already matches, without calling the provider', async () => {
     matchCategoryRuleMock.mockReturnValue('cat-food');

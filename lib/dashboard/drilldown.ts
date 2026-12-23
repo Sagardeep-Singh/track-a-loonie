@@ -5,8 +5,8 @@ const pad2 = (n: number): string => String(n).padStart(2, '0');
 
 /**
  * `/transactions` links for Overview's drill-downs. Each mirrors how its
- * figure is computed in `getOverviewData`: transfers are never counted, and
- * card payments never count as income. Two differences the filters can't
+ * figure is computed in `getOverviewData`: transfers (card payments included) are never
+ * counted. Two differences the filters can't
  * express: income linked as a reimbursement still lists, and expenses show
  * their gross amount rather than net of reimbursements.
  */
@@ -15,15 +15,14 @@ export const overviewIncomeHref = (month: number): string =>
     ...monthToRange(month),
     type: 'INCOME',
     hideTransfers: true,
-    hidePayments: true,
   });
 
 export const overviewExpenseHref = (month: number): string =>
   transactionsHref({ ...monthToRange(month), type: 'EXPENSE', hideTransfers: true });
 
-/** Both sides of Net: everything except transfers and card payments. */
+/** Both sides of Net: everything except transfers. */
 export const overviewNetHref = (month: number): string =>
-  transactionsHref({ ...monthToRange(month), hideTransfers: true, hidePayments: true });
+  transactionsHref({ ...monthToRange(month), hideTransfers: true });
 
 /** A budget ring or a pie slice. No ids means the Uncategorized slice. */
 export const overviewCategoryHref = (month: number, categoryIds: string[]): string =>

@@ -56,6 +56,8 @@ test.describe('mobile width', () => {
     await page.goto('/dashboard');
     const hero = page.getByTestId('month-hero');
     test.skip((await hero.count()) === 0, 'this user has no account yet');
+    // the page streams in as a hidden copy first
+    await expect(page.getByRole('main').getByTestId('month-hero')).toBeVisible();
 
     const ring = await hero.getByTestId('ring').boundingBox();
     const heading = await hero.getByRole('heading').first().boundingBox();
@@ -102,6 +104,8 @@ test.describe('desktop width (regression)', () => {
     await page.goto('/dashboard');
     const hero = page.getByTestId('month-hero');
     test.skip((await hero.count()) === 0, 'this user has no account yet');
+    // the page streams in as a hidden copy first
+    await expect(page.getByRole('main').getByTestId('month-hero')).toBeVisible();
 
     const ring = await hero.getByTestId('ring').boundingBox();
     const heading = await hero.getByRole('heading').first().boundingBox();

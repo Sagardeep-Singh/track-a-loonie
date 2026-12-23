@@ -86,9 +86,7 @@ const toTotals = (
   credit: Number(summary.credit),
   debit: Number(summary.debit),
   net: Number(summary.net),
-  payments: Number(summary.payments),
   transfers: Number(summary.transfers),
-  paymentsIncome: Number(summary.paymentsIncome),
   transfersIncome: Number(summary.transfersIncome),
   reimbursementIncome: Number(summary.reimbursementIncome),
 });
@@ -149,10 +147,7 @@ export const TransactionsView = ({
   const [filtersDialogOpen, setFiltersDialogOpen] = useState(false);
   const [filtersDialogKey, setFiltersDialogKey] = useState(0);
   const [matchDialogOpen, setMatchDialogOpen] = useState(false);
-  const [inclusion, setInclusion] = useState<TotalsInclusion>({
-    payments: false,
-    transfers: false,
-  });
+  const [inclusion, setInclusion] = useState<TotalsInclusion>({ transfers: false });
   const [matchDialogKey, setMatchDialogKey] = useState(0);
 
   // Loaded pages for `pagesKey`. Key = `<scope query>#<reloadNonce>`; mutations bump the nonce.
@@ -963,6 +958,7 @@ export const TransactionsView = ({
         onClose={() => setMatchDialogOpen(false)}
         onConfirm={handleMatchTransfers}
         pending={matchPending}
+        viewFrom={filters.from}
       />
 
       <MobileActionBar />

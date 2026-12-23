@@ -21,7 +21,6 @@ const transactionFieldsSchema = z.object({
   date: calendarDateSchema,
   payee: z.string().trim().max(120).optional(),
   note: z.string().trim().max(280).optional(),
-  isPayment: z.coerce.boolean().optional(),
   isTransfer: z.coerce.boolean().optional(),
   isReimbursable: z.coerce.boolean().optional(),
   reimbursementExpectedAmount: z.coerce.number().positive().nullable().optional(),
@@ -55,7 +54,6 @@ const refineReimbursable = (
     type?: 'INCOME' | 'EXPENSE';
     amount?: number;
     isTransfer?: boolean;
-    isPayment?: boolean;
     isReimbursable?: boolean;
     reimbursementExpectedAmount?: number | null;
     reimbursementCompleted?: boolean;
@@ -75,13 +73,6 @@ const refineReimbursable = (
         code: 'custom',
         path: ['isReimbursable'],
         message: 'A reimbursable expense cannot also be a transfer',
-      });
-    }
-    if (v.isPayment === true) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['isReimbursable'],
-        message: 'A reimbursable expense cannot also be a card payment',
       });
     }
     if (v.reimbursementExpectedAmount == null) {
@@ -138,7 +129,6 @@ const refineSpread = (
     type?: 'INCOME' | 'EXPENSE';
     date?: Date;
     isTransfer?: boolean;
-    isPayment?: boolean;
     isReimbursable?: boolean;
     spreadStartMonth?: number | null;
     spreadMonths?: number | null;
@@ -173,13 +163,6 @@ const refineSpread = (
       message: 'A transfer cannot be spread',
     });
   }
-  if (v.isPayment === true) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['spreadMonths'],
-      message: 'A card payment cannot be spread',
-    });
-  }
   if (v.isReimbursable === true) {
     ctx.addIssue({
       code: 'custom',
@@ -200,34 +183,17 @@ const refineSpread = (
   }
 };
 
-/** A card payment and a transfer are mutually exclusive. */
-const refinePaymentTransfer = (
-  v: { isPayment?: boolean; isTransfer?: boolean },
-  ctx: z.RefinementCtx,
-): void => {
-  if (v.isPayment === true && v.isTransfer === true) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['isTransfer'],
-      message: 'A card payment cannot also be a transfer',
-    });
-  }
-};
-
 export const createTransactionSchema = transactionFieldsSchema
   .extend({
-    isPayment: z.coerce.boolean().default(false),
     isTransfer: z.coerce.boolean().default(false),
     isReimbursable: z.coerce.boolean().default(false),
   })
   .superRefine(refineReimbursable)
-  .superRefine(refineSpread)
-  .superRefine(refinePaymentTransfer);
+  .superRefine(refineSpread);
 export const updateTransactionSchema = transactionFieldsSchema
   .partial()
   .superRefine(refineReimbursable)
-  .superRefine(refineSpread)
-  .superRefine(refinePaymentTransfer);
+  .superRefine(refineSpread);
 
 export const listTransactionsQuerySchema = z.object({
   accountId: z.string().optional(),
@@ -275,7 +241,6 @@ export const transactionsPageQuerySchema = z.object({
   amountMin: z.string().nullish().catch(null),
   amountMax: z.string().nullish().catch(null),
   hideTransfers: lenientFlag,
-  hidePayments: lenientFlag,
   uncategorizedOnly: lenientFlag,
   pendingReimbursementsOnly: lenientFlag,
   mobileSearch: z.string().max(120).catch(''),

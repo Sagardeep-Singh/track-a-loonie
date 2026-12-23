@@ -67,14 +67,13 @@ export const getCategorizeQueue = async (
     orderBy: { priority: 'asc' },
   });
   const transactions = await prisma.transaction.findMany({
-    // a transfer leg or a card payment isn't spending or income — it never
+    // a transfer leg isn't spending or income — it never
     // needs a category, so keep it out of the triage queue entirely
     where: {
       userId,
       categoryId: null,
       skippedAt: null,
       isTransfer: false,
-      isPayment: false,
       ...(date.gte || date.lt ? { date } : {}),
     },
     include: { account: { select: { name: true } } },
@@ -99,31 +98,6 @@ export const getCategorizeQueue = async (
   });
 };
 
-export type CategorizeQueueStats = { total: number; matched: number };
-
-export const getCategorizeQueueStats = async (userId: string): Promise<CategorizeQueueStats> => {
-  const [rules, uncategorized] = await Promise.all([
-    prisma.categoryRule.findMany({
-      where: { userId },
-      select: { categoryId: true, matchText: true, priority: true },
-    }),
-    prisma.transaction.findMany({
-      // a transfer leg or a card payment isn't spending or income — it never
-      // needs a category, so keep it out of the triage queue entirely
-      where: { userId, categoryId: null, skippedAt: null, isTransfer: false, isPayment: false },
-      select: { payee: true, note: true },
-    }),
-  ]);
-
-  const matchers = compileMatchers(rules);
-  const matched = uncategorized.filter((tx) => {
-    const haystack = `${tx.payee ?? ''} ${tx.note ?? ''}`;
-    return matchers.some((m) => m.matcher.test(haystack));
-  }).length;
-
-  return { total: uncategorized.length, matched };
-};
-
 export type UncategorizedMonthSummary = { count: number; amount: string };
 
 /** Uncategorized, unskipped expense spend within one calendar month — used
@@ -141,7 +115,6 @@ export const getUncategorizedMonthSummary = async (
       skippedAt: null,
       type: 'EXPENSE',
       isTransfer: false,
-      isPayment: false,
       date: { gte: start, lt: end },
     },
     select: { amount: true },
@@ -159,9 +132,9 @@ export type CategorizeProgress = { categorizedCount: number; totalCount: number 
  * take a category (skipped ones included, since they still count as "handled"). */
 export const getCategorizeProgress = async (userId: string): Promise<CategorizeProgress> => {
   const [totalCount, uncategorizedUnskipped] = await Promise.all([
-    prisma.transaction.count({ where: { userId, isTransfer: false, isPayment: false } }),
+    prisma.transaction.count({ where: { userId, isTransfer: false } }),
     prisma.transaction.count({
-      where: { userId, categoryId: null, skippedAt: null, isTransfer: false, isPayment: false },
+      where: { userId, categoryId: null, skippedAt: null, isTransfer: false },
     }),
   ]);
   return { categorizedCount: totalCount - uncategorizedUnskipped, totalCount };

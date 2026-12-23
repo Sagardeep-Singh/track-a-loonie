@@ -94,7 +94,7 @@ test('a suggested category is saved from the Overview with one tap, and can be u
     .getByTestId('category-queue')
     .getByRole('button', { name: `Put ${stamp} Shop in ${stamp}` });
   await suggestion.click();
-  await expect(page.getByRole('status')).toContainText(`Put ${stamp} Shop in ${stamp}`);
+  await expect(page.getByText(`Put ${stamp} Shop in ${stamp}`)).toBeVisible();
   await expect(suggestion).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Undo' }).click();

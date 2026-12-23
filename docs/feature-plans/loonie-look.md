@@ -1,6 +1,6 @@
 # Loonie look
 
-Status: built. The owner approved the coin design without the loon on 2026-12-23, along with the fixes from the UI review.
+Status: built. The owner picked the ring design on 2026-12-23 and approved the design system it follows, along with the fixes from the UI review.
 
 ## Goal
 
@@ -17,32 +17,35 @@ The site's half is in `docs/loonie-look.md` in `track-a-loonie-site`.
 
 ## Design rules
 
-1. The 11-sided gold coin is the one bold element. Its water is the money left, the marks around the large coin are the days left, and the same amount is always written beside it.
-2. Status means the same thing everywhere: plain under 85% of the limit, gold from 85%, red over the limit. It is always written out too ("$17.07 left", "$74.36 over").
-3. The sidebar and the month panel are deep green in both themes. Everything else is quiet cards and rows.
-4. One typeface, Figtree, with equal-width digits for amounts. Nothing under 12 px.
-5. Buttons, inputs and tabs have 10 px corners and are 44 px tall on phones. Each screen has one main button.
+1. The loonie's 11-sided ring is the one bold element. It fills by the share of the budget used, and the amount is always written inside it or beside it.
+2. Color means the same thing everywhere: teal under 85% of the limit, brass from 85%, red over the limit. It is always written out too ("$17.07 left", "$74.36 over").
+3. The main button is ink, one to a screen. Teal is for links and focus. Brass on its own is for shapes; words use the darker `--brass-text`.
+4. Two typefaces. Sansita 800 is for headings and big amounts, never under 20 px. Radio Canada is for everything else, with equal-width digits for amounts and nothing under 13 px.
+5. Lists sit straight on the page with ruled rows. Cards have no border, and only overlays have a shadow.
+6. Buttons, inputs and tabs have 10 px corners and are 44 px tall on phones.
 
 The token values are in `app/globals.css`. `tests/unit/lib/design-tokens.test.ts` checks the text contrast in both themes.
 
 ## Shared parts
 
-| Part                                | Use                                                          |
-| ----------------------------------- | ------------------------------------------------------------ |
-| `lib/ui/coin.ts`, `ui/coin.tsx`     | The coin's shape, water level and day marks                  |
-| `lib/ui/budget-status.ts`           | The one status scale                                         |
-| `lib/ui/choice.ts`                  | Picked options and tabs                                      |
-| `lib/dashboard/month-summary.ts`    | The sentence in the month panel, for every state of a month  |
-| `ui/button.tsx`, `ui/row-action`    | Main, gold, secondary, plain and delete buttons, row actions |
-| `ui/empty-state`, `ui/line-chart`   | Empty screens, and charts with readable labels on phones     |
-| `ui/category-chip`, `field`'s error | Category labels and form errors                              |
+| Part                                | Use                                                         |
+| ----------------------------------- | ----------------------------------------------------------- |
+| `lib/ui/ring.ts`, `ui/ring.tsx`     | The ring's shape, fill and line, and the amount inside it   |
+| `ui/section.tsx`                    | A heading, one link and ruled rows                          |
+| `lib/ui/budget-status.ts`           | The one status scale                                        |
+| `lib/ui/choice.ts`, `ui/switch.tsx` | Picked options, tabs and on/off settings                    |
+| `lib/dashboard/month-summary.ts`    | The amount and sentence in the month panel, for every state |
+| `ui/button.tsx`, `ui/row-action`    | Main, secondary, plain, suggested and delete buttons        |
+| `ui/empty-state`, `ui/line-chart`   | Empty screens, and charts with readable labels on phones    |
+| `ui/category-chip`, `field`'s error | Category labels and form errors                             |
 
 ## What changed
 
 - [x] Colors, type, logo, icons, email layout, menu order (Accounts moves up beside Trends)
-- [x] Overview: month panel with the coin, a daily amount, "Thinking of buying something?", In, Out, Saved and Net on every screen size
-- [x] Budgets: limits, zero-based and savings goals share the coin and the status scale
-- [x] Transactions: day headings, one "Add transaction" name everywhere, amount first in the form, rare settings under "More options"
+- [x] Overview: month panel with the ring, a daily amount, the budget that is over, and In, Out, Saved and Net on every screen size
+- [x] Overview: budgets with the tightest first, and up to three transactions that a rule can sort, each with one tap and Undo
+- [x] Budgets: limits, zero-based and savings goals share the ring and the status scale
+- [x] Transactions: day headings, one "Log a transaction" name everywhere, amount first in the form, rare settings under "More options"
 - [x] Categorize: one tap applies a category, with Undo, on phones too
 - [x] Accounts, Trends, Rules, Import, Categories and Settings use the shared parts
 - [x] Intro for new users: take-home pay, monthly bills, then a plan they can adjust. It becomes this month's budgets
@@ -52,7 +55,9 @@ The token values are in `app/globals.css`. `tests/unit/lib/design-tokens.test.ts
 ## Behavior changes to review
 
 - The accent palette choice in Settings is gone, because gold and teal now carry meaning. Appearance (system, light, dark) stays.
-- The Transactions totals leave out card payments and transfers until they are turned on under "Also count", so they agree with Overview.
+- The Transactions totals leave out transfers, card payments included, until they are turned on under "Also count", so they agree with Overview.
+- "Uncategorized" on Transactions leaves out transfers, because they never need a category.
+- The "Thinking of buying something?" slider from the first version of this change is gone.
 - New Canadian accounts say "Chequing". The stored account type doesn't change.
 
 No schema change. One new route, `POST /api/onboarding/plan`, creates the missing categories and the month's budgets for the intro.

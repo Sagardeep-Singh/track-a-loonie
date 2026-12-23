@@ -14,7 +14,6 @@ export type TransactionPayload = {
   date: string;
   payee: string | undefined;
   note: string | undefined;
-  isPayment: boolean;
   isTransfer: boolean;
   isReimbursable: boolean;
   reimbursementExpectedAmount: string | undefined;
@@ -38,8 +37,8 @@ export const yyyymmToMonthInput = (month: number): string =>
 
 /**
  * Shapes the /api/transactions request body. Pure so the regression-sensitive
- * rules below are unit-testable: `isPayment` (and, the same way,
- * `isReimbursable` and the spread fields) must be forced false whenever the account/type
+ * rules below are unit-testable: `isReimbursable` (and, the same way, the
+ * spread fields) must be forced false whenever the account/type
  * combination can't take it, even if the checkbox state is still true from
  * before the user switched away from an eligible combination (the checkbox
  * is conditionally rendered, so its state can go stale).
@@ -48,8 +47,6 @@ export const buildTransactionPayload = ({
   values,
   categoryId,
   type,
-  canBePayment,
-  isPayment,
   isTransfer,
   canBeReimbursable,
   isReimbursable,
@@ -62,8 +59,6 @@ export const buildTransactionPayload = ({
   values: TransactionFormValues;
   categoryId: string;
   type: string;
-  canBePayment: boolean;
-  isPayment: boolean;
   isTransfer: boolean;
   canBeReimbursable: boolean;
   isReimbursable: boolean;
@@ -75,7 +70,7 @@ export const buildTransactionPayload = ({
   spreadMonths?: string;
 }): TransactionPayload => {
   const resultingReimbursable = canBeReimbursable && isReimbursable;
-  // same stale-state rule as isPayment/isReimbursable: a spread only goes out
+  // same stale-state rule as isReimbursable: a spread only goes out
   // while the combination can take it
   const resultingSpread = canBeSpread && isSpread && !resultingReimbursable;
   const start = resultingSpread ? monthInputToYyyymm(spreadStartMonth) : null;
@@ -88,7 +83,6 @@ export const buildTransactionPayload = ({
     date: values.date,
     payee: values.payee || undefined,
     note: values.note || undefined,
-    isPayment: canBePayment && isPayment,
     isTransfer,
     isReimbursable: resultingReimbursable,
     reimbursementExpectedAmount: resultingReimbursable

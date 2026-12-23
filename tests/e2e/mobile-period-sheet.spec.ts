@@ -12,7 +12,7 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
 };
 
 const trigger = (page: import('@playwright/test').Page) =>
-  page.getByRole('button', { name: /\w+ \d{4}$/ }).first();
+  page.getByRole('button', { name: 'Change month' });
 
 const sheet = (page: import('@playwright/test').Page) =>
   page.getByRole('dialog', { name: 'Pick a period' });
@@ -93,7 +93,7 @@ test.describe('mobile width', () => {
     await expect(sheet(page)).toHaveCount(0);
   });
 
-  test('picking a month updates the URL and the trigger label', async ({ page }) => {
+  test('picking a month updates the URL and the title', async ({ page }) => {
     await login(page);
     const year = new Date().getUTCFullYear();
 
@@ -102,6 +102,6 @@ test.describe('mobile width', () => {
 
     await expect(page).toHaveURL(new RegExp(`month=${year}01`));
     await expect(sheet(page)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: `January ${year}` })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'January' })).toBeVisible();
   });
 });

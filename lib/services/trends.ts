@@ -138,7 +138,7 @@ export const getSpendingTrends = async (
   // expense-month setting the linked part of an income used as a
   // reimbursement is excluded (live links, not a static flag).
   const isIncome = (t: (typeof transactions)[number]): boolean =>
-    t.type === 'INCOME' && !t.isPayment && !t.isTransfer;
+    t.type === 'INCOME' && !t.isTransfer;
   // A spread expense counts through its monthly shares (added below), never
   // through its own date.
   const isExpense = (t: (typeof transactions)[number]): boolean =>

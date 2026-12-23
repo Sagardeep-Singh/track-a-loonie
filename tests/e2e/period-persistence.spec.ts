@@ -17,10 +17,7 @@ test('the period picked on one screen is what every other screen opens on', asyn
   await login(page);
   const year = new Date().getUTCFullYear();
 
-  await page
-    .getByRole('button', { name: /\w+ \d{4}$/ })
-    .first()
-    .click();
+  await page.getByRole('button', { name: 'Change month' }).click();
   await page.getByRole('button', { name: 'Jan', exact: true }).first().click();
   await expect(page).toHaveURL(new RegExp(`month=${year}01`));
 

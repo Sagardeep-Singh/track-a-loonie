@@ -60,10 +60,7 @@ test.describe('bottom sheet', () => {
 
   const openSheet = async (page: Page): Promise<ReturnType<Page['getByRole']>> => {
     await login(page);
-    await page
-      .getByRole('button', { name: /\w+ \d{4}$/ })
-      .first()
-      .click();
+    await page.getByRole('button', { name: 'Change month' }).click();
     const sheet = page.getByRole('dialog', { name: 'Pick a period' });
     await expect(sheet).toBeVisible();
     // Let the slide-up settle so the handle's position is final.

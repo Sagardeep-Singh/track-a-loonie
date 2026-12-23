@@ -18,9 +18,11 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
 };
 
 /** The Overview's title is the month it shows. */
+// Inside `main`, because the page streams in as a hidden copy outside it first.
 const overviewTitle = (page: import('@playwright/test').Page) =>
-  page.getByRole('heading', { level: 1, includeHidden: true });
-const dayPanel = (page: import('@playwright/test').Page) => page.getByTestId('day-panel-mobile');
+  page.getByRole('main').getByRole('heading', { level: 1, includeHidden: true });
+const dayPanel = (page: import('@playwright/test').Page) =>
+  page.getByRole('main').getByTestId('day-panel-mobile');
 
 /**
  * Guarantees the current month isn't empty — the Overview's pre-existing

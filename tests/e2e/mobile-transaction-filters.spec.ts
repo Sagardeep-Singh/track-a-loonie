@@ -87,13 +87,11 @@ test('the Spending / Income pills write the same type filter the dialog shows', 
   await page.getByTestId('mobile-filters-button').click();
   const dialog = page.getByRole('dialog');
   // The dialog's Spending option is the selected one.
-  await expect(dialog.getByRole('button', { name: 'Spending', exact: true })).toHaveClass(
-    /bg-iris/,
-  );
+  await expect(dialog.getByRole('button', { name: 'Spending', exact: true })).toHaveClass(/bg-ink/);
   await dialog.getByRole('button', { name: 'Income', exact: true }).click();
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(page).toHaveURL(/type=INCOME/);
-  await expect(pills.getByRole('button', { name: 'Income', exact: true })).toHaveClass(/bg-iris/);
+  await expect(pills.getByRole('button', { name: 'Income', exact: true })).toHaveClass(/bg-ink/);
 
   await pills.getByRole('button', { name: 'All', exact: true }).click();
   await expect(page).not.toHaveURL(/type=/);
