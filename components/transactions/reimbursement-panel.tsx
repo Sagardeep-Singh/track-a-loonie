@@ -28,7 +28,7 @@ const statusClass = (status: string | null): string => {
 
 /**
  * Every field the /api/transactions/:id PATCH validator needs, unchanged —
- * `isPayment`/`isTransfer`/`isReimbursable` all default to `false` when
+ * `isTransfer`/`isReimbursable` both default to `false` when
  * omitted (per lib/validators/transactions.ts), so a targeted PATCH that
  * sends only the one changed field would silently reset the others. The
  * transaction form already avoids this by always submitting everything; this
@@ -49,7 +49,6 @@ const buildFullPatch = (
   date: transaction.date,
   payee: transaction.payee ?? undefined,
   note: transaction.note ?? undefined,
-  isPayment: transaction.isPayment,
   isTransfer: transaction.isTransfer,
   isReimbursable: transaction.isReimbursable,
   reimbursementExpectedAmount: transaction.reimbursementExpectedAmount ?? undefined,

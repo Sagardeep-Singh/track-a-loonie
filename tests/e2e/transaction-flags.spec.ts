@@ -68,34 +68,20 @@ test('flag labels are short and explain themselves in a popover', async ({ page 
   await expect(drawer.getByRole('tooltip')).toContainText('paid back to you');
 });
 
-test('card payment and transfer are mutually exclusive', async ({ page }) => {
+test('income on a card offers Transfer as a switch and no card payment option', async ({
+  page,
+}) => {
   await setUp(page);
   const drawer = await openAddDrawer(page);
   await drawer.locator('#amount').fill('300');
   await drawer.getByRole('button', { name: 'Income', exact: true }).click();
   await drawer.getByLabel('Account').selectOption({ label: 'Visa' });
 
-  const payment = drawer.getByLabel('Card payment', { exact: true });
-  const transfer = drawer.getByLabel('Transfer', { exact: true });
-
-  await payment.check();
-  await transfer.check();
-  await expect(payment).not.toBeChecked();
-  await payment.check();
+  await expect(drawer.getByLabel('Card payment', { exact: true })).toHaveCount(0);
+  const transfer = drawer.getByRole('switch', { name: 'Transfer', exact: true });
   await expect(transfer).not.toBeChecked();
-
-  // the API rejects both at once
-  const res = await page.request.post('/api/transactions', {
-    data: {
-      accountId: (await drawer.getByLabel('Account').inputValue()) as string,
-      amount: 300,
-      type: 'INCOME',
-      date: '2026-03-01',
-      isPayment: true,
-      isTransfer: true,
-    },
-  });
-  expect(res.status()).toBe(400);
+  await transfer.check();
+  await expect(transfer).toBeChecked();
 });
 
 test('a reimbursement links to the expense it pays back', async ({ page }) => {

@@ -634,14 +634,13 @@ describe('getZbbOverview', () => {
       expect.objectContaining({ categoryName: 'Groceries', status: 'overspent' }),
     );
     expect(result.suggestions.map((s) => s.id)).toContain('overspent');
-    // income only counts on-budget accounts and skips transfers and card payments
+    // income only counts on-budget accounts and skips transfers
     expect(prismaMock.transaction.aggregate).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           account: { onBudget: true },
           type: 'INCOME',
           isTransfer: false,
-          isPayment: false,
         }),
       }),
     );

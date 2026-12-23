@@ -204,7 +204,7 @@ export const getOverviewData = async (
   // only up to the linked amount — it reads live links, not a static flag, so
   // it starts/stops applying as links change.
   const income = transactions
-    .filter((t) => t.type === 'INCOME' && !t.isPayment && !t.isTransfer)
+    .filter((t) => t.type === 'INCOME' && !t.isTransfer)
     .reduce((sum, t) => sum + netIncomeAmount(t), 0);
   const expense =
     transactions.filter(isCountedExpense).reduce((sum, t) => sum + netExpenseAmount(t), 0) +
@@ -282,7 +282,7 @@ export const getOverviewData = async (
   for (const t of transactions) {
     const d = t.date.getUTCDate();
     const bucket = dayMap.get(d)!;
-    if (t.type === 'INCOME' && !t.isPayment && !t.isTransfer) bucket.income += netIncomeAmount(t);
+    if (t.type === 'INCOME' && !t.isTransfer) bucket.income += netIncomeAmount(t);
     if (isCountedExpense(t)) bucket.expense += netExpenseAmount(t);
   }
   const dayBars: OverviewDayBar[] = Array.from(dayMap.entries()).map(([day, v]) => ({

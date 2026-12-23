@@ -30,6 +30,8 @@ import {
   ZbbSuggestionsCard,
 } from '@/components/dashboard/zero-based-overview';
 import { selectionMonth } from '@/lib/period-selection';
+import { getSetupStatus } from '@/lib/services/defaults';
+import { FirstRunSetup } from '@/components/onboarding/first-run-setup';
 
 const money = (value: string): string =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value));
@@ -56,13 +58,14 @@ const DashboardPage = async ({
   const currentMonth = currentMonthNumber(timeZone);
   // No month in the URL: open on the period last picked on any screen.
   const storedMonth = month ? undefined : selectionMonth(await getStoredPeriod(), currentMonth);
-  const [data, budgetSettings] = await Promise.all([
+  const [data, budgetSettings, setup] = await Promise.all([
     getOverviewData(userId, {
       day: day ? Number(day) : undefined,
       month: month ? Number(month) : storedMonth,
       timeZone,
     }),
     getBudgetSettings(userId),
+    getSetupStatus(userId),
   ]);
   // zero-based mode swaps the limits hero and budget rings for its own cards
   // (category rings on desktop); months before zero-based started fall back
@@ -281,13 +284,18 @@ const DashboardPage = async ({
           }
         />
 
-        {isEmpty ? (
+        {isEmpty && (!setup.hasTransactionAccount || !setup.hasCategories) ? (
+          <FirstRunSetup
+            hasAccount={setup.hasTransactionAccount}
+            hasCategories={setup.hasCategories}
+          />
+        ) : isEmpty ? (
           <div className="border-line bg-paper-raised mt-6.5 rounded-[20px] border border-dashed p-18 text-center">
             <div className="border-paper-sunk mx-auto h-24 w-24 rounded-full border-[10px]" />
             <h2 className="font-display mt-6.5 text-xl font-semibold">Nothing to chart yet</h2>
             <p className="text-ink-muted mx-auto mt-2 max-w-[420px] text-sm leading-relaxed text-pretty">
-              Import a statement or add your first transaction. Track a Loonie builds budgets from
-              the categories it finds, so the rings fill in as soon as there is data.
+              Import a statement or add a transaction. Your income, spending and budgets for this
+              period show up here as soon as there is data.
             </p>
             <div className="mt-6 flex justify-center gap-2.5">
               <Link
