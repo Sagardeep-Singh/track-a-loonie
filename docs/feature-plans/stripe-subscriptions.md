@@ -32,8 +32,8 @@ Price later with no code change.
 
 ## Scope
 
-- Users see the available plans, subscribe through Stripe Checkout, and manage or cancel
-  through the Stripe Customer Portal.
+- Users see the available plans, subscribe through Stripe Checkout, cancel or resume in
+  Settings, and manage the rest through the Stripe Customer Portal.
 - Plans and their limits are defined in Stripe. The app mirrors them into a local `Plan`
   table through webhooks so limit checks never call Stripe at request time.
 - Every user without an active paid subscription is on the Free plan.
@@ -68,7 +68,7 @@ Assumptions (all accepted by the owner):
 - **Grace on `past_due`.** Stripe's own retry window applies. The user keeps the paid plan
   while the subscription is `active`, `trialing` or `past_due`, and drops to Free on
   `unpaid`, `canceled` or `incomplete_expired`.
-- **Cancel at period end.** Cancelling in the portal keeps the plan until
+- **Cancel at period end.** Cancelling (in Settings or the portal) keeps the plan until
   `current_period_end`.
 - **Account deletion cancels the subscription** immediately in Stripe before the user row is
   deleted.
@@ -252,7 +252,9 @@ Free limits live in code (`FREE_ENTITLEMENTS`), not in a row or in Stripe.
 **Manage**
 
 - `POST /api/billing/portal` → `createPortalSession(userId)` returns the Customer Portal URL.
-  Plan switches, cancel and card updates all happen there.
+  Plan switches and card updates happen there; it can cancel too.
+- `PATCH /api/billing/subscription { cancelAtPeriodEnd }` → `setCancelAtPeriodEnd(userId, cancel)`
+  cancels at period end or resumes, from the Plan card in Settings.
 
 **Webhook** `POST /api/stripe/webhook`
 
@@ -394,6 +396,7 @@ card through the full subscribe, switch, cancel flow.
 - [x] Hook subscription cancel into `accountDeletion.ts`
 - [x] `/upgrade` page with Embedded Checkout and `/upgrade/complete`
 - [x] Plan card in Settings, `UpgradePrompt`, gated form fields and picker months
+- [x] Cancel and resume in Settings, without the portal
 - [ ] Point the marketing site's "Upgrade to Plus" button at `/upgrade` (outside this repo)
 - [x] Unit tests and e2e spec
 - [x] README: Stripe setup steps (products, metadata keys, webhook endpoint, portal config)

@@ -67,6 +67,13 @@ const isAppPlan = (product: Stripe.Product): boolean => product.metadata?.plan =
 const idOf = (value: string | { id: string } | null): string | null =>
   value === null ? null : typeof value === 'string' ? value : value.id;
 
+/**
+ * Stripe records a scheduled end either as the flag or, for some portal
+ * cancellations, only as a `cancel_at` date.
+ */
+const isEnding = (subscription: Stripe.Subscription): boolean =>
+  subscription.cancel_at_period_end || !!subscription.cancel_at;
+
 const assertBillingEnabled = (): void => {
   if (!isBillingEnabled()) throw new ServiceValidationError('Billing is not set up here.');
 };
@@ -339,13 +346,41 @@ export const syncSubscription = async (stripeSubscriptionId: string): Promise<vo
     stripePriceId,
     status,
     currentPeriodEnd: new Date(item.current_period_end * 1000),
-    cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    cancelAtPeriodEnd: isEnding(subscription),
   };
   await prisma.subscription.upsert({
     where: { userId },
     create: { userId, ...data },
     update: data,
   });
+};
+
+/**
+ * Cancels at the end of the paid period, or takes that back while the period
+ * is still running. Reads Stripe first, so a missed webhook can't make it act
+ * on a stale state, and mirrors the result right away.
+ */
+export const setCancelAtPeriodEnd = async (userId: string, cancel: boolean): Promise<void> => {
+  assertBillingEnabled();
+  const stored = await prisma.subscription.findUnique({ where: { userId } });
+  if (!stored || !ENTITLED_STATUSES.includes(stored.status)) {
+    throw new ServiceValidationError("You don't have a paid plan.");
+  }
+  const id = stored.stripeSubscriptionId;
+  const subscription = await getStripe().subscriptions.retrieve(id);
+  if (!ENTITLED_STATUSES.includes(STATUS_MAP[subscription.status])) {
+    await syncSubscription(id);
+    throw new ServiceValidationError('Your plan has already ended.');
+  }
+  if (isEnding(subscription) !== cancel) {
+    // an end stored only as a date has to be cleared as one
+    const endsByDateOnly = !cancel && !subscription.cancel_at_period_end;
+    await getStripe().subscriptions.update(
+      id,
+      endsByDateOnly ? { cancel_at: '' } : { cancel_at_period_end: cancel },
+    );
+  }
+  await syncSubscription(id);
 };
 
 const dispatch = async (event: Stripe.Event): Promise<void> => {

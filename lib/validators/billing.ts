@@ -5,3 +5,5 @@ export const checkoutSchema = z.object({
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
+
+export const subscriptionUpdateSchema = z.object({ cancelAtPeriodEnd: z.boolean() });

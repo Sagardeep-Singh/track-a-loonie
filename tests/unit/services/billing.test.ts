@@ -14,7 +14,7 @@ const { prismaMock, stripeMock } = vi.hoisted(() => ({
     customers: { create: vi.fn() },
     checkout: { sessions: { create: vi.fn(), retrieve: vi.fn() } },
     billingPortal: { sessions: { create: vi.fn() } },
-    subscriptions: { retrieve: vi.fn(), cancel: vi.fn() },
+    subscriptions: { retrieve: vi.fn(), update: vi.fn(), cancel: vi.fn() },
     products: { retrieve: vi.fn() },
   },
 }));
@@ -32,6 +32,7 @@ const {
   getCheckoutResult,
   handleStripeEvent,
   listPlans,
+  setCancelAtPeriodEnd,
   syncSubscription,
 } = await import('@/lib/services/billing');
 const { ServiceValidationError } = await import('@/lib/services/common');
@@ -275,6 +276,16 @@ describe('syncSubscription', () => {
     });
   });
 
+  it('counts a cancel_at date alone as ending', async () => {
+    stripeMock.subscriptions.retrieve.mockResolvedValue(
+      stripeSubscription({ cancel_at: 1_800_000_000 }),
+    );
+    await syncSubscription('sub_1');
+    expect(prismaMock.subscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ cancelAtPeriodEnd: true }) }),
+    );
+  });
+
   it('does nothing for a customer it does not know', async () => {
     prismaMock.user.findUnique.mockResolvedValue(null);
     stripeMock.subscriptions.retrieve.mockResolvedValue(stripeSubscription({ metadata: {} }));
@@ -292,6 +303,75 @@ describe('syncSubscription', () => {
     );
     await syncSubscription('sub_old');
     expect(prismaMock.subscription.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('setCancelAtPeriodEnd', () => {
+  beforeEach(() => {
+    prismaMock.user.findUnique.mockResolvedValue({ id: 'user-1' });
+    prismaMock.planPrice.findUnique.mockResolvedValue({ planId: 'plan-plus' });
+    prismaMock.subscription.findUnique.mockResolvedValue({
+      stripeSubscriptionId: 'sub_1',
+      status: 'ACTIVE',
+    });
+  });
+
+  it("cancels the user's own subscription at period end and mirrors it", async () => {
+    stripeMock.subscriptions.retrieve
+      .mockResolvedValueOnce(stripeSubscription())
+      .mockResolvedValueOnce(stripeSubscription({ cancel_at_period_end: true }));
+    await setCancelAtPeriodEnd('user-1', true);
+    expect(prismaMock.subscription.findUnique).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+    });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledWith('sub_1', {
+      cancel_at_period_end: true,
+    });
+    expect(prismaMock.subscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ cancelAtPeriodEnd: true }) }),
+    );
+  });
+
+  it('resumes by clearing whichever field holds the scheduled end', async () => {
+    stripeMock.subscriptions.retrieve.mockResolvedValue(
+      stripeSubscription({ cancel_at_period_end: true, cancel_at: 1_800_000_000 }),
+    );
+    await setCancelAtPeriodEnd('user-1', false);
+    expect(stripeMock.subscriptions.update).toHaveBeenLastCalledWith('sub_1', {
+      cancel_at_period_end: false,
+    });
+
+    stripeMock.subscriptions.retrieve.mockResolvedValue(
+      stripeSubscription({ cancel_at: 1_800_000_000 }),
+    );
+    await setCancelAtPeriodEnd('user-1', false);
+    expect(stripeMock.subscriptions.update).toHaveBeenLastCalledWith('sub_1', { cancel_at: '' });
+  });
+
+  it('only re-syncs when Stripe is already in the requested state', async () => {
+    stripeMock.subscriptions.retrieve.mockResolvedValue(
+      stripeSubscription({ cancel_at_period_end: true }),
+    );
+    await setCancelAtPeriodEnd('user-1', true);
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+    expect(prismaMock.subscription.upsert).toHaveBeenCalled();
+  });
+
+  it('refuses without a paid plan or when billing is off', async () => {
+    prismaMock.subscription.findUnique.mockResolvedValue(null);
+    await expect(setCancelAtPeriodEnd('user-1', true)).rejects.toThrow(ServiceValidationError);
+    vi.stubEnv('STRIPE_SECRET_KEY', '');
+    await expect(setCancelAtPeriodEnd('user-1', true)).rejects.toThrow(ServiceValidationError);
+    expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
+  });
+
+  it('mirrors a plan that already ended in Stripe, then refuses', async () => {
+    stripeMock.subscriptions.retrieve.mockResolvedValue(stripeSubscription({ status: 'canceled' }));
+    await expect(setCancelAtPeriodEnd('user-1', false)).rejects.toThrow('already ended');
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+    expect(prismaMock.subscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ status: 'CANCELED' }) }),
+    );
   });
 });
 
