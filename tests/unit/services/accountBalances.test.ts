@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
+    subscription: { findFirst: vi.fn() },
     account: { findFirst: vi.fn(), findMany: vi.fn() },
     accountBalanceUpdate: { create: vi.fn(), deleteMany: vi.fn() },
   },
@@ -199,5 +200,40 @@ describe('getNetWorthHistory', () => {
 
     expect(history.points.every((p) => p.balance === null)).toBe(true);
     expect(history.change).toBeNull();
+  });
+});
+
+describe('history range on the Free plan', () => {
+  beforeEach(() => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_123');
+    prismaMock.subscription.findFirst.mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('shortens a 24-month request to the 12 months Free can browse', async () => {
+    prismaMock.account.findMany.mockResolvedValue([]);
+    const netWorth = await getNetWorthHistory('user-1', 24, NOW);
+    expect(netWorth.range).toBe(12);
+    expect(netWorth.points).toHaveLength(12);
+    expect(netWorth.points[0]!.month).toBe(202512);
+
+    prismaMock.account.findFirst.mockResolvedValue({
+      startingBalance: '0',
+      createdAt: day('2024-01-01'),
+      tracksBalance: false,
+      transactions: [],
+      balanceUpdates: [],
+    });
+    const account = await getAccountHistory('user-1', 'acc-1', 24, NOW);
+    expect(account.range).toBe(12);
+    expect(account.points).toHaveLength(12);
+  });
+
+  it('leaves a shorter range alone', async () => {
+    prismaMock.account.findMany.mockResolvedValue([]);
+    expect((await getNetWorthHistory('user-1', 6, NOW)).points).toHaveLength(6);
   });
 });

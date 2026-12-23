@@ -156,7 +156,7 @@ Where the build differs from the first draft of this plan:
 - **Client components read the plan from `PlanProvider`** (protected layout), so the period
   picker, account form, transaction form and settings don't need new props.
 - **No `/api/billing/plans` route**: the upgrade page reads `listPlans()` on the server.
-- **History clamp runs inside the services** (`getTransactionsPage`, `listTransactions`,
+- **History clamp runs inside the services** (`getNetWorthHistory`, `getAccountHistory`, `getTransactionsPage`, `listTransactions`,
   `getCategorizeQueue`, `getCategorizeQueueStats`, nav badge, `getOverviewData`) and in the
   budgets page and budget month routes via `clampMonthToHistory`.
 
