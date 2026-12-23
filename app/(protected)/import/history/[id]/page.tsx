@@ -33,7 +33,7 @@ const ImportBatchPage = async ({ params }: PageParams): Promise<React.ReactEleme
     <div className="animate-[fade-up_0.3s_ease-out]">
       <ScreenHeader
         title="Import"
-        description="A single CSV commit and the transactions it created."
+        description="One CSV import and the transactions it added."
       />
       <BatchDetail batch={batch} transactions={transactions} />
     </div>
