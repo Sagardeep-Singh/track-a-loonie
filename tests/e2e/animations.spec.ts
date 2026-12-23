@@ -143,7 +143,7 @@ test.describe('reduced motion', () => {
 
   test('the Settings appearance choice still switches', async ({ page }) => {
     await login(page);
-    await page.goto('/settings');
+    await page.goto('/settings?tab=preferences');
     const dark = page.getByRole('button', { name: 'Dark', exact: true });
     await dark.click();
     await expect(dark).toHaveAttribute('aria-pressed', 'true');

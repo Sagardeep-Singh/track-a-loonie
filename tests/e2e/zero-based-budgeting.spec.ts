@@ -39,7 +39,7 @@ test('zero-based budgeting: enable, assign, cover an overspend, switch back', as
   await page.request.post('/api/categories', { data: { name: 'Fun' } });
 
   // Settings: savings starts off-budget in the confirm step
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
   await page.getByRole('button', { name: 'Zero-based', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: /Chequing/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Savings/ })).not.toBeChecked();
@@ -142,7 +142,7 @@ test('zero-based budgeting: enable, assign, cover an overspend, switch back', as
   );
 
   // switching back shows the limits view; the limit set above is intact
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
   await page.getByRole('button', { name: 'Spending limits' }).click();
   await expect(page.getByRole('button', { name: 'Spending limits' })).toHaveAttribute(
     'aria-pressed',
@@ -156,7 +156,7 @@ test('zero-based budgeting: enable, assign, cover an overspend, switch back', as
   await expect(page.getByTestId('ready-to-assign')).toHaveCount(0);
 
   // and back again: assignments were kept
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
   await page.getByRole('button', { name: 'Zero-based', exact: true }).click();
   await page.getByRole('button', { name: 'Turn on zero-based' }).click();
   await expect(page.getByRole('button', { name: 'Turn on zero-based' })).toHaveCount(0);

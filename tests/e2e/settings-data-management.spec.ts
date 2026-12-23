@@ -42,7 +42,7 @@ test('exporting downloads a JSON file containing the account data', async ({ pag
   const payee = `Export Test Payee ${Date.now()}`;
   await addAccountAndTransaction(page, { accountName, payee });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=data');
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export my data' }).click();
   const download = await downloadPromise;
@@ -67,7 +67,7 @@ test('importing replaces the account data and reports the new counts', async ({ 
   const payee = `Import Source Payee ${Date.now()}`;
   await addAccountAndTransaction(page, { accountName, payee });
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=data');
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export my data' }).click();
   const download = await downloadPromise;
@@ -83,7 +83,7 @@ test('importing replaces the account data and reports the new counts', async ({ 
   await page.context().clearCookies();
   await signUpFreshUser(page, 'import-dst');
 
-  await page.goto('/settings');
+  await page.goto('/settings?tab=data');
   await page.setInputFiles('#import-file', {
     name: 'export.json',
     mimeType: 'application/json',
@@ -105,7 +105,7 @@ test('importing replaces the account data and reports the new counts', async ({ 
 
 test('importing rejects a malformed file with no changes applied', async ({ page }) => {
   await signUpFreshUser(page, 'import-bad');
-  await page.goto('/settings');
+  await page.goto('/settings?tab=data');
 
   await page.setInputFiles('#import-file', {
     name: 'not-an-export.json',

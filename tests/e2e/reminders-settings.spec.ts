@@ -74,7 +74,7 @@ test('the reminders card renders off by default, with the cadence pills disabled
 }) => {
   await stubPush(page, { permission: 'granted', endpoint: uniqueEndpoint() });
   await signUpFreshUser(page);
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
 
   const toggle = page.getByRole('switch', { name: 'Remind me to log expenses' });
   await expect(toggle).toBeVisible();
@@ -92,7 +92,7 @@ test('turning reminders on enables the cadence pills and persists a choice acros
 }) => {
   await stubPush(page, { permission: 'granted', endpoint: uniqueEndpoint() });
   await signUpFreshUser(page);
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
 
   const toggle = page.getByRole('switch', { name: 'Remind me to log expenses' });
   await toggle.click();
@@ -127,7 +127,7 @@ test('turning reminders on with notifications blocked shows the blocked notice a
 }) => {
   await stubPush(page, { permission: 'denied', endpoint: uniqueEndpoint() });
   await signUpFreshUser(page);
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
 
   const toggle = page.getByRole('switch', { name: 'Remind me to log expenses' });
   await toggle.click();
@@ -146,7 +146,7 @@ test('turning reminders on with notifications blocked shows the blocked notice a
 test('a registered device is listed and can be removed on its own', async ({ page }) => {
   await stubPush(page, { permission: 'granted', endpoint: uniqueEndpoint() });
   await signUpFreshUser(page);
-  await page.goto('/settings');
+  await page.goto('/settings?tab=preferences');
 
   await expect(page.getByRole('heading', { name: 'Devices' })).toHaveCount(0);
 
