@@ -8,6 +8,7 @@ import { BudgetingSection } from '@/components/settings/budgeting-section';
 import { ExportDataCard } from '@/components/settings/export-data-card';
 import { ImportDataCard } from '@/components/settings/import-data-card';
 import { DeleteAccountCard } from '@/components/settings/delete-account-card';
+import { SettingsTabs } from '@/components/settings/settings-tabs';
 import { pillOption } from '@/components/settings/pills';
 import { PillGroup, PillHighlight } from '@/components/settings/pill-group';
 import type { FrontendReminderPreference } from '@/lib/services/reminders';
@@ -60,72 +61,84 @@ export const SettingsView = ({
   );
 
   return (
-    <div className="mt-6.5 flex flex-col gap-4">
-      <div className="bg-paper-raised rounded-card p-5">
-        <h2 className="font-display text-section">Account</h2>
-        <div className="ledger-row flex items-center gap-5 py-3.5">
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium">Email</div>
-            <div className="text-ink-muted mt-0.5 text-xs">Signed in as</div>
+    <SettingsTabs
+      account={
+        <>
+          <div className="bg-paper-raised rounded-card p-5">
+            <h2 className="font-display text-section">Account</h2>
+            <div className="ledger-row flex items-center gap-5 py-3.5">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium">Email</div>
+                <div className="text-ink-muted mt-0.5 text-xs">Signed in as</div>
+              </div>
+              <span className="text-ink-muted rounded-control shrink-0 px-3.5 py-2 text-sm">
+                {email}
+              </span>
+            </div>
           </div>
-          <span className="text-ink-muted rounded-control shrink-0 px-3.5 py-2 text-sm">
-            {email}
-          </span>
-        </div>
-      </div>
 
-      <div className="bg-paper-raised rounded-card p-5">
-        <h2 className="font-display text-section">Preferences</h2>
-        <div className="flex flex-col items-start gap-2.5 py-3.5 sm:flex-row sm:items-center sm:gap-5">
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium">Appearance</div>
-            <div className="text-ink-muted mt-0.5 text-xs">Light, dark, or match your device</div>
+          <div className="bg-paper-raised rounded-card p-5">
+            <h2 className="font-display text-section">Change password</h2>
+            {hasPassword ? (
+              <ChangePasswordForm />
+            ) : (
+              <p className="text-ink-muted mt-3 text-sm">
+                You signed in with Google, so there&rsquo;s no password to change.
+              </p>
+            )}
           </div>
-          <PillGroup>
-            {APPEARANCES.map((a) => (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={appearance === a}
-                onClick={() => savePreferences(a)}
-                className={pillOption(appearance === a)}
-              >
-                <PillHighlight active={appearance === a} />
-                <span className="relative">{APPEARANCE_LABELS[a]}</span>
-              </button>
-            ))}
-          </PillGroup>
-        </div>
-      </div>
 
-      <BudgetingSection settings={budgetSettings} accounts={accounts} />
+          <DeleteAccountCard
+            email={email}
+            hasPassword={hasPassword}
+            googleReauthenticatedAt={googleReauthenticatedAt}
+          />
+        </>
+      }
+      preferences={
+        <>
+          <div className="bg-paper-raised rounded-card p-5">
+            <h2 className="font-display text-section">Preferences</h2>
+            <div className="flex flex-col items-start gap-2.5 py-3.5 sm:flex-row sm:items-center sm:gap-5">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium">Appearance</div>
+                <div className="text-ink-muted mt-0.5 text-xs">
+                  Light, dark, or match your device
+                </div>
+              </div>
+              <PillGroup>
+                {APPEARANCES.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    aria-pressed={appearance === a}
+                    onClick={() => savePreferences(a)}
+                    className={pillOption(appearance === a)}
+                  >
+                    <PillHighlight active={appearance === a} />
+                    <span className="relative">{APPEARANCE_LABELS[a]}</span>
+                  </button>
+                ))}
+              </PillGroup>
+            </div>
+          </div>
 
-      <RemindersSection
-        available={remindersAvailable}
-        preference={reminderPreference}
-        devices={pushDevices}
-      />
+          <BudgetingSection settings={budgetSettings} accounts={accounts} />
 
-      <AiCategorizationSection settings={aiSettings} models={aiModels} />
-
-      <div className="bg-paper-raised rounded-card p-5">
-        <h2 className="font-display text-section">Change password</h2>
-        {hasPassword ? (
-          <ChangePasswordForm />
-        ) : (
-          <p className="text-ink-muted mt-3 text-sm">
-            You signed in with Google, so there&rsquo;s no password to change.
-          </p>
-        )}
-      </div>
-
-      <ExportDataCard />
-      <ImportDataCard />
-      <DeleteAccountCard
-        email={email}
-        hasPassword={hasPassword}
-        googleReauthenticatedAt={googleReauthenticatedAt}
-      />
-    </div>
+          <RemindersSection
+            available={remindersAvailable}
+            preference={reminderPreference}
+            devices={pushDevices}
+          />
+        </>
+      }
+      ai={<AiCategorizationSection settings={aiSettings} models={aiModels} />}
+      data={
+        <>
+          <ExportDataCard />
+          <ImportDataCard />
+        </>
+      }
+    />
   );
 };

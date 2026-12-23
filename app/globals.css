@@ -191,6 +191,18 @@
   }
 }
 
+/* Tailwind leaves the arrow cursor on buttons; anything you can click shows the hand. */
+@layer base {
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  input:is([type='checkbox'], [type='radio'], [type='file']):not(:disabled),
+  label:has(input:is([type='checkbox'], [type='radio']):not(:disabled)),
+  ::file-selector-button {
+    cursor: pointer;
+  }
+}
+
 body {
   background: var(--paper);
   color: var(--ink);
