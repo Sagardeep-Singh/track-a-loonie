@@ -85,7 +85,6 @@ const evalClause = (row: Row, clause: Record<string, unknown>): boolean => {
       return v.in.includes(row.id);
     }
     case 'isTransfer':
-    case 'isPayment':
       if (typeof value !== 'boolean') return fail(key, clause);
       return row[key] === value;
     default:
@@ -114,7 +113,6 @@ const tx = (overrides: Partial<Row> = {}): Row => ({
   date: '2026-06-15T00:00:00.000Z',
   payee: 'Coffee Shop',
   note: null,
-  isPayment: false,
   importBatchId: null,
   importBatchFilename: null,
   isTransfer: false,
@@ -157,9 +155,8 @@ const fixtures: Row[] = [
   tx({ payee: 'COFFEE bar', amount: '20.00', accountId: 'acc-2' }),
   tx({ payee: null, categoryId: null, categoryName: null, amount: '99.99' }),
   tx({ payee: 'Paycheck', type: 'INCOME', amount: '1500.00', categoryId: 'cat-2' }),
-  tx({ payee: 'Card payment', type: 'INCOME', isPayment: true, amount: '300.00' }),
+  tx({ payee: 'Card payment', type: 'INCOME', isTransfer: true, amount: '300.00' }),
   tx({ payee: 'Transfer out', isTransfer: true, amount: '250.00', categoryId: null }),
-  tx({ payee: 'Both', isPayment: true, isTransfer: true, amount: '75.00' }),
   tx({ payee: '100% Coffee', amount: '100.00' }),
   tx({ payee: '1000 Coffees', amount: '100.01' }),
   tx({ payee: 'Whole_Foods', amount: '55.10' }),
@@ -199,14 +196,10 @@ const cases: [string, Partial<TransactionFilters>][] = [
   ['amountMax unparseable', { amountMax: 'abc' }],
   ['both amount bounds unparseable', { amountMin: 'abc', amountMax: 'xyz' }],
   ['hideTransfers', { hideTransfers: true }],
-  ['hidePayments', { hidePayments: true }],
   ['uncategorizedOnly', { uncategorizedOnly: true }],
   ['pendingReimbursementsOnly', { pendingReimbursementsOnly: true }],
   ['pendingReimbursementsOnly + payee', { pendingReimbursementsOnly: true, payee: 'partial' }],
-  [
-    'all three flags together',
-    { hideTransfers: true, hidePayments: true, uncategorizedOnly: true },
-  ],
+  ['both flags together', { hideTransfers: true, uncategorizedOnly: true }],
   [
     'combined: payee + account + amount range',
     { payee: 'coffee', accountIds: ['acc-1'], amountMin: '4', amountMax: '50' },

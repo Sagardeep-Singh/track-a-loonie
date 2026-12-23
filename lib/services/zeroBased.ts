@@ -486,7 +486,7 @@ export type FrontendZbbOverview = {
   month: number;
   startMonth: number;
   readyToAssign: string;
-  /** on-budget income (not transfers or card payments) dated in `month` */
+  /** on-budget income (not transfers) dated in `month` */
   incomeThisMonth: string;
   assignedThisMonth: string;
   /** assigned to savings goal categories this month (part of assignedThisMonth) */
@@ -528,7 +528,6 @@ export const getZbbOverview = async (
         account: { onBudget: true },
         type: 'INCOME',
         isTransfer: false,
-        isPayment: false,
         date: { gte: start, lt: end },
       },
       _sum: { amount: true },

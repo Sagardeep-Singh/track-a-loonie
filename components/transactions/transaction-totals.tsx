@@ -20,7 +20,7 @@ const Stat = ({
 );
 
 /** Period totals for the transactions list. Credit/Debit/Net sit in their own
- * columns so they read at a glance. Card payments and transfers get toggles to
+ * columns so they read at a glance. Transfers get a toggle to
  * include/exclude them. Reimbursement income is ordinary credit by default;
  * with the expense-month setting its linked part is kept out, on its own
  * quieter line. */
@@ -36,10 +36,7 @@ export const TransactionTotals = ({
   className?: string;
 }): React.ReactElement => {
   const toggles = (
-    [
-      { key: 'payments', label: 'Payments', value: summary.payments },
-      { key: 'transfers', label: 'Transfers', value: summary.transfers },
-    ] as const
+    [{ key: 'transfers', label: 'Transfers', value: summary.transfers }] as const
   ).filter((item) => item.value > 0);
   const excluded = summary.reimbursementIncome > 0;
 

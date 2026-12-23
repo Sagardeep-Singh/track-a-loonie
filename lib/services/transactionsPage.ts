@@ -39,9 +39,7 @@ export type TransactionsPageRequest = TransactionScope & {
 export type TransactionSummary = {
   credit: string;
   debit: string;
-  payments: string;
   transfers: string;
-  paymentsIncome: string;
   transfersIncome: string;
   reimbursementIncome: string;
   net: string;
@@ -149,7 +147,6 @@ export const buildTransactionWhere = (
   const amountMax = finiteAmount(filters.amountMax);
   if (amountMax !== null) and.push({ amount: { lte: amountMax } });
   if (filters.hideTransfers) and.push({ isTransfer: false });
-  if (filters.hidePayments) and.push({ isPayment: false });
   if (filters.uncategorizedOnly) and.push({ categoryId: null });
   if (filters.pendingReimbursementsOnly) {
     if (!options.pendingReimbursementIds) {
@@ -189,7 +186,6 @@ export const toTransactionsPageRequest = (
     amountMin: query.amountMin ?? null,
     amountMax: query.amountMax ?? null,
     hideTransfers: query.hideTransfers,
-    hidePayments: query.hidePayments,
     uncategorizedOnly: query.uncategorizedOnly,
     pendingReimbursementsOnly: query.pendingReimbursementsOnly,
   },
@@ -207,7 +203,6 @@ const olderThan = (cursor: TransactionCursor): Prisma.TransactionWhereInput => (
 const SUMMARY_SELECT = {
   amount: true,
   type: true,
-  isPayment: true,
   isTransfer: true,
   isReimbursable: true,
   reimbursementExpectedAmount: true,
@@ -219,7 +214,6 @@ const SUMMARY_SELECT = {
 type SummaryRow = {
   amount: unknown;
   type: string;
-  isPayment: boolean;
   isTransfer: boolean;
   isReimbursable: boolean;
   reimbursementExpectedAmount: unknown;
@@ -237,7 +231,6 @@ const summarizeRows = (rows: SummaryRow[], inExpenseMonth: boolean): Transaction
     rows.map((r) => ({
       amount: fromCents(toCents(r.amount)),
       type: r.type as FrontendTransaction['type'],
-      isPayment: r.isPayment,
       isTransfer: r.isTransfer,
       isReimbursementIncome: r.reimbursementIncomeLinks.length > 0,
       isReimbursable: r.isReimbursable,
@@ -254,9 +247,7 @@ const summarizeRows = (rows: SummaryRow[], inExpenseMonth: boolean): Transaction
   return {
     credit: totals.credit.toFixed(2),
     debit: totals.debit.toFixed(2),
-    payments: totals.payments.toFixed(2),
     transfers: totals.transfers.toFixed(2),
-    paymentsIncome: totals.paymentsIncome.toFixed(2),
     transfersIncome: totals.transfersIncome.toFixed(2),
     reimbursementIncome: totals.reimbursementIncome.toFixed(2),
     net: totals.net.toFixed(2),
