@@ -3,11 +3,13 @@ import { redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { getServerAuthSession } from '@/lib/auth/session';
 import { isBillingEnabled } from '@/lib/billing/stripe';
-import { formatPlanPrice, intervalLabel } from '@/lib/billing/format';
+import { formatPlanPrice, intervalLabel, yearlySaving } from '@/lib/billing/format';
 import { getBillingSummary, listPlans } from '@/lib/services/billing';
 import { EmbeddedCheckoutForm } from '@/components/billing/embedded-checkout-form';
 import { PlanFeatures } from '@/components/billing/plan-features';
 import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/cn';
+import { TAB_TRACK, tabClass } from '@/lib/ui/choice';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,12 +41,16 @@ const Notice = ({ title, children }: { title: string; children: React.ReactNode 
 const UpgradePage = async ({
   searchParams,
 }: {
-  searchParams: Promise<{ price?: string }>;
+  searchParams: Promise<{ price?: string; interval?: string }>;
 }): Promise<React.ReactElement> => {
-  const { price: requestedPrice } = await searchParams;
+  const { price: requestedPrice, interval } = await searchParams;
   const session = await getServerAuthSession();
   if (!session?.user) {
-    const next = requestedPrice ? `/upgrade?price=${requestedPrice}` : '/upgrade';
+    const next = requestedPrice
+      ? `/upgrade?price=${requestedPrice}`
+      : interval === 'year'
+        ? '/upgrade?interval=year'
+        : '/upgrade';
     redirect(`/login?next=${encodeURIComponent(next)}`);
   }
 
@@ -78,7 +84,13 @@ const UpgradePage = async ({
       </Notice>
     );
   }
-  const price = plan.prices.find((p) => p.id === requestedPrice) ?? plan.prices[0];
+  const price =
+    plan.prices.find((p) => p.id === requestedPrice) ??
+    plan.prices.find((p) => p.interval === interval) ??
+    plan.prices[0];
+  const monthly = plan.prices.find((p) => p.interval === 'month');
+  const yearly = plan.prices.find((p) => p.interval === 'year' && p.currency === monthly?.currency);
+  const saving = monthly && yearly ? yearlySaving(monthly.unitAmount, yearly.unitAmount) : 0;
 
   return (
     <div className="animate-[fade-up_0.3s_ease-out]">
@@ -92,12 +104,33 @@ const UpgradePage = async ({
             {plan.name}
           </h1>
           {plan.description && <p className="text-ink-muted mt-2 text-sm">{plan.description}</p>}
+          {monthly && yearly && (
+            <nav aria-label="Billing period" className={cn(TAB_TRACK, 'mt-5')}>
+              {[monthly, yearly].map((option) => (
+                // A full page load: Stripe allows one embedded checkout per page.
+                <a
+                  key={option.id}
+                  href={`/upgrade?interval=${option.interval}`}
+                  aria-current={option.id === price.id ? 'true' : undefined}
+                  className={cn(tabClass(option.id === price.id), 'flex-1')}
+                >
+                  {option.interval === 'year' ? 'Yearly' : 'Monthly'}
+                </a>
+              ))}
+            </nav>
+          )}
           <p className="mt-5 flex items-baseline gap-2">
             <span className="font-display text-ink text-[40px]">
               {formatPlanPrice(price.unitAmount, price.currency)}
             </span>
             <span className="text-ink-muted text-sm">{intervalLabel(price.interval)}</span>
           </p>
+          {saving > 0 && (
+            <p className="text-ink-muted mt-1 text-sm">
+              {price.interval === 'year' ? 'You save' : 'Pay yearly and save'}{' '}
+              {formatPlanPrice(saving, price.currency)} a year.
+            </p>
+          )}
           <div className="border-line mt-5 border-t pt-5">
             <PlanFeatures entitlements={plan.entitlements} />
           </div>

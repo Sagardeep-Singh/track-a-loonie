@@ -16,6 +16,7 @@ const { prismaMock, stripeMock } = vi.hoisted(() => ({
     billingPortal: { sessions: { create: vi.fn() } },
     subscriptions: { retrieve: vi.fn(), update: vi.fn(), cancel: vi.fn() },
     products: { retrieve: vi.fn() },
+    invoices: { createPreview: vi.fn() },
   },
 }));
 
@@ -32,7 +33,9 @@ const {
   getCheckoutResult,
   handleStripeEvent,
   listPlans,
+  previewYearlySwitch,
   setCancelAtPeriodEnd,
+  switchToYearly,
   syncSubscription,
 } = await import('@/lib/services/billing');
 const { ServiceValidationError } = await import('@/lib/services/common');
@@ -124,7 +127,7 @@ describe('getBillingSummary', () => {
         status: 'ACTIVE',
         currentPeriodEnd: new Date('2026-12-05T00:00:00Z'),
         cancelAtPeriodEnd: true,
-        plan: { name: 'Plus' },
+        plan: { name: 'Plus', prices: [] },
       },
     });
     expect(await getBillingSummary('user-1')).toMatchObject({
@@ -132,6 +135,59 @@ describe('getBillingSummary', () => {
       isPaid: true,
       currentPeriodEnd: '2026-12-05T00:00:00.000Z',
       cancelAtPeriodEnd: true,
+    });
+  });
+
+  describe('yearly price', () => {
+    const monthly = {
+      stripePriceId: 'price_plus',
+      unitAmount: 499,
+      currency: 'cad',
+      interval: 'month',
+      isActive: true,
+    };
+    const yearly = {
+      ...monthly,
+      stripePriceId: 'price_year',
+      unitAmount: 4999,
+      interval: 'year',
+    };
+    const summaryFor = (subscription: Record<string, unknown>, prices = [monthly, yearly]) => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        stripeCustomerId: 'cus_1',
+        subscription: {
+          status: 'ACTIVE',
+          stripePriceId: 'price_plus',
+          currentPeriodEnd: new Date('2026-12-05T00:00:00Z'),
+          cancelAtPeriodEnd: false,
+          plan: { name: 'Plus', prices },
+          ...subscription,
+        },
+      });
+      return getBillingSummary('user-1');
+    };
+
+    it('offers it to a monthly subscriber', async () => {
+      const summary = await summaryFor({});
+      expect(summary.price).toMatchObject({ id: 'price_plus', unitAmount: 499 });
+      expect(summary.yearlyPrice).toMatchObject({ id: 'price_year', unitAmount: 4999 });
+    });
+
+    it('reports a yearly subscriber without offering it again', async () => {
+      const summary = await summaryFor({ stripePriceId: 'price_year' });
+      expect(summary.price).toMatchObject({ interval: 'year' });
+      expect(summary.yearlyPrice).toBeNull();
+    });
+
+    it('is not offered while ending, past due, archived or in another currency', async () => {
+      expect((await summaryFor({ cancelAtPeriodEnd: true })).yearlyPrice).toBeNull();
+      expect((await summaryFor({ status: 'PAST_DUE' })).yearlyPrice).toBeNull();
+      expect(
+        (await summaryFor({}, [monthly, { ...yearly, isActive: false }])).yearlyPrice,
+      ).toBeNull();
+      expect(
+        (await summaryFor({}, [monthly, { ...yearly, currency: 'usd' }])).yearlyPrice,
+      ).toBeNull();
     });
   });
 });
@@ -372,6 +428,97 @@ describe('setCancelAtPeriodEnd', () => {
     expect(prismaMock.subscription.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ update: expect.objectContaining({ status: 'CANCELED' }) }),
     );
+  });
+});
+
+describe('switching to yearly', () => {
+  const withInterval = (interval: string, overrides: Record<string, unknown> = {}) =>
+    stripeSubscription({
+      items: {
+        data: [
+          {
+            id: 'si_1',
+            price: {
+              id: interval === 'year' ? 'price_year' : 'price_plus',
+              currency: 'cad',
+              recurring: { interval },
+            },
+            current_period_end: 1_800_000_000,
+          },
+        ],
+      },
+      ...overrides,
+    });
+  const items = [{ id: 'si_1', price: 'price_year' }];
+
+  beforeEach(() => {
+    prismaMock.user.findUnique.mockResolvedValue({ id: 'user-1' });
+    prismaMock.planPrice.findUnique.mockResolvedValue({ planId: 'plan-plus' });
+    prismaMock.planPrice.findFirst.mockResolvedValue({ stripePriceId: 'price_year' });
+    prismaMock.subscription.findUnique.mockResolvedValue({
+      stripeSubscriptionId: 'sub_1',
+      planId: 'plan-plus',
+      status: 'ACTIVE',
+    });
+    stripeMock.subscriptions.retrieve.mockResolvedValue(withInterval('month'));
+    stripeMock.subscriptions.update.mockResolvedValue({});
+  });
+
+  it("previews the charge for the user's own plan without changing anything", async () => {
+    stripeMock.invoices.createPreview.mockResolvedValue({ amount_due: 4620, currency: 'cad' });
+    expect(await previewYearlySwitch('user-1')).toEqual({ amountDue: 4620, currency: 'cad' });
+    expect(prismaMock.planPrice.findFirst).toHaveBeenCalledWith({
+      where: { planId: 'plan-plus', interval: 'year', currency: 'cad', isActive: true },
+    });
+    expect(stripeMock.invoices.createPreview).toHaveBeenCalledWith({
+      subscription: 'sub_1',
+      subscription_details: { items, proration_behavior: 'always_invoice' },
+    });
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it('replaces the price, charges right away and mirrors the result', async () => {
+    stripeMock.subscriptions.retrieve
+      .mockResolvedValueOnce(withInterval('month'))
+      .mockResolvedValueOnce(withInterval('year'));
+    await switchToYearly('user-1');
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledWith('sub_1', {
+      items,
+      proration_behavior: 'always_invoice',
+      payment_behavior: 'error_if_incomplete',
+    });
+    expect(prismaMock.subscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ stripePriceId: 'price_year' }) }),
+    );
+  });
+
+  it('explains a declined payment and lets other Stripe errors through', async () => {
+    stripeMock.subscriptions.update.mockRejectedValue({ type: 'StripeCardError' });
+    await expect(switchToYearly('user-1')).rejects.toThrow('still on monthly billing');
+    const outage = new Error('down');
+    stripeMock.subscriptions.update.mockRejectedValue(outage);
+    await expect(switchToYearly('user-1')).rejects.toBe(outage);
+  });
+
+  it.each([
+    ['already yearly', withInterval('year')],
+    ['ending', withInterval('month', { cancel_at_period_end: true })],
+    ['past due', withInterval('month', { status: 'past_due' })],
+  ])('refuses and re-syncs a plan that is %s in Stripe', async (_label, subscription) => {
+    stripeMock.subscriptions.retrieve.mockResolvedValue(subscription);
+    await expect(switchToYearly('user-1')).rejects.toThrow(ServiceValidationError);
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+    expect(prismaMock.subscription.upsert).toHaveBeenCalled();
+  });
+
+  it('refuses without a paid plan, a yearly price or billing', async () => {
+    prismaMock.planPrice.findFirst.mockResolvedValue(null);
+    await expect(switchToYearly('user-1')).rejects.toThrow("isn't available");
+    prismaMock.subscription.findUnique.mockResolvedValue(null);
+    await expect(switchToYearly('user-1')).rejects.toThrow("don't have a paid plan");
+    vi.stubEnv('STRIPE_SECRET_KEY', '');
+    await expect(switchToYearly('user-1')).rejects.toThrow(ServiceValidationError);
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
   });
 });
 

@@ -1,4 +1,4 @@
-import { Prisma, type SubscriptionStatus } from '@prisma/client';
+import { Prisma, type PlanPrice, type SubscriptionStatus } from '@prisma/client';
 import type Stripe from 'stripe';
 import { prisma } from '@/lib/db/prisma';
 import { appBaseUrl } from '@/lib/http/appUrl';
@@ -44,9 +44,19 @@ export type BillingSummary = {
   status: SubscriptionStatus | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  /** what a paid user pays now */
+  price: FrontendPlanPrice | null;
+  /** the yearly price a monthly subscriber can move to, if the plan has one */
+  yearlyPrice: FrontendPlanPrice | null;
   /** the portal needs a Stripe customer to open */
   canManage: boolean;
   entitlements: Entitlements;
+};
+
+export type YearlySwitchPreview = {
+  /** charged on switching, after credit for the unused part of the month */
+  amountDue: number;
+  currency: string;
 };
 
 export type CheckoutResult = { status: 'complete' | 'open' | 'expired' };
@@ -74,6 +84,13 @@ const idOf = (value: string | { id: string } | null): string | null =>
 const isEnding = (subscription: Stripe.Subscription): boolean =>
   subscription.cancel_at_period_end || !!subscription.cancel_at;
 
+const toFrontendPrice = (price: PlanPrice): FrontendPlanPrice => ({
+  id: price.stripePriceId,
+  unitAmount: price.unitAmount,
+  currency: price.currency,
+  interval: price.interval,
+});
+
 const assertBillingEnabled = (): void => {
   if (!isBillingEnabled()) throw new ServiceValidationError('Billing is not set up here.');
 };
@@ -90,12 +107,7 @@ export const listPlans = async (): Promise<FrontendPlan[]> => {
       name: p.name,
       description: p.description,
       entitlements: readStoredEntitlements(p.entitlements),
-      prices: p.prices.map((price) => ({
-        id: price.stripePriceId,
-        unitAmount: price.unitAmount,
-        currency: price.currency,
-        interval: price.interval,
-      })),
+      prices: p.prices.map(toFrontendPrice),
     }))
     .sort((a, b) => a.prices[0].unitAmount - b.prices[0].unitAmount);
 };
@@ -107,12 +119,20 @@ export const getBillingSummary = async (userId: string): Promise<BillingSummary>
       where: { id: userId },
       select: {
         stripeCustomerId: true,
-        subscription: { include: { plan: { select: { name: true } } } },
+        subscription: { include: { plan: { select: { name: true, prices: true } } } },
       },
     }),
   ]);
   const subscription = user?.subscription ?? null;
   const isPaid = !!subscription && ENTITLED_STATUSES.includes(subscription.status);
+  const prices = isPaid ? subscription.plan.prices : [];
+  const price = prices.find((p) => p.stripePriceId === subscription?.stripePriceId);
+  const yearlyPrice =
+    price?.interval === 'month' &&
+    subscription?.status === 'ACTIVE' &&
+    !subscription.cancelAtPeriodEnd
+      ? prices.find((p) => p.isActive && p.interval === 'year' && p.currency === price.currency)
+      : undefined;
   return {
     enabled: isBillingEnabled(),
     planName: isPaid ? subscription.plan.name : 'Free',
@@ -120,6 +140,8 @@ export const getBillingSummary = async (userId: string): Promise<BillingSummary>
     status: subscription?.status ?? null,
     currentPeriodEnd: isPaid ? subscription.currentPeriodEnd.toISOString() : null,
     cancelAtPeriodEnd: isPaid ? subscription.cancelAtPeriodEnd : false,
+    price: price ? toFrontendPrice(price) : null,
+    yearlyPrice: yearlyPrice ? toFrontendPrice(yearlyPrice) : null,
     canManage: !!user?.stripeCustomerId,
     entitlements,
   };
@@ -381,6 +403,75 @@ export const setCancelAtPeriodEnd = async (userId: string, cancel: boolean): Pro
     );
   }
   await syncSubscription(id);
+};
+
+/**
+ * What moving a monthly subscriber to their plan's yearly price takes. Reads
+ * Stripe first, and mirrors it when the switch no longer applies.
+ */
+const getYearlySwitch = async (
+  userId: string,
+): Promise<{
+  subscription: Stripe.Subscription;
+  items: { id: string; price: string }[];
+}> => {
+  assertBillingEnabled();
+  const stored = await prisma.subscription.findUnique({ where: { userId } });
+  if (!stored || !ENTITLED_STATUSES.includes(stored.status)) {
+    throw new ServiceValidationError("You don't have a paid plan.");
+  }
+  const subscription = await getStripe().subscriptions.retrieve(stored.stripeSubscriptionId);
+  const item = subscription.items.data[0];
+  if (
+    subscription.status !== 'active' ||
+    isEnding(subscription) ||
+    item?.price.recurring?.interval !== 'month'
+  ) {
+    await syncSubscription(subscription.id);
+    throw new ServiceValidationError("Your plan can't be switched to yearly right now.");
+  }
+  const yearly = await prisma.planPrice.findFirst({
+    where: {
+      planId: stored.planId,
+      interval: 'year',
+      currency: item.price.currency,
+      isActive: true,
+    },
+  });
+  if (!yearly) throw new ServiceValidationError("Yearly billing isn't available for your plan.");
+  return { subscription, items: [{ id: item.id, price: yearly.stripePriceId }] };
+};
+
+export const previewYearlySwitch = async (userId: string): Promise<YearlySwitchPreview> => {
+  const { subscription, items } = await getYearlySwitch(userId);
+  const invoice = await getStripe().invoices.createPreview({
+    subscription: subscription.id,
+    subscription_details: { items, proration_behavior: 'always_invoice' },
+  });
+  return { amountDue: invoice.amount_due, currency: invoice.currency };
+};
+
+/**
+ * Starts the yearly period today and charges for it right away, less the
+ * unused part of the month. A failed payment leaves the monthly plan as it was.
+ */
+export const switchToYearly = async (userId: string): Promise<void> => {
+  const { subscription, items } = await getYearlySwitch(userId);
+  try {
+    await getStripe().subscriptions.update(subscription.id, {
+      items,
+      proration_behavior: 'always_invoice',
+      payment_behavior: 'error_if_incomplete',
+    });
+  } catch (error) {
+    if ((error as { type?: string }).type === 'StripeCardError') {
+      throw new ServiceValidationError(
+        "Your payment didn't go through, so you're still on monthly billing. Update your card in Manage billing and try again.",
+      );
+    }
+    throw error;
+  }
+  await syncSubscription(subscription.id);
 };
 
 const dispatch = async (event: Stripe.Event): Promise<void> => {

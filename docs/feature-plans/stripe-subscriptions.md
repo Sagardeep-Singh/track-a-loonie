@@ -10,25 +10,25 @@ somewhere users can pick from, and the app has to enforce each plan's limits on 
 
 From the owner's pricing page (trackaloonie.ca/pricing, not in this repo):
 
-| Feature                                      | Free           | Plus (C$4.99/month) |
-| -------------------------------------------- | -------------- | ------------------- |
-| Accounts                                     | 2              | Unlimited           |
-| Visible history                              | Last 12 months | All                 |
-| Manual transactions, CSV import, import undo | Included       | Included            |
-| Bank CSV presets (coming soon)               | Included       | Included            |
-| Categories, rules, Categorize queue          | Included       | Included            |
-| Monthly budgets, Overview, drilldowns        | Included       | Included            |
-| Transfer matching                            | Included       | Included            |
-| AI suggestions (your own key)                | Included       | Included            |
-| Data export, account deletion                | Always         | Always              |
-| Spending trends                              | Not included   | Included            |
-| Reimbursable expenses                        | Not included   | Included            |
-| Credit card statement cycles                 | Not included   | Included            |
-| Push reminders                               | Not included   | Included            |
+| Feature                                      | Free           | Plus (C$4.99/month or C$49.99/year) |
+| -------------------------------------------- | -------------- | ----------------------------------- |
+| Accounts                                     | 2              | Unlimited                           |
+| Visible history                              | Last 12 months | All                                 |
+| Manual transactions, CSV import, import undo | Included       | Included                            |
+| Bank CSV presets (coming soon)               | Included       | Included                            |
+| Categories, rules, Categorize queue          | Included       | Included                            |
+| Monthly budgets, Overview, drilldowns        | Included       | Included                            |
+| Transfer matching                            | Included       | Included                            |
+| AI suggestions (your own key)                | Included       | Included                            |
+| Data export, account deletion                | Always         | Always                              |
+| Spending trends                              | Not included   | Included                            |
+| Reimbursable expenses                        | Not included   | Included                            |
+| Credit card statement cycles                 | Not included   | Included                            |
+| Push reminders                               | Not included   | Included                            |
 
 So the restrictions are one count limit (accounts), one history window, and four feature
-flags. Everything else stays ungated. Monthly price only for now; the model supports a yearly
-Price later with no code change.
+flags. Everything else stays ungated. Yearly is a second Price on the same Plus product and
+unlocks exactly the same things.
 
 ## Scope
 
@@ -227,9 +227,10 @@ Free limits live in code (`FREE_ENTITLEMENTS`), not in a row or in Stripe.
 **Subscribe**
 
 1. "Upgrade to Plus" (marketing pricing page, billing settings, any `UpgradePrompt`) links
-   to `/upgrade` (optionally `?price=<stripePriceId>`) in the app. A signed-out visitor goes
+   to `/upgrade` (optionally `?interval=year` or `?price=<stripePriceId>`) in the app. A signed-out visitor goes
    through login or sign-up and comes back to it.
-2. The `/upgrade` page shows the plan summary (name, C$4.99/month, what's included) next to
+2. The `/upgrade` page shows the plan summary (name, a Monthly/Yearly choice when
+   the plan has both prices, what's included) next to
    **Stripe Embedded Checkout** (`ui_mode: 'embedded_page'`, `@stripe/stripe-js` +
    `@stripe/react-stripe-js`). The user enters card details on our page; Stripe handles
    the card form, 3-D Secure, Apple/Google Pay and SCA, so no card data touches our server
@@ -252,9 +253,15 @@ Free limits live in code (`FREE_ENTITLEMENTS`), not in a row or in Stripe.
 **Manage**
 
 - `POST /api/billing/portal` → `createPortalSession(userId)` returns the Customer Portal URL.
-  Plan switches and card updates happen there; it can cancel too.
+  Card updates happen there; it can cancel too.
 - `PATCH /api/billing/subscription { cancelAtPeriodEnd }` → `setCancelAtPeriodEnd(userId, cancel)`
   cancels at period end or resumes, from the Plan card in Settings.
+- `GET /api/billing/yearly` → `previewYearlySwitch(userId)` returns what Stripe would charge now;
+  `POST` → `switchToYearly(userId)` makes the switch. The year starts that day and is charged
+  right away, less credit for the unused part of the month. If the payment fails, nothing
+  changes (`payment_behavior: 'error_if_incomplete'`).
+- Yearly to monthly isn't offered in the app: switching right away would leave most of a year as
+  credit. Cancel, then subscribe monthly once the year ends.
 
 **Webhook** `POST /api/stripe/webhook`
 
@@ -398,6 +405,7 @@ card through the full subscribe, switch, cancel flow.
 - [x] Plan card in Settings, `UpgradePrompt`, gated form fields and picker months
 - [x] Cancel and resume in Settings, without the portal
 - [x] Plan badge in the sidebar and the phone's More menu
+- [x] Monthly/Yearly choice on `/upgrade` and "Switch to yearly" in Settings
 - [ ] Point the marketing site's "Upgrade to Plus" button at `/upgrade` (outside this repo)
 - [x] Unit tests and e2e spec
 - [x] README: Stripe setup steps (products, metadata keys, webhook endpoint, portal config)

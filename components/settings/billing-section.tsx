@@ -3,12 +3,13 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CreditCard } from 'lucide-react';
-import { patchJSON, postJSON } from '@/lib/api-client';
+import { getJSON, patchJSON, postJSON } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FormError } from '@/components/ui/field';
 import { UpgradeLink } from '@/components/billing/upgrade-prompt';
-import type { BillingSummary } from '@/lib/services/billing';
+import { formatPlanPrice, intervalLabel } from '@/lib/billing/format';
+import type { BillingSummary, YearlySwitchPreview } from '@/lib/services/billing';
 
 const DATE = new Intl.DateTimeFormat('en-CA', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -25,14 +26,19 @@ const statusLine = (billing: BillingSummary): string => {
     return "Your last payment didn't go through. Update your card to keep Plus.";
   }
   if (billing.cancelAtPeriodEnd) return end ? `Ends on ${end}. You won't be charged again.` : '';
-  return end ? `Renews on ${end}.` : '';
+  const price = billing.price
+    ? `${formatPlanPrice(billing.price.unitAmount, billing.price.currency)} ${intervalLabel(billing.price.interval)}. `
+    : '';
+  return end ? `${price}Renews on ${end}.` : price;
 };
 
-/** Current plan: cancel or resume it here, change the card or plan in Stripe's portal. */
+/** Current plan: cancel, resume or move to yearly here, change the card in Stripe's portal. */
 export const BillingSection = ({ billing }: { billing: BillingSummary }): React.ReactElement => {
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [loadingYearly, setLoadingYearly] = useState(false);
+  const [yearlySwitch, setYearlySwitch] = useState<YearlySwitchPreview | null>(null);
   const [saving, setSaving] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +68,31 @@ export const BillingSection = ({ billing }: { billing: BillingSummary }): React.
     startRefresh(() => router.refresh());
   };
 
+  const openYearlySwitch = async (): Promise<void> => {
+    setLoadingYearly(true);
+    setError(null);
+    const result = await getJSON<YearlySwitchPreview>('/api/billing/yearly');
+    setLoadingYearly(false);
+    if (!result.ok) {
+      setError(result.error ?? "Couldn't work out the yearly price. Try again in a moment.");
+      startRefresh(() => router.refresh());
+      return;
+    }
+    setYearlySwitch(result.data);
+  };
+
+  const switchToYearly = async (): Promise<void> => {
+    setSaving(true);
+    setError(null);
+    const result = await postJSON('/api/billing/yearly');
+    setSaving(false);
+    setYearlySwitch(null);
+    if (!result.ok) {
+      setError(result.error ?? "Couldn't switch to yearly. Try again in a moment.");
+    }
+    startRefresh(() => router.refresh());
+  };
+
   return (
     <div className="bg-paper-raised rounded-card p-5">
       <h2 className="font-display text-section">Plan</h2>
@@ -75,6 +106,11 @@ export const BillingSection = ({ billing }: { billing: BillingSummary }): React.
         {billing.isPaid || billing.canManage ? (
           <div className="flex flex-wrap gap-2">
             {!billing.isPaid && <UpgradeLink />}
+            {billing.yearlyPrice && (
+              <Button loading={loadingYearly || refreshing} onClick={openYearlySwitch}>
+                Switch to yearly
+              </Button>
+            )}
             {billing.isPaid &&
               (billing.cancelAtPeriodEnd ? (
                 <Button loading={saving || refreshing} onClick={() => setCancel(false)}>
@@ -109,6 +145,23 @@ export const BillingSection = ({ billing }: { billing: BillingSummary }): React.
         onConfirm={() => setCancel(true)}
         onCancel={() => setConfirmingCancel(false)}
       />
+      {billing.yearlyPrice && (
+        <ConfirmDialog
+          open={yearlySwitch !== null}
+          title="Switch to yearly?"
+          description={
+            yearlySwitch
+              ? `You'll be charged ${formatPlanPrice(yearlySwitch.amountDue, yearlySwitch.currency)} today. That's ${formatPlanPrice(billing.yearlyPrice.unitAmount, billing.yearlyPrice.currency)} for a year of ${billing.planName}, less what's left of the month you already paid for. Your year starts today and renews yearly until you cancel.`
+              : ''
+          }
+          confirmLabel="Switch and pay"
+          cancelLabel="Stay monthly"
+          danger={false}
+          pending={saving}
+          onConfirm={switchToYearly}
+          onCancel={() => setYearlySwitch(null)}
+        />
+      )}
     </div>
   );
 };

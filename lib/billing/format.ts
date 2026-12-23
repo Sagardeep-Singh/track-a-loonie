@@ -7,5 +7,9 @@ export const formatPlanPrice = (unitAmount: number, currency: string): string =>
   return `${PREFIX[currency.toLowerCase()] ?? `${currency.toUpperCase()} `}${value}`;
 };
 
+/** What 12 monthly payments cost over one yearly one, in cents; 0 when yearly isn't cheaper. */
+export const yearlySaving = (monthlyAmount: number, yearlyAmount: number): number =>
+  Math.max(0, monthlyAmount * 12 - yearlyAmount);
+
 export const intervalLabel = (interval: string): string =>
   interval === 'year' ? 'per year' : 'per month';
