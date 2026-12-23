@@ -55,4 +55,4 @@ The token values are in `app/globals.css`. `tests/unit/lib/design-tokens.test.ts
 - The Transactions totals leave out card payments and transfers until they are turned on under "Also count", so they agree with Overview.
 - New Canadian accounts say "Chequing". The stored account type doesn't change.
 
-No schema change. One new route, `POST /api/onboarding/plan`, creates the starter account, categories and budgets for the intro.
+No schema change. One new route, `POST /api/onboarding/plan`, creates the missing categories and the month's budgets for the intro.
