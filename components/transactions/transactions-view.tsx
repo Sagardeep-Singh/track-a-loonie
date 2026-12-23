@@ -556,7 +556,7 @@ export const TransactionsView = ({
         <div
           data-testid="transactions-search-desktop"
           data-pending={pending ? 'true' : 'false'}
-          className="border-line bg-paper-raised flex shrink-0 items-center gap-2 rounded-[10px] border px-3.5 py-2"
+          className="border-control bg-paper-raised rounded-control flex shrink-0 items-center gap-2 border px-3.5 py-2"
         >
           <SearchIcon size={15} className={searchIconClass} aria-hidden="true" />
           <input
@@ -576,7 +576,7 @@ export const TransactionsView = ({
         >
           Filters
           {activeFilterCount > 0 && (
-            <span className="bg-iris text-paper-raised rounded-full px-1.5 py-0.5 font-mono text-xs tabular-nums">
+            <span className="bg-ink text-on-ink rounded-full px-1.5 py-0.5 font-mono text-xs tabular-nums">
               {activeFilterCount}
             </span>
           )}
@@ -596,7 +596,7 @@ export const TransactionsView = ({
           Match transfers
         </Button>
         <Button type="button" onClick={openCreate} icon={Plus} className="shrink-0">
-          Add transaction
+          Log a transaction
         </Button>
       </div>
 
@@ -680,7 +680,7 @@ export const TransactionsView = ({
                       {formatMoney(Math.abs(dayTotal))}
                     </span>
                   </div>
-                  <div className="border-line bg-paper-raised relative rounded-2xl border px-6">
+                  <div className="bg-paper-raised rounded-card relative px-6">
                     <AnimatePresence mode="popLayout" initial={false} custom={animateRows}>
                       {dayRows.map((t) => (
                         <m.div
@@ -757,7 +757,7 @@ export const TransactionsView = ({
           <div
             data-testid="transactions-search-mobile"
             data-pending={pending ? 'true' : 'false'}
-            className="border-line bg-paper-raised flex flex-1 items-center gap-2.25 rounded-[10px] border px-3.75 py-0"
+            className="border-control bg-paper-raised rounded-control flex flex-1 items-center gap-2.25 border px-3.75 py-0"
           >
             <SearchIcon size={15} className={searchIconClass} aria-hidden="true" />
             <input
@@ -773,11 +773,11 @@ export const TransactionsView = ({
             onClick={openFiltersDialog}
             aria-label="Filters"
             data-testid="mobile-filters-button"
-            className="border-line bg-paper-raised text-ink relative flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[10px] border"
+            className="border-control bg-paper-raised text-ink rounded-control relative flex h-[46px] w-[46px] shrink-0 items-center justify-center border"
           >
             <SlidersHorizontal size={17} />
             {activeFilterCount > 0 && (
-              <span className="bg-iris text-paper-raised absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-mono text-xs tabular-nums">
+              <span className="bg-ink text-on-ink absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-mono text-xs tabular-nums">
                 {activeFilterCount}
               </span>
             )}
@@ -846,7 +846,7 @@ export const TransactionsView = ({
                             {...rowMotion}
                             data-testid="transaction-row-mobile"
                             onClick={() => openDetail(t)}
-                            className="border-line bg-paper-raised cursor-pointer rounded-2xl border p-3.5"
+                            className="bg-paper-raised rounded-card cursor-pointer p-3.5"
                           >
                             <div className="flex items-baseline justify-between gap-3">
                               <span className="truncate text-base font-semibold tracking-[-0.01em]">
@@ -885,7 +885,7 @@ export const TransactionsView = ({
         key={`dialog-${dialogKey}`}
         open={open}
         onClose={() => setOpen(false)}
-        title="Add transaction"
+        title="Log a transaction"
       >
         <TransactionForm
           accounts={accounts}
@@ -902,7 +902,7 @@ export const TransactionsView = ({
       >
         {detail && (
           <>
-            <div className="font-display mt-4 text-xl font-semibold tracking-[-0.02em]">
+            <div className="font-display text-section mt-4">
               {detail.payee || detail.categoryName || 'Transaction'}
             </div>
             <div className="mt-4.5">

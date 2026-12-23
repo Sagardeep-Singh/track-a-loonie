@@ -8,7 +8,7 @@ export const MoreOptions = ({
   defaultOpen: boolean;
   children: React.ReactNode;
 }): React.ReactElement => (
-  <details open={defaultOpen} className="group border-line rounded-[10px] border">
+  <details open={defaultOpen} className="group border-control rounded-control border">
     <summary className="text-ink flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
       More options
       <ChevronDown

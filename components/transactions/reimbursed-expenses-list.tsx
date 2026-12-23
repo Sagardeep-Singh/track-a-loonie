@@ -32,7 +32,7 @@ export const ReimbursedExpensesList = ({
   }, [incomeTransactionId]);
 
   return (
-    <div className="border-line bg-paper-sunk mt-3 rounded-2xl border p-4">
+    <div className="border-line bg-paper-sunk rounded-card mt-3 border p-4">
       <span className="text-ink-muted flex items-center gap-1.5 text-xs font-semibold tracking-[0.1em]">
         <HandCoins size={12} />
         Reimburses

@@ -9,7 +9,7 @@ import type { MetadataRoute } from 'next';
  * app shell, and the protected layout already bounces a signed-out visitor to
  * `/login`, so the unauthenticated case still works.
  *
- * Colors are the light `--paper` token and `--lake` from
+ * Colors are the light `--paper` token from
  * `app/globals.css`; the manifest can't read CSS variables, so they're duplicated
  * literally here.
  */
@@ -21,14 +21,14 @@ const manifest = (): MetadataRoute.Manifest => ({
   scope: '/',
   display: 'standalone',
   orientation: 'portrait',
-  background_color: '#f3f7f5',
-  theme_color: '#0c3b3a',
+  background_color: '#e8eeed',
+  theme_color: '#e8eeed',
   icons: [
     { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
     {
       // Separate maskable art with the safe-zone padding Android's adaptive icon
-      // crop expects — reusing the `any` icon here would clip the coin.
+      // crop expects — reusing the `any` icon here would clip the ring.
       src: '/icons/icon-maskable-512.png',
       sizes: '512x512',
       type: 'image/png',

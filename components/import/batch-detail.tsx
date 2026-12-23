@@ -38,7 +38,7 @@ export const BatchDetail = ({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
-              <h2 className="font-display truncate text-lg font-semibold">{batch.filename}</h2>
+              <h2 className="font-display text-section truncate">{batch.filename}</h2>
               {batch.status === 'UNDONE' && (
                 <span className="border-line text-ink-muted shrink-0 rounded-full border px-2.5 py-1 text-xs">
                   Undone {batch.undoneAt ? formatDate(batch.undoneAt) : ''}
@@ -69,7 +69,7 @@ export const BatchDetail = ({
       </Card>
 
       {batch.status === 'UNDONE' ? (
-        <div className="border-line bg-paper-sunk text-ink-muted flex flex-col items-center gap-2 rounded-2xl border border-dashed p-8 text-center">
+        <div className="border-line bg-paper-sunk text-ink-muted rounded-card flex flex-col items-center gap-2 border border-dashed p-8 text-center">
           <Trash2 size={18} />
           <p className="text-sm">
             These transactions were removed when this import was undone on{' '}

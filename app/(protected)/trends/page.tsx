@@ -94,16 +94,16 @@ const TrendsPage = async ({
       ) : (
         <div className="mt-6.5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.5fr_1fr]">
           <div className="flex min-w-0 flex-col gap-5">
-            <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
+            <div className="bg-paper-raised rounded-card p-5.5">
               <div className="mb-4.5 flex items-baseline justify-between">
-                <h2 className="font-display text-base font-semibold">Income and spending</h2>
+                <h2 className="font-display text-section">Income and spending</h2>
               </div>
               <SpendingLineChart months={data.months} />
             </div>
 
-            <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
+            <div className="bg-paper-raised rounded-card p-5.5">
               <div className="mb-4.5 flex items-baseline justify-between">
-                <h2 className="font-display text-base font-semibold">By category</h2>
+                <h2 className="font-display text-section">By category</h2>
               </div>
               <CategoryBreakdownBar
                 months={data.months}
@@ -115,13 +115,13 @@ const TrendsPage = async ({
           </div>
 
           <div className="flex min-w-0 flex-col gap-5">
-            <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
+            <div className="bg-paper-raised rounded-card p-5.5">
               <SpendingHeadline headline={data.headline} />
             </div>
 
-            <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
+            <div className="bg-paper-raised rounded-card p-5.5">
               <div className="mb-4 flex items-baseline justify-between">
-                <h2 className="font-display text-base font-semibold">Biggest changes</h2>
+                <h2 className="font-display text-section">Biggest changes</h2>
                 <span className="text-ink-muted text-xs">
                   {data.headline.currentRangeLabel} against {data.headline.priorRangeLabel}
                 </span>

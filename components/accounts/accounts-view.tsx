@@ -88,15 +88,15 @@ export const AccountsView = ({
         key={account.id}
         style={{ '--i': index } as React.CSSProperties}
         className={cn(
-          'stagger-item bg-paper-raised rounded-2xl border p-5.5',
-          noStartingBalance ? 'border-brass/40' : 'border-line',
+          'stagger-item bg-paper-raised rounded-card p-5.5',
+          noStartingBalance && 'ring-brass ring-1',
         )}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <Link
               href={`/accounts/${account.id}`}
-              className="font-display -my-3 inline-block py-3 text-base font-semibold hover:underline"
+              className="-my-3 inline-block py-3 text-base font-semibold hover:underline"
             >
               {account.name}
             </Link>
@@ -157,7 +157,12 @@ export const AccountsView = ({
 
         <div className="border-line mt-4.5 flex flex-wrap gap-2 border-t pt-4">
           {account.tracksBalance && (
-            <Button type="button" icon={RefreshCw} onClick={() => setLoggingFor(account)}>
+            <Button
+              type="button"
+              variant="secondary"
+              icon={RefreshCw}
+              onClick={() => setLoggingFor(account)}
+            >
               Log balance
             </Button>
           )}
@@ -196,7 +201,7 @@ export const AccountsView = ({
       {initialAccounts.length > 0 && <ReimbursementSummaryCard summary={pendingReimbursement} />}
 
       {initialAccounts.length > 0 && (
-        <div className="border-line bg-paper-raised mb-4 rounded-2xl border p-5.5">
+        <div className="bg-paper-raised rounded-card mb-4 p-5.5">
           <div className="text-ink-muted text-xs">
             Net across {initialAccounts.length} account{initialAccounts.length === 1 ? '' : 's'}
           </div>

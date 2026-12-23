@@ -1,4 +1,4 @@
-/** The one status scale every budget number, bar and coin uses. */
+/** The one status scale every budget number, bar and ring uses. */
 export type BudgetStatus = 'fine' | 'close' | 'over';
 
 export const CLOSE_AT = 0.85;
@@ -13,12 +13,12 @@ export const budgetStatus = (spent: number, limit: number): BudgetStatus => {
 
 export const STATUS_TEXT: Record<BudgetStatus, string> = {
   fine: 'text-ink',
-  close: 'text-brass',
+  close: 'text-brass-text',
   over: 'text-rose',
 };
 
 export const STATUS_BAR: Record<BudgetStatus, string> = {
-  fine: 'bg-water',
-  close: 'bg-gold',
+  fine: 'bg-sky',
+  close: 'bg-brass',
   over: 'bg-rose',
 };

@@ -20,7 +20,7 @@ export const BalanceLineChart = ({
   ) : (
     <LineChart
       labels={points.map((p) => p.label)}
-      series={[{ name: 'balance', color: 'var(--water)', values: points.map((p) => p.balance) }]}
+      series={[{ name: 'balance', color: 'var(--sky)', values: points.map((p) => p.balance) }]}
       label={label}
       formatValue={formatMoney}
     />

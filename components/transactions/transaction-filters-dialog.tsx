@@ -15,7 +15,7 @@ import {
 import { choiceClass } from '@/lib/ui/choice';
 
 const checkboxRow = 'text-ink flex items-center gap-2 text-sm';
-const checkboxInput = 'accent-iris h-4 w-4 shrink-0';
+const checkboxInput = 'accent-ink h-4 w-4 shrink-0';
 
 export const TransactionFiltersDialog = ({
   open,

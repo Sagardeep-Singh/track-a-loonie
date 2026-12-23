@@ -1,59 +1,60 @@
 @import 'tailwindcss';
 
 /*
- * Colors come from the loonie: deep lake green, water teal and coin gold.
- * `--iris` is the accent token name (kept from the source design system, read
- * it as "accent"). Status always means the same thing: sky is fine, brass is
- * close to the limit, rose is over. Light/dark follows [data-theme] or the
- * device. tests/unit/lib/design-tokens.test.ts checks the contrast.
+ * The design system's tokens, light and dark. The names differ in places:
+ * `--paper` is the page, `--paper-raised` a surface, `--paper-sunk` the track.
+ * `--iris` (links, focus) and `--sky` (a budget that is fine, money in) are
+ * both teal. `--brass` is for shapes only; words use `--brass-text`. Light/dark
+ * follows [data-theme] or the device. tests/unit/lib/design-tokens.test.ts
+ * checks the contrast.
  */
 :root {
-  --paper: #f3f7f5;
-  --paper-raised: #ffffff;
-  --paper-sunk: #dfe9e6;
-  --ink: #10201f;
-  --ink-muted: #4c5f5c;
-  --line: #d2dedb;
-  --iris: #0d5352;
-  --iris-soft: #e2eeeb;
-  --sky: #0e6d70;
-  --sky-soft: #dceeed;
-  --brass: #775200;
-  --brass-soft: #f8ebcb;
-  --rose: #b3261e;
-  --rose-soft: #fbe7e4;
+  --paper: #e8eeed;
+  --paper-raised: #fbfdfc;
+  --paper-sunk: #cfd8d6;
+  --line: #cfd8d6;
+  --control: #6f817e;
+  --ink: #10211f;
+  --ink-hover: #2a3f3c;
+  --on-ink: #fbfdfc;
+  --ink-muted: #4a5c59;
+  --iris: #1b6a73;
+  --iris-soft: #d8e9ea;
+  --sky: #1b6a73;
+  --sky-soft: #d8e9ea;
+  --brass: #b07d12;
+  --brass-text: #7a5400;
+  --brass-soft: #f5e8c8;
+  --rose: #b0261f;
+  --rose-soft: #f9e1de;
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
   --chart-4: #eda100;
   --chart-5: #e87ba4;
   --chart-6: #008300;
-
-  /* Same in both themes: the sidebar, the hero panel and the coin itself. */
-  --lake: #0c3b3a;
-  --lake-line: #2c5a57;
-  --lake-muted: #c3dad6;
-  --gold: #e9b53b;
-  --gold-ink: #10201f;
-  --water: #17898b;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --paper: #0a1f1f;
-    --paper-raised: #102b2b;
-    --paper-sunk: #1f403e;
-    --ink: #eff6f4;
-    --ink-muted: #a5bdb9;
-    --line: #254743;
-    --iris: #8ed8d2;
-    --iris-soft: #1a3d3c;
-    --sky: #6fcac7;
-    --sky-soft: #16393a;
-    --brass: #edbf50;
-    --brass-soft: #3b3013;
-    --rose: #ff978b;
-    --rose-soft: #472622;
+    --paper: #0f1b1d;
+    --paper-raised: #18282a;
+    --paper-sunk: #2c3f41;
+    --line: #2c3f41;
+    --control: #7a8f8c;
+    --ink: #e9f1ef;
+    --ink-hover: #cfdbd8;
+    --on-ink: #10211f;
+    --ink-muted: #a5b8b5;
+    --iris: #5fb8c0;
+    --iris-soft: #17393d;
+    --sky: #5fb8c0;
+    --sky-soft: #17393d;
+    --brass: #d9a62e;
+    --brass-text: #e3b546;
+    --brass-soft: #3a2f12;
+    --rose: #f5857a;
+    --rose-soft: #452220;
     --chart-1: #3987e5;
     --chart-2: #d95926;
     --chart-3: #199e70;
@@ -64,20 +65,24 @@
 }
 
 [data-theme='dark'] {
-  --paper: #0a1f1f;
-  --paper-raised: #102b2b;
-  --paper-sunk: #1f403e;
-  --ink: #eff6f4;
-  --ink-muted: #a5bdb9;
-  --line: #254743;
-  --iris: #8ed8d2;
-  --iris-soft: #1a3d3c;
-  --sky: #6fcac7;
-  --sky-soft: #16393a;
-  --brass: #edbf50;
-  --brass-soft: #3b3013;
-  --rose: #ff978b;
-  --rose-soft: #472622;
+  --paper: #0f1b1d;
+  --paper-raised: #18282a;
+  --paper-sunk: #2c3f41;
+  --line: #2c3f41;
+  --control: #7a8f8c;
+  --ink: #e9f1ef;
+  --ink-hover: #cfdbd8;
+  --on-ink: #10211f;
+  --ink-muted: #a5b8b5;
+  --iris: #5fb8c0;
+  --iris-soft: #17393d;
+  --sky: #5fb8c0;
+  --sky-soft: #17393d;
+  --brass: #d9a62e;
+  --brass-text: #e3b546;
+  --brass-soft: #3a2f12;
+  --rose: #f5857a;
+  --rose-soft: #452220;
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
@@ -90,33 +95,40 @@
   --color-paper: var(--paper);
   --color-paper-raised: var(--paper-raised);
   --color-paper-sunk: var(--paper-sunk);
+  --color-line: var(--line);
+  --color-control: var(--control);
   --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-on-ink: var(--on-ink);
   --color-ink-muted: var(--ink-muted);
   --color-iris: var(--iris);
   --color-iris-soft: var(--iris-soft);
   --color-sky: var(--sky);
   --color-sky-soft: var(--sky-soft);
   --color-brass: var(--brass);
+  --color-brass-text: var(--brass-text);
   --color-brass-soft: var(--brass-soft);
-  --color-lake: var(--lake);
-  --color-lake-line: var(--lake-line);
-  --color-lake-muted: var(--lake-muted);
-  --color-gold: var(--gold);
-  --color-gold-ink: var(--gold-ink);
-  --color-water: var(--water);
   --color-rose: var(--rose);
   --color-rose-soft: var(--rose-soft);
-  --color-line: var(--line);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
-  --font-display: var(--font-figtree);
-  --font-sans: var(--font-figtree);
-  /* Amounts use Figtree's equal-width digits, see .font-mono below. */
-  --font-mono: var(--font-figtree);
+  --radius-control: 10px;
+  --radius-card: 20px;
+  --shadow-overlay: 0 18px 48px rgb(16 33 31 / 0.22);
+  --font-display: var(--font-sansita);
+  --font-sans: var(--font-radio-canada);
+  /* Amounts use Radio Canada's equal-width digits, see .font-mono below. */
+  --font-mono: var(--font-radio-canada);
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-sm: 15px;
+  --text-sm--line-height: 22px;
+  --text-section: 21px;
+  --text-section--line-height: 26px;
 }
 
 @keyframes fade-up {
@@ -184,7 +196,13 @@ body {
 
 .font-money,
 .font-mono {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Sansita only comes in this weight here, so headings never ask for another. */
+.font-display {
+  font-weight: 800;
+  font-variant-numeric: lining-nums;
 }
 
 :focus-visible {
@@ -192,19 +210,14 @@ body {
   outline-offset: 2px;
 }
 
-.bg-lake :focus-visible {
-  outline-color: var(--gold);
+/* The ring fills once when a screen opens. */
+.ring-fill {
+  animation: ring-fill 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* The coin's water rises to its level on first paint, then eases between levels. */
-.coin-water {
-  animation: coin-fill 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
-  transition: transform 0.5s ease;
-}
-
-@keyframes coin-fill {
+@keyframes ring-fill {
   from {
-    transform: translateY(100px);
+    stroke-dashoffset: var(--filled);
   }
 }
 
@@ -237,35 +250,4 @@ input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {
   appearance: none;
   margin: 0;
-}
-
-/* "Thinking of buying something?" slider on the lake: browsers pick a muddy track there */
-.spend-range {
-  appearance: none;
-  background: transparent;
-}
-.spend-range::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--color-lake-line);
-}
-.spend-range::-moz-range-track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--color-lake-line);
-}
-.spend-range::-webkit-slider-thumb {
-  appearance: none;
-  width: 24px;
-  height: 24px;
-  margin-top: -9px;
-  border-radius: 999px;
-  background: var(--color-gold);
-}
-.spend-range::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-gold);
 }

@@ -143,8 +143,8 @@ export const RemindersSection = ({
 
   if (!available) {
     return (
-      <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-base font-semibold">Reminders</h2>
+      <div className="bg-paper-raised rounded-card p-5">
+        <h2 className="font-display text-section">Reminders</h2>
         <p className="text-ink-muted mt-3 text-sm">
           Reminders aren&rsquo;t available on this deployment.
         </p>
@@ -153,8 +153,8 @@ export const RemindersSection = ({
   }
 
   return (
-    <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-base font-semibold">Reminders</h2>
+    <div className="bg-paper-raised rounded-card p-5">
+      <h2 className="font-display text-section">Reminders</h2>
 
       <div className="ledger-row flex items-center gap-5 py-3.5">
         <div className="min-w-0 flex-1">
@@ -172,14 +172,14 @@ export const RemindersSection = ({
           onClick={handleToggle}
           className={cn(
             'relative h-7 w-12 shrink-0 rounded-full border transition-colors',
-            enabled ? 'bg-iris border-iris' : 'border-line bg-paper-sunk',
+            enabled ? 'bg-ink border-ink' : 'border-control',
             pending && 'opacity-60',
           )}
         >
           <span
             className={cn(
-              'bg-paper-raised absolute top-0.5 size-5.5 rounded-full shadow-sm transition-[left]',
-              enabled ? 'left-[22px]' : 'left-0.5',
+              'absolute top-0.5 size-5.5 rounded-full transition-[left]',
+              enabled ? 'bg-on-ink left-[22px]' : 'bg-control left-0.5',
             )}
           />
         </button>

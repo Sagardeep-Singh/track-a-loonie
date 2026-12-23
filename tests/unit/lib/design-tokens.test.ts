@@ -28,19 +28,25 @@ const contrast = (a: string, b: string): number => {
 };
 
 const TEXT_PAIRS = [
-  ...['ink', 'ink-muted', 'iris', 'sky', 'brass', 'rose'].flatMap((text) => [
+  ...['ink', 'ink-muted', 'iris', 'sky', 'brass-text', 'rose'].flatMap((text) => [
     [text, 'paper'],
     [text, 'paper-raised'],
   ]),
+  ['ink', 'paper-sunk'],
   ['ink-muted', 'paper-sunk'],
-  ['paper-raised', 'iris'],
+  ['on-ink', 'ink'],
+  ['on-ink', 'ink-hover'],
   ['iris', 'iris-soft'],
   ['sky', 'sky-soft'],
-  ['brass', 'brass-soft'],
+  ['brass-text', 'brass-soft'],
   ['rose', 'rose-soft'],
-  ['gold-ink', 'gold'],
-  ['lake-muted', 'lake'],
 ];
+
+// rings, bars and the edges of controls
+const SHAPE_PAIRS = ['sky', 'brass', 'rose', 'control'].flatMap((shape) => [
+  [shape, 'paper'],
+  [shape, 'paper-raised'],
+]);
 
 describe.each([
   ['light', light],
@@ -50,12 +56,8 @@ describe.each([
     expect(contrast(tokens[text], tokens[background])).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(['water', 'gold', 'rose'])('%s stands out as a shape on the lake or a card', (color) => {
-    const best = Math.max(
-      contrast(tokens[color], tokens['paper-raised']),
-      contrast(tokens[color], tokens.lake),
-    );
-    expect(best).toBeGreaterThanOrEqual(3);
+  it.each(SHAPE_PAIRS)('%s stands out as a shape on %s', (shape, background) => {
+    expect(contrast(tokens[shape], tokens[background])).toBeGreaterThanOrEqual(3);
   });
 });
 

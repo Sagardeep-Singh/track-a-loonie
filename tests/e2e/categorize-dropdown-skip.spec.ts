@@ -16,14 +16,14 @@ const addUncategorizedTransaction = async (
   payee: string,
 ): Promise<void> => {
   // Fixture setup, not the subject under test: the Transactions header
-  // "Add transaction" button is desktop-only, so widen for the setup and
+  // "Log a transaction" button is desktop-only, so widen for the setup and
   // restore the test's own viewport afterwards.
   const original = page.viewportSize();
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto('/transactions');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
   await drawer.getByLabel('Payee').fill(payee);
   await drawer.locator('#amount').fill('9.99');

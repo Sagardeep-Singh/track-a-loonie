@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Archive, Check, Goal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { AnimatedMoney } from '@/components/ui/animated-money';
-import { Coin } from '@/components/ui/coin';
+import { Ring } from '@/components/ui/ring';
 import { RowAction } from '@/components/ui/row-action';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -28,7 +28,7 @@ type StatusStyle = { label: string; tone: string; dot: string };
 const STATUS: Record<GoalStatus, StatusStyle> = {
   ON_TRACK: { label: 'On track', tone: 'text-sky', dot: 'bg-sky' },
   FUNDED: { label: 'Funded', tone: 'text-sky', dot: 'bg-sky' },
-  BEHIND: { label: 'Behind', tone: 'text-brass', dot: 'bg-gold' },
+  BEHIND: { label: 'Behind', tone: 'text-brass-text', dot: 'bg-brass' },
   OVERDUE: { label: 'Overdue', tone: 'text-rose', dot: 'bg-rose' },
   NOT_STARTED: { label: 'Not started', tone: 'text-ink-muted', dot: 'bg-ink-muted' },
 };
@@ -167,7 +167,7 @@ const GoalForm = ({
             <span className="text-ink-muted font-normal"> {monthLabel(draft.targetMonth)}</span>
           )}
         </span>
-        <div className="border-line bg-paper-raised rounded-[10px] border px-3 pt-1 pb-3">
+        <div className="border-control bg-paper-raised rounded-control border px-3 pt-1 pb-3">
           <MonthPicker
             label="Reach it by"
             value={draft.targetMonth}
@@ -331,7 +331,7 @@ export const SavingsGoalsSection = ({
       aria-labelledby="savings-goals-heading"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id="savings-goals-heading" className="font-display text-lg font-semibold">
+        <h2 id="savings-goals-heading" className="font-display text-section">
           Savings goals
         </h2>
         {goals.length > 0 && draft === null && (
@@ -342,7 +342,7 @@ export const SavingsGoalsSection = ({
       </div>
 
       {goals.length > 0 && (
-        <div className="border-line bg-paper-raised mt-4.5 rounded-2xl border p-5.5">
+        <div className="bg-paper-raised rounded-card mt-4.5 p-5.5">
           <div className="flex items-baseline justify-between gap-2.5">
             <span className="text-ink-muted text-xs">
               All {goals.length} goal{goals.length === 1 ? '' : 's'}, {monthOnly(month)}
@@ -354,7 +354,7 @@ export const SavingsGoalsSection = ({
               {summaryStatus.label}
             </span>
           </div>
-          <div className={cn('font-display mt-2 text-xl font-semibold', summaryStatus.tone)}>
+          <div className={cn('font-display text-section mt-2', summaryStatus.tone)}>
             {totalNeed > 0
               ? `Save ${formatMoney(totalNeed)} this month`
               : 'Nothing more to save this month'}
@@ -440,15 +440,13 @@ export const SavingsGoalsSection = ({
                 data-testid={zeroBased ? undefined : `goal-${goal.categoryName}`}
                 style={{ '--i': index } as React.CSSProperties}
                 className={cn(
-                  'stagger-item border-line bg-paper-raised relative rounded-2xl border p-4.5 transition-colors sm:p-5.5',
-                  editing ? 'border-iris' : 'hover:border-iris flex items-center gap-4 sm:gap-5.5',
+                  'stagger-item bg-paper-raised rounded-card relative p-4.5 sm:p-5.5',
+                  !editing && 'flex items-center gap-4 sm:gap-5.5',
                 )}
               >
                 {editing ? (
                   <>
-                    <div className="font-display mb-3 text-base font-semibold">
-                      Edit {goal.categoryName}
-                    </div>
+                    <div className="font-display text-section mb-3">Edit {goal.categoryName}</div>
                     <GoalForm
                       draft={draft}
                       onChange={setDraft}
@@ -463,7 +461,13 @@ export const SavingsGoalsSection = ({
                   </>
                 ) : (
                   <>
-                    <Coin level={target > 0 ? saved / target : 0} size={72} />
+                    <Ring share={target > 0 ? saved / target : 0} size={88}>
+                      {target > 0 && (
+                        <span className="font-mono text-sm font-semibold">
+                          {Math.round((saved / target) * 100)}%
+                        </span>
+                      )}
+                    </Ring>
                     <div className="min-w-0 flex-1">
                       {/* Stretched link, same as the budget cards: a click
                           anywhere opens the goal category's transactions. The
@@ -473,11 +477,11 @@ export const SavingsGoalsSection = ({
                           ...monthToRange(month),
                           categoryIds: [goal.categoryId],
                         })}
-                        className="font-display block text-base font-semibold after:absolute after:inset-0 after:rounded-2xl"
+                        className="after:rounded-card block text-sm font-semibold after:absolute after:inset-0"
                       >
                         {goal.categoryName}
                       </Link>
-                      <div className={cn('font-display mt-1 text-lg font-semibold', status.tone)}>
+                      <div className={cn('font-display text-[23px] leading-7', status.tone)}>
                         {need > 0 ? (
                           <>
                             <AnimatedMoney value={need} /> to save
@@ -531,8 +535,8 @@ export const SavingsGoalsSection = ({
       )}
 
       {draft !== null && draft.goalId === null ? (
-        <div className="border-line bg-paper-raised mt-4 max-w-xl rounded-2xl border p-5">
-          <h3 className="font-display mb-3 text-base font-semibold">New savings goal</h3>
+        <div className="bg-paper-raised rounded-card mt-4 max-w-xl p-5">
+          <h3 className="font-display text-section mb-3">New savings goal</h3>
           <GoalForm
             draft={draft}
             onChange={setDraft}
@@ -595,7 +599,7 @@ export const SavingsGoalsShortcut = ({
     <a
       href="#savings-goals"
       data-testid="savings-goals-shortcut"
-      className="border-line bg-paper-raised hover:border-iris mt-4 flex items-center gap-3 rounded-2xl border px-4 py-3 transition-colors"
+      className="bg-paper-raised rounded-card mt-4 flex items-center gap-3 px-4 py-3"
     >
       <Goal size={18} className="text-iris shrink-0" />
       <span className="min-w-0 flex-1 text-sm leading-snug">
@@ -611,7 +615,7 @@ export const SavingsGoalsShortcut = ({
                 ? `, save ${formatMoney(needCents / 100)} this month, ${formatMoney(savedCents / 100)} so far`
                 : ', nothing more to save this month'}
             </span>
-            {behind > 0 && <span className="text-brass">, {behind} behind</span>}
+            {behind > 0 && <span className="text-brass-text">, {behind} behind</span>}
           </>
         )}
       </span>

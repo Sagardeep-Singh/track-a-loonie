@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { RowAction } from '@/components/ui/row-action';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AnimatedMoney } from '@/components/ui/animated-money';
-import { Coin } from '@/components/ui/coin';
+import { Ring } from '@/components/ui/ring';
 import { patchJSON, postJSON, deleteJSON } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { daysInMonth } from '@/lib/date';
@@ -168,7 +168,7 @@ export const BudgetsView = ({
       ) : (
         <>
           {initialBudgets.length > 0 && (
-            <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
+            <div className="bg-paper-raised rounded-card p-5.5">
               <div className="flex items-baseline justify-between gap-2.5">
                 <span className="text-ink-muted text-sm">
                   All {initialBudgets.length} budget{initialBudgets.length === 1 ? '' : 's'} for{' '}
@@ -178,7 +178,7 @@ export const BudgetsView = ({
                   {STATUS_LABEL[totalStatus]}
                 </span>
               </div>
-              <div className="font-display mt-2 text-2xl font-bold tracking-[-0.02em]">
+              <div className="font-display mt-2 text-2xl">
                 {formatMoney(Math.abs(totalLimit - totalSpent))}{' '}
                 {totalStatus === 'over' ? 'over' : 'left'}
               </div>
@@ -222,13 +222,19 @@ export const BudgetsView = ({
                   <div
                     key={budget.id}
                     style={{ '--i': index } as React.CSSProperties}
-                    className="stagger-item border-line bg-paper-raised hover:border-iris relative flex items-center gap-4 rounded-2xl border p-4.5 transition-colors sm:gap-5.5 sm:p-5.5"
+                    className="stagger-item bg-paper-raised rounded-card relative flex items-center gap-4 p-4.5 transition-colors sm:gap-5.5 sm:p-5.5"
                   >
-                    <Coin
-                      level={limit > 0 ? (limit - spent) / limit : 0}
-                      over={status === 'over'}
-                      size={72}
-                    />
+                    <Ring
+                      share={limit > 0 ? spent / limit : spent > 0 ? 1 : 0}
+                      status={status}
+                      size={88}
+                    >
+                      {limit > 0 && (
+                        <span className="font-mono text-sm font-semibold">
+                          {Math.round((spent / limit) * 100)}%
+                        </span>
+                      )}
+                    </Ring>
                     <div className="min-w-0 flex-1">
                       {/* Stretched link: its ::after covers the whole card, so a
                           click anywhere opens the matching transactions. The
@@ -241,15 +247,12 @@ export const BudgetsView = ({
                           type: 'EXPENSE',
                           hideTransfers: true,
                         })}
-                        className="font-display block text-base font-semibold after:absolute after:inset-0 after:rounded-2xl"
+                        className="after:rounded-card block text-sm font-semibold after:absolute after:inset-0"
                       >
                         {budget.categoryName}
                       </Link>
                       <div
-                        className={cn(
-                          'font-display mt-0.5 text-lg font-semibold',
-                          STATUS_TEXT[status],
-                        )}
+                        className={cn('font-display text-[23px] leading-7', STATUS_TEXT[status])}
                       >
                         <AnimatedMoney value={Math.abs(limit - spent)} />{' '}
                         {status === 'over' ? 'over' : 'left'}
@@ -318,9 +321,9 @@ export const BudgetsView = ({
           {showAddForm ? (
             <form
               onSubmit={handleAdd}
-              className="border-line bg-paper-raised mt-4 flex max-w-xl flex-col gap-4 rounded-2xl border p-5.5"
+              className="bg-paper-raised rounded-card mt-4 flex max-w-xl flex-col gap-4 p-5.5"
             >
-              <h2 className="font-display text-base font-semibold">New budget</h2>
+              <h2 className="font-display text-section">New budget</h2>
               <div>
                 <Label htmlFor="budget-category">Category</Label>
                 <Select

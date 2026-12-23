@@ -57,10 +57,7 @@ export const AccountDetailView = ({
         All accounts
       </Link>
 
-      <section
-        aria-label="Balance history"
-        className="border-line bg-paper-raised rounded-2xl border p-5.5"
-      >
+      <section aria-label="Balance history" className="bg-paper-raised rounded-card p-5.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="text-ink-muted text-xs">{accountTypeLabel(account.type)}</div>
@@ -109,19 +106,13 @@ export const AccountDetailView = ({
 
       {account.tracksBalance && (
         <>
-          <section
-            aria-label="Log a balance"
-            className="border-line bg-paper-raised rounded-2xl border p-5.5"
-          >
-            <h2 className="font-display mb-3 text-base font-semibold">Log a balance</h2>
+          <section aria-label="Log a balance" className="bg-paper-raised rounded-card p-5.5">
+            <h2 className="font-display text-section mb-3">Log a balance</h2>
             <BalanceUpdateForm accountId={account.id} currentBalance={account.balance} />
           </section>
 
-          <section
-            aria-label="Balance updates"
-            className="border-line bg-paper-raised rounded-2xl border p-5.5"
-          >
-            <h2 className="font-display mb-3 text-base font-semibold">Balance updates</h2>
+          <section aria-label="Balance updates" className="bg-paper-raised rounded-card p-5.5">
+            <h2 className="font-display text-section mb-3">Balance updates</h2>
             {deleteError && <FormError className="mb-3">{deleteError}</FormError>}
             {history.updates.length === 0 ? (
               <p className="text-ink-muted text-sm">

@@ -26,8 +26,8 @@ const setUp = async (page: Page): Promise<{ chequingId: string; cardId: string }
 
 const openAddDrawer = async (page: Page): Promise<Locator> => {
   await page.goto('/transactions');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
   await drawer.getByText('More options').click();
   return drawer;

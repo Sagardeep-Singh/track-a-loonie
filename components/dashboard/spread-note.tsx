@@ -31,7 +31,7 @@ export const SpreadNote = ({
           <li key={s.transactionId}>
             <Link
               href={overviewDayHref(s.sourceMonth, s.sourceDay, s.transactionId)}
-              className="hover:bg-paper flex items-center gap-2 rounded-md py-1 text-xs"
+              className="hover:bg-paper-raised flex items-center gap-2 rounded-md py-1 text-xs"
             >
               <span className="min-w-0 flex-1 truncate">
                 {s.payee} <span className="text-ink-muted">in {s.categoryName}</span>

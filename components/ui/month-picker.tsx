@@ -75,8 +75,8 @@ export const MonthPicker = ({
               aria-label={MONTH_LONG.format(monthDate(m))}
               onClick={() => onChange(m)}
               className={cn(
-                'rounded-[10px] py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-30',
-                selected ? 'bg-iris text-paper-raised' : 'text-ink hover:bg-paper',
+                'rounded-control py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-30',
+                selected ? 'bg-ink text-on-ink' : 'text-ink hover:bg-paper',
               )}
             >
               {MONTH_SHORT.format(monthDate(m))}

@@ -56,8 +56,8 @@ export const ExportDataCard = (): React.ReactElement => {
   };
 
   return (
-    <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-base font-semibold">Export data</h2>
+    <div className="bg-paper-raised rounded-card p-5">
+      <h2 className="font-display text-section">Export data</h2>
       <p className="text-ink-muted mt-1 text-sm">
         Download every account, transaction, category, budget, rule, import record, and
         reimbursement link as one JSON file.

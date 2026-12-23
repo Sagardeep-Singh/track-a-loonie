@@ -21,7 +21,7 @@ export const SpendingHeadline = ({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <span
           className={cn(
-            'rounded-[10px] px-3 py-1.5 text-sm font-semibold',
+            'rounded-control px-3 py-1.5 text-sm font-semibold',
             headline.tone === 'rose' ? 'bg-rose-soft text-rose' : 'bg-sky-soft text-sky',
           )}
         >

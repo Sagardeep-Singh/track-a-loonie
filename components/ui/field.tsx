@@ -2,7 +2,7 @@ import type { InputHTMLAttributes, SelectHTMLAttributes } from 'react';
 import { cn } from '@/lib/cn';
 
 const fieldClass =
-  'min-h-11 w-full rounded-[10px] border border-line bg-paper-raised px-3 py-2 text-base text-ink focus:border-iris lg:min-h-10 lg:text-sm';
+  'min-h-11 w-full rounded-control border border-control bg-paper-raised px-3 py-2 text-base text-ink focus:border-iris lg:min-h-10 lg:text-sm';
 
 export const Label = ({
   children,
@@ -40,7 +40,7 @@ export const FormError = ({
 }): React.ReactElement => (
   <p
     role="alert"
-    className={cn('bg-rose-soft text-rose rounded-[10px] px-3 py-2 text-sm', className)}
+    className={cn('bg-rose-soft text-rose rounded-control px-3 py-2 text-sm', className)}
   >
     {children}
   </p>

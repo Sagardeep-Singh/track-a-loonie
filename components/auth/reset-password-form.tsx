@@ -23,7 +23,7 @@ export const ResetPasswordForm = ({ token }: { token: string }): React.ReactElem
           autoFocus
           minLength={MIN_PASSWORD_LENGTH}
           autoComplete="new-password"
-          className="bg-paper-raised rounded-[10px]"
+          className="bg-paper-raised rounded-control"
         />
         <p className="text-ink-muted mt-1 text-xs">At least {MIN_PASSWORD_LENGTH} characters.</p>
       </div>
@@ -36,7 +36,7 @@ export const ResetPasswordForm = ({ token }: { token: string }): React.ReactElem
           required
           minLength={MIN_PASSWORD_LENGTH}
           autoComplete="new-password"
-          className="bg-paper-raised rounded-[10px]"
+          className="bg-paper-raised rounded-control"
         />
       </div>
       {error && <FormError>{error}</FormError>}

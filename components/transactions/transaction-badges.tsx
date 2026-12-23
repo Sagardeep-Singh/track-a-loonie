@@ -68,7 +68,7 @@ export const TransactionBadges = ({
   }
   if (t.isReimbursable) {
     badges.push(
-      <Badge key="reimbursable" icon={HandCoins} className="bg-brass-soft text-brass">
+      <Badge key="reimbursable" icon={HandCoins} className="bg-brass-soft text-brass-text">
         {t.reimbursementStatus === 'COMPLETE' ? (
           'Reimbursed'
         ) : (

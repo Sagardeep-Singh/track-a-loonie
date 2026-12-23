@@ -34,12 +34,12 @@ test.describe('drawer', () => {
   test('animates out before unmounting, then restores focus to its trigger', async ({ page }) => {
     await login(page);
     await page.goto('/transactions');
-    const trigger = page.getByRole('button', { name: 'Add transaction' });
+    const trigger = page.getByRole('button', { name: 'Log a transaction' });
     await trigger.click();
-    const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+    const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
     await expect(drawer).toBeVisible();
 
-    expect(await closeAndCheckStillMounted(page, 'Add transaction')).toBe(true);
+    expect(await closeAndCheckStillMounted(page, 'Log a transaction')).toBe(true);
     await expect(drawer).toHaveCount(0);
     await expect(trigger).toBeFocused();
   });
@@ -47,8 +47,8 @@ test.describe('drawer', () => {
   test('still closes on Escape', async ({ page }) => {
     await login(page);
     await page.goto('/transactions');
-    await page.getByRole('button', { name: 'Add transaction' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+    await page.getByRole('button', { name: 'Log a transaction' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
     await expect(drawer).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
@@ -110,8 +110,8 @@ test.describe('categorize list', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/transactions');
-    await page.getByRole('button', { name: 'Add transaction' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+    await page.getByRole('button', { name: 'Log a transaction' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
     await drawer.getByLabel('Payee').fill(payee);
     await drawer.locator('#amount').fill('4.20');
     await drawer.getByRole('button', { name: 'Save transaction' }).click();
@@ -137,8 +137,8 @@ test.describe('reduced motion', () => {
   test('the drawer still opens and fully unmounts on close', async ({ page }) => {
     await login(page);
     await page.goto('/transactions');
-    await page.getByRole('button', { name: 'Add transaction' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+    await page.getByRole('button', { name: 'Log a transaction' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
     await expect(drawer).toBeVisible();
     await drawer.getByRole('button', { name: 'Close' }).click();
     await expect(drawer).toHaveCount(0);

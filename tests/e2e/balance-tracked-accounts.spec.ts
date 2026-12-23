@@ -102,7 +102,7 @@ test('balance-tracked accounts are left out of the transaction account picker', 
   await addAccount(page, { name: 'Retirement', type: 'RRSP', balance: '20000' });
 
   await page.goto('/transactions?overlay=add');
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   const picker = drawer.getByLabel('Account');
   await expect(picker.locator('option', { hasText: 'Chequing' })).toHaveCount(1);
   await expect(picker.locator('option', { hasText: 'Retirement' })).toHaveCount(0);

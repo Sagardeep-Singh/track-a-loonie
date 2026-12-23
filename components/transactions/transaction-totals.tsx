@@ -46,10 +46,7 @@ export const TransactionTotals = ({
     <section
       data-testid="transaction-totals"
       aria-label="Transaction totals"
-      className={cn(
-        'border-line bg-paper-raised rounded-2xl border px-4 py-3.5 lg:px-6 lg:py-4',
-        className,
-      )}
+      className={cn('bg-paper-raised rounded-card px-4 py-3.5 lg:px-6 lg:py-4', className)}
     >
       <p className="text-ink-muted text-xs font-medium">
         {summary.count} transaction{summary.count === 1 ? '' : 's'}
@@ -92,7 +89,7 @@ export const TransactionTotals = ({
                     }
                     onClick={() => onInclusionChange({ ...inclusion, [item.key]: !on })}
                     className={cn(
-                      'flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] border px-2.5 transition-colors lg:min-h-8',
+                      'rounded-control flex min-h-11 cursor-pointer items-center gap-1.5 border px-2.5 transition-colors lg:min-h-8',
                       on
                         ? 'border-iris bg-iris-soft text-iris'
                         : 'border-line text-ink-muted hover:text-ink',

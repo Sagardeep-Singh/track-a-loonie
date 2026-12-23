@@ -15,7 +15,7 @@ export const ScreenHeader = ({
       {/* Wraps so a wide period control (e.g. Trends' range toggle) drops below
           the title at mobile width instead of overflowing the screen. */}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-ink text-[32px] font-semibold tracking-[-0.025em]">
+        <h1 className="font-display text-ink text-[36px] leading-[45px] tracking-[-0.015em]">
           {title}
         </h1>
         {periodSlot}

@@ -3,15 +3,30 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { m } from 'framer-motion';
-import { LayoutDashboard, LogOut, MoreHorizontal, PiggyBank, Receipt, Tag } from 'lucide-react';
+import { LayoutDashboard, LogOut, MoreHorizontal, Receipt, Tag } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
 import { SidebarNav } from '@/components/nav/sidebar-nav';
 import { signOutAction } from '@/lib/auth/actions';
 import { buildMoreItems } from '@/lib/nav/items';
 import { cn } from '@/lib/cn';
-import { spring } from '@/lib/motion/tokens';
+import { ringPath } from '@/lib/ui/ring';
 import type { NavCounts } from '@/lib/services/nav';
+
+/** The loonie's outline, drawn like the Lucide icons beside it. */
+const BudgetsIcon = (): React.ReactElement => (
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d={ringPath(12, 9.5)} />
+  </svg>
+);
 
 /**
  * Mobile-only counterpart to Sidebar: four direct destinations plus a "More"
@@ -56,7 +71,7 @@ export const BottomNav = ({ counts }: { counts: NavCounts }): React.ReactElement
     {
       href: '/budgets',
       label: 'Budgets',
-      icon: <PiggyBank size={20} />,
+      icon: <BudgetsIcon />,
       showDot: false,
       alert: false,
     },
@@ -76,20 +91,10 @@ export const BottomNav = ({ counts }: { counts: NavCounts }): React.ReactElement
               href={item.href}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'focus-visible:outline-iris relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
-                active ? 'text-iris' : 'text-ink-muted',
+                'focus-visible:outline-iris relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-[12px] leading-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
+                active ? 'text-ink font-bold' : 'text-ink-muted font-medium',
               )}
             >
-              {/* Soft pill behind the active icon; slides between tabs since
-                  this nav lives in the layout and survives route changes. */}
-              {active && (
-                <m.span
-                  layoutId="bottom-nav-active"
-                  transition={spring.snappy}
-                  aria-hidden="true"
-                  className="bg-iris-soft absolute inset-x-0 top-[7px] mx-auto h-7 w-14 rounded-full"
-                />
-              )}
               <span className="relative">{item.icon}</span>
               <span className="relative">{item.label}</span>
               {item.showDot && (
@@ -97,7 +102,7 @@ export const BottomNav = ({ counts }: { counts: NavCounts }): React.ReactElement
                   data-testid={`nav-dot-${item.label.toLowerCase()}`}
                   className={cn(
                     'absolute top-1.5 right-[26%] size-1.5 rounded-full',
-                    item.alert ? 'bg-rose' : 'bg-iris',
+                    item.alert ? 'bg-rose' : 'bg-ink',
                   )}
                 />
               )}
@@ -108,7 +113,7 @@ export const BottomNav = ({ counts }: { counts: NavCounts }): React.ReactElement
           type="button"
           onClick={openMore}
           aria-haspopup="dialog"
-          className="text-ink-muted focus-visible:outline-iris flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-ink-muted focus-visible:outline-iris flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-[12px] leading-4 font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <MoreHorizontal size={20} />
           <span>More</span>
@@ -116,7 +121,7 @@ export const BottomNav = ({ counts }: { counts: NavCounts }): React.ReactElement
       </nav>
 
       <Modal key={`more-${dialogKey}`} open={moreOpen} onClose={closeMore} title="More">
-        <SidebarNav items={buildMoreItems()} tone="paper" onNavigate={closeMore} />
+        <SidebarNav items={buildMoreItems()} tone="sheet" onNavigate={closeMore} />
         <form action={signOutAction} className="border-line mt-4 border-t pt-4">
           <button
             type="submit"

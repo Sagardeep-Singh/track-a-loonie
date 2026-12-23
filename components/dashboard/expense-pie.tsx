@@ -83,7 +83,7 @@ export const ExpensePie = ({
           <li key={a.categoryId ?? a.categoryName}>
             <Link
               href={overviewCategoryHref(month, a.categoryIds)}
-              className="hover:bg-paper flex items-center justify-between gap-3 rounded-lg px-2 py-1 text-sm"
+              className="hover:bg-paper-raised flex items-center justify-between gap-3 rounded-lg px-2 py-1 text-sm"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span

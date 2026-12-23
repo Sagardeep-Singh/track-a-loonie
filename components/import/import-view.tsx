@@ -309,7 +309,7 @@ export const ImportView = ({
           type="file"
           accept=".csv,text/csv"
           onChange={handleFile}
-          className="text-ink-muted file:bg-iris-soft file:text-iris mt-1 block w-full text-sm file:mr-3 file:rounded-[10px] file:border-0 file:px-3 file:py-1.5 file:text-sm file:font-medium"
+          className="text-ink-muted file:bg-iris-soft file:text-iris file:rounded-control mt-1 block w-full text-sm file:mr-3 file:border-0 file:px-3 file:py-1.5 file:text-sm file:font-medium"
         />
 
         {headers.length > 0 && (
@@ -563,7 +563,7 @@ export const ImportView = ({
                   aria-label={`Import ${row.payee || row.note || `row ${i + 1}`}`}
                   checked={row.include}
                   onChange={() => toggleInclude(i)}
-                  className="accent-iris h-4 w-4"
+                  className="accent-ink h-4 w-4"
                 />
                 <div className="min-w-0">
                   <div className="text-ink truncate text-sm">
@@ -571,7 +571,7 @@ export const ImportView = ({
                   </div>
                   <div className="text-ink-muted text-xs">
                     {formatDate(row.date)}
-                    {row.duplicate && <span className="text-brass"> Possible duplicate</span>}
+                    {row.duplicate && <span className="text-brass-text"> Possible duplicate</span>}
                   </div>
                 </div>
                 <Money value={row.amount} tone={row.type === 'INCOME' ? 'income' : 'expense'} />
@@ -597,7 +597,7 @@ export const ImportView = ({
               payee/date column at 402px. */}
           <div className="lg:hidden">
             <div className="flex items-baseline justify-between gap-2.5">
-              <span className="font-display text-base font-semibold">Preview</span>
+              <span className="font-display text-section">Preview</span>
               <span className="text-ink-muted text-xs">
                 {preview.filter((r) => r.include).length} of {preview.length} selected
               </span>
@@ -606,8 +606,8 @@ export const ImportView = ({
             <div className="mt-3 flex flex-col gap-2.5">
               {preview.map((row, i) =>
                 row.duplicate ? (
-                  <div key={i} className="border-brass/40 bg-paper-raised rounded-2xl border p-4">
-                    <span className="bg-brass-soft text-brass rounded-full px-2.5 py-1 text-xs font-semibold">
+                  <div key={i} className="border-brass/40 bg-paper-raised rounded-card border p-4">
+                    <span className="bg-brass-soft text-brass-text rounded-full px-2.5 py-1 text-xs font-semibold">
                       Possible duplicate
                     </span>
                     <div className="mt-2.5 text-sm font-semibold">
@@ -641,7 +641,7 @@ export const ImportView = ({
                     </div>
                   </div>
                 ) : (
-                  <div key={i} className="border-line bg-paper-raised rounded-2xl border p-4">
+                  <div key={i} className="bg-paper-raised rounded-card p-4">
                     <div className="flex items-start gap-3">
                       <button
                         type="button"
@@ -649,11 +649,11 @@ export const ImportView = ({
                         aria-label={row.include ? 'Exclude row' : 'Include row'}
                         className={cn(
                           'relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md after:absolute after:-inset-2.5',
-                          row.include ? 'bg-iris' : 'border-line border',
+                          row.include ? 'bg-ink' : 'border-line border',
                         )}
                       >
                         {row.include && (
-                          <Check size={12} className="text-paper-raised" strokeWidth={2.5} />
+                          <Check size={12} className="text-on-ink" strokeWidth={2.5} />
                         )}
                       </button>
                       <div className="min-w-0 flex-1">

@@ -30,14 +30,14 @@ export const Toast = ({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 8, transition: exitTransition }}
         transition={spring.bouncy}
-        className="bg-lake border-lake-line pointer-events-auto flex items-center gap-3 rounded-2xl border py-1.5 pr-2 pl-4.5 text-white shadow-[0_18px_40px_rgba(0,0,0,.28)]"
+        className="bg-ink text-on-ink shadow-overlay pointer-events-auto flex items-center gap-3 rounded-[14px] py-1.5 pr-2 pl-4.5"
       >
         <span className="py-2 text-sm">{message}</span>
         {onUndo && (
           <button
             type="button"
             onClick={onUndo}
-            className="text-gold min-h-11 cursor-pointer rounded-[10px] px-3 text-sm font-semibold lg:min-h-9"
+            className="rounded-control min-h-11 cursor-pointer px-3 text-sm font-semibold underline underline-offset-[3px] lg:min-h-9"
           >
             Undo
           </button>

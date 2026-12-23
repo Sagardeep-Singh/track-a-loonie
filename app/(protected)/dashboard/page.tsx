@@ -3,17 +3,19 @@ import { getServerAuthSession } from '@/lib/auth/session';
 import { getOverviewData, type OverviewDayBar } from '@/lib/services/overview';
 import { ScreenHeader } from '@/components/nav/screen-header';
 import { ButtonLink } from '@/components/ui/button';
-import { Coin } from '@/components/ui/coin';
+import { Ring } from '@/components/ui/ring';
 import { AddTransactionLink } from '@/components/transactions/add-transaction-link';
 import { MobileActionBar } from '@/components/nav/mobile-action-bar';
 import { BudgetList } from '@/components/dashboard/budget-list';
 import { MonthHero } from '@/components/dashboard/month-hero';
 import { BudgetModeCookieSync } from '@/components/budgets/budget-mode-cookie-sync';
+import { CategoryQueue } from '@/components/dashboard/category-queue';
 import { PeriodPopover } from '@/components/dashboard/period-popover';
 import { ExpensePie } from '@/components/dashboard/expense-pie';
 import { DayPanel } from '@/components/dashboard/day-panel';
 import { SpreadNote } from '@/components/dashboard/spread-note';
 import { getByDayBars } from '@/lib/dashboard/day-bars';
+import { Section } from '@/components/ui/section';
 import { cn } from '@/lib/cn';
 import { getStoredPeriod } from '@/lib/period-cookie';
 import { getBudgetSettings, getZbbOverview } from '@/lib/services/zeroBased';
@@ -30,14 +32,6 @@ import { FirstRunSetup } from '@/components/onboarding/first-run-setup';
 import { formatMoney } from '@/lib/format';
 
 const RANGE_MONTH = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' });
-
-const monthRangeLabel = (month: number): string => {
-  const year = Math.floor(month / 100);
-  const monthIndex = (month % 100) - 1;
-  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
-  const label = RANGE_MONTH.format(new Date(Date.UTC(year, monthIndex, 1)));
-  return `${label} 1 to ${daysInMonth}, ${year}`;
-};
 
 const currentMonthNum = (): number => {
   const now = new Date();
@@ -106,7 +100,7 @@ const DashboardPage = async ({
                 style={{ height: `${barScale(d.income)}px` }}
               />
               <span
-                className={cn('block rounded-[3px]', isSelected ? 'bg-iris' : 'bg-ink-muted/40')}
+                className={cn('block rounded-[3px]', isSelected ? 'bg-ink' : 'bg-ink-muted/40')}
                 style={{ height: `${barScale(d.expense)}px` }}
               />
             </Link>
@@ -143,6 +137,9 @@ const DashboardPage = async ({
   // "no new route" decision). The swap lives on new wrapper divs rather than
   // appended classes: `cn` is a plain join, so a `hidden` tacked onto an
   // existing className can lose to whatever display utility is already there.
+  // the year only when it isn't this one
+  const isThisYear = Math.floor(data.month / 100) === new Date().getUTCFullYear();
+
   const dayFocus = day !== undefined;
 
   return (
@@ -150,17 +147,10 @@ const DashboardPage = async ({
       <BudgetModeCookieSync mode={budgetSettings.mode} />
       <div className={dayFocus ? 'hidden lg:block' : undefined}>
         <ScreenHeader
-          title="Overview"
-          description={
-            <>
-              <span className="hidden lg:inline">Here&rsquo;s where things stand this month.</span>
-              <span className="lg:hidden">
-                {data.month < currentMonthNum() ? 'Closed month,' : 'Open month,'}{' '}
-                {monthRangeLabel(data.month)}
-              </span>
-            </>
+          title={
+            isThisYear ? hero.timing.name : `${hero.timing.name} ${Math.floor(data.month / 100)}`
           }
-          periodSlot={<PeriodPopover month={data.month} />}
+          periodSlot={<PeriodPopover month={data.month} label="Change month" />}
           actions={
             <div className="hidden gap-2 lg:flex">
               <ButtonLink href="/import" variant="secondary">
@@ -188,11 +178,11 @@ const DashboardPage = async ({
             <Intro month={data.month} />
           )
         ) : isEmpty ? (
-          <div className="border-line bg-paper-raised mt-6.5 rounded-2xl border p-8 text-center lg:p-18">
-            <Coin level={0} size={96} className="mx-auto" />
-            <h2 className="font-display mt-6.5 text-xl font-semibold">Nothing to chart yet</h2>
+          <div className="bg-paper-raised rounded-card mt-6.5 p-8 text-center lg:p-18">
+            <Ring share={0} size={96} />
+            <h2 className="font-display mt-5 text-2xl">Nothing to chart yet</h2>
             <p className="text-ink-muted mx-auto mt-2 max-w-[420px] text-sm leading-relaxed text-pretty">
-              Import a statement or add a transaction. Your income, spending and budgets for this
+              Import a statement or log a transaction. Your income, spending and budgets for this
               period show up here as soon as there is data.
             </p>
             <div className="mt-6 flex justify-center gap-2.5">
@@ -201,15 +191,15 @@ const DashboardPage = async ({
             </div>
           </div>
         ) : (
-          <div className="mt-5 flex flex-col gap-4 lg:mt-6.5 lg:gap-5">
+          <div className="mt-5 flex flex-col gap-8 lg:mt-6 lg:gap-10">
             {zbb ? (
               <ZbbHeroCard data={zbb} timing={hero.timing} />
             ) : (
-              <MonthHero key={data.month} month={data.month} hero={hero} />
+              <MonthHero month={data.month} hero={hero} budgets={budgets} />
             )}
             {/* One column on phones, where the queue comes before the lists. */}
-            <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[1.5fr_1fr] lg:items-start lg:gap-5">
-              <div className="contents min-w-0 flex-col gap-5 lg:flex">
+            <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[1.55fr_1fr] lg:items-start lg:gap-10">
+              <div className="contents min-w-0 flex-col gap-10 lg:flex">
                 {zbb ? (
                   <>
                     <ZbbSuggestionsCard data={zbb} />
@@ -219,29 +209,63 @@ const DashboardPage = async ({
                   <BudgetList budgets={budgets} month={data.month} />
                 )}
 
-                <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
-                  <div className="mb-4.5 flex items-baseline justify-between">
-                    <h2 className="font-display text-base font-semibold">Spending by category</h2>
-                    <span className="text-ink-muted text-xs">all expenses this month</span>
+                <Section
+                  title="Spending by category"
+                  aside={<span className="text-ink-muted text-xs">All expenses</span>}
+                >
+                  <div className="pt-5">
+                    <ExpensePie slices={expenseBreakdown} total={hero.expense} month={data.month} />
+                    <SpreadNote shares={data.spreadShares} total={data.spreadTotal} />
                   </div>
-                  <ExpensePie slices={expenseBreakdown} total={hero.expense} month={data.month} />
-                  <SpreadNote shares={data.spreadShares} total={data.spreadTotal} />
-                </div>
+                </Section>
 
-                <div className="border-line bg-paper-raised hidden rounded-2xl border p-5.5 lg:block">
-                  <div className="mb-4 flex items-baseline justify-between">
-                    <h2 className="font-display text-base font-semibold">By day</h2>
-                    <span className="text-ink-muted text-xs">Pick a day to see what was spent</span>
+                <Section
+                  title="By day"
+                  className="hidden lg:block"
+                  aside={
+                    <span className="text-ink-muted text-xs">
+                      <span className="bg-sky mr-1.5 inline-block size-2.5 rounded-full" />
+                      In
+                      <span className="bg-ink-muted/40 mr-1.5 ml-3 inline-block size-2.5 rounded-full" />
+                      Out
+                    </span>
+                  }
+                >
+                  <div className="pt-5">
+                    {byDayBars(
+                      getByDayBars(dayBars, 'month', selectedDay.day, data.daysInMonth),
+                      'block',
+                      'month',
+                    )}
                   </div>
-                  {byDayBars(
-                    getByDayBars(dayBars, 'month', selectedDay.day, data.daysInMonth),
-                    'block',
-                    'month',
-                  )}
-                </div>
+                </Section>
               </div>
 
-              <div className="contents min-w-0 flex-col gap-5 lg:flex">
+              <div className="contents min-w-0 flex-col gap-10 lg:flex">
+                <div className="order-first flex flex-col empty:hidden lg:order-none">
+                  <CategoryQueue triage={triage} />
+                  {cycleCard && (
+                    <div
+                      className={cn(
+                        'border-line flex items-center justify-between gap-4 py-3',
+                        triage.total > 0 ? 'border-t' : 'border-y',
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">{cycleCard.accountName}</div>
+                        <div className="text-ink-muted text-xs">
+                          Statement closes {cycleCard.closesOn}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="font-mono text-sm font-semibold">
+                          {formatMoney(cycleCard.cycleSpend)}
+                        </div>
+                        <div className="text-ink-muted text-xs">spent so far</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
                 {zbb && <ZbbAllocationCard data={zbb} />}
                 <div data-testid="day-panel-desktop" className="hidden lg:block">
                   <DayPanel
@@ -251,57 +275,6 @@ const DashboardPage = async ({
                     dayHref={dayHref}
                   />
                 </div>
-
-                {triage.total > 0 && (
-                  <div className="border-iris bg-iris-soft order-first rounded-2xl border p-5.5 lg:order-none">
-                    <div className="flex items-baseline justify-between">
-                      <h2 className="font-display text-base font-semibold">
-                        {triage.total} need{triage.total === 1 ? 's' : ''} a category
-                      </h2>
-                      <Link
-                        href="/categorize"
-                        className="text-iris -my-3 py-3 text-sm font-semibold"
-                      >
-                        Categorize
-                      </Link>
-                    </div>
-                    <p className="text-ink/80 mt-2 text-sm leading-snug">
-                      {triage.matched > 0
-                        ? `Your rules already picked a category for ${triage.matched}. They just need a yes.`
-                        : 'Your budgets and trends are missing them until they have one.'}
-                    </p>
-                  </div>
-                )}
-
-                {cycleCard && (
-                  <div className="border-line bg-paper-raised rounded-2xl border p-5.5">
-                    <div className="flex items-baseline justify-between">
-                      <h2 className="font-display text-base font-semibold">
-                        {cycleCard.accountName}
-                      </h2>
-                      <span className="text-ink-muted text-xs">
-                        closes in {cycleCard.closesInDays} day
-                        {cycleCard.closesInDays === 1 ? '' : 's'}
-                      </span>
-                    </div>
-                    <div className="mt-2.5 font-mono text-2xl tracking-[-0.02em]">
-                      {formatMoney(cycleCard.balance)}
-                    </div>
-                    <div className="text-ink-muted mt-1 text-xs">
-                      Cycle {cycleCard.cycleLabel},{' '}
-                      <span className="text-ink font-mono">
-                        {formatMoney(cycleCard.cycleSpend)}
-                      </span>{' '}
-                      so far
-                    </div>
-                    <div className="bg-paper-sunk mt-3.5 h-1.5 overflow-hidden rounded-full">
-                      <div
-                        className="bg-water h-full rounded-full"
-                        style={{ width: `${Math.round(cycleCard.progress * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           </div>

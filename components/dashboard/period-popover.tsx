@@ -118,8 +118,8 @@ const PeriodPickerBody = ({
             type="button"
             onClick={() => onSelect({ kind: 'month', month: m })}
             className={cn(
-              'min-h-11 rounded-[10px] text-sm font-medium lg:min-h-9',
-              m === selectedMonth ? 'bg-iris text-paper-raised' : 'text-ink hover:bg-paper',
+              'rounded-control min-h-11 text-sm font-medium lg:min-h-9',
+              m === selectedMonth ? 'bg-ink text-on-ink' : 'text-ink hover:bg-paper',
             )}
           >
             {monthShort((m % 100) - 1)}
@@ -190,10 +190,13 @@ export const PeriodSelector = ({
   selection,
   onSelect,
   allowCustom = false,
+  label,
 }: {
   selection: PeriodSelection;
   onSelect: (selection: PeriodSelection) => void;
   allowCustom?: boolean;
+  /** replaces the period's name, for a screen whose title already is the month */
+  label?: string;
 }): React.ReactElement => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -252,15 +255,19 @@ export const PeriodSelector = ({
       <button
         type="button"
         onClick={() => (open ? setOpen(false) : openPicker())}
-        className="border-line bg-paper-raised text-ink flex items-center gap-2 rounded-[10px] border px-3.5 py-2 text-sm font-medium whitespace-nowrap"
+        className="border-control hover:border-ink text-ink rounded-control flex min-h-11 items-center gap-2 border px-3.5 py-2 text-sm font-semibold whitespace-nowrap lg:min-h-10"
       >
-        <Calendar size={14} />
-        {periodSelectionLabel(selection)}
-        <ChevronDown size={13} className="text-ink-muted" />
+        {label ?? (
+          <>
+            <Calendar size={14} />
+            {periodSelectionLabel(selection)}
+            <ChevronDown size={13} className="text-ink-muted" />
+          </>
+        )}
       </button>
       {open && (
         <div className="hidden lg:block">
-          <div className="border-line bg-paper-raised absolute top-full left-0 z-20 mt-3 w-[280px] rounded-2xl border p-5 shadow-[0_18px_48px_rgba(0,0,0,.18)]">
+          <div className="bg-paper-raised rounded-card shadow-overlay absolute top-full left-0 z-20 mt-3 w-[280px] p-5">
             {body}
           </div>
         </div>
@@ -284,9 +291,11 @@ export const PeriodSelector = ({
 export const PeriodPopover = ({
   month,
   basePath = '/dashboard',
+  label,
 }: {
   month: number;
   basePath?: string;
+  label?: string;
 }): React.ReactElement => {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -309,7 +318,7 @@ export const PeriodPopover = ({
     router.push(`${basePath}?${params.toString()}`);
   };
 
-  return <PeriodSelector selection={{ kind: 'month', month }} onSelect={onSelect} />;
+  return <PeriodSelector selection={{ kind: 'month', month }} onSelect={onSelect} label={label} />;
 };
 
 /**

@@ -107,7 +107,7 @@ test('a batch detail page lists the imported transactions read-only', async ({ p
   await expect(page.getByText(/1 of 1 rows added/)).toBeVisible();
   await expect(page.getByText(payee)).toBeVisible();
   // read-only for this pass: no add/edit affordances on the detail page
-  await expect(page.getByRole('button', { name: 'Add transaction' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Log a transaction' })).toBeHidden();
 });
 
 test('an unknown batch id renders a 404, not a crash', async ({ page }) => {

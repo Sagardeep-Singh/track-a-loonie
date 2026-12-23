@@ -8,7 +8,7 @@ export const ReimbursementSummaryCard = ({
 }: {
   summary: FrontendReimbursementPendingSummary;
 }): React.ReactElement => (
-  <div className="border-line bg-paper-raised mb-4 flex items-center justify-between gap-3 rounded-2xl border px-6 py-3.5">
+  <div className="bg-paper-raised rounded-card mb-4 flex items-center justify-between gap-3 px-6 py-3.5">
     <div>
       <div className="text-sm font-medium">Pending reimbursements</div>
       <div className="text-ink-muted text-xs">All time, across accounts</div>

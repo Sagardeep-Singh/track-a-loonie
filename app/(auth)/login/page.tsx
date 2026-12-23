@@ -43,7 +43,7 @@ const LoginPage = async ({
       <AuthAside />
       <div className="flex flex-col px-6 py-8 lg:items-center lg:justify-center lg:p-14">
         <div className="w-full lg:max-w-[360px] lg:animate-[fade-up_0.3s_ease-out]">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em]">Sign in</h2>
+          <h2 className="font-display text-2xl">Sign in</h2>
           <p className="text-ink-muted mt-2 mb-6.5 text-sm">Welcome back.</p>
           {passwordChanged === '1' && (
             <p className="bg-sky-soft text-sky mb-4 rounded-lg px-3 py-2 text-sm" role="status">

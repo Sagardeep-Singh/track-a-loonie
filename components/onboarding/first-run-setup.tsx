@@ -26,7 +26,7 @@ const Step = ({
       aria-hidden="true"
       className={cn(
         'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
-        done ? 'bg-water text-white' : 'bg-paper-sunk text-ink-muted',
+        done ? 'bg-ink text-on-ink' : 'bg-paper-sunk text-ink-muted',
       )}
     >
       {done ? <Check size={16} /> : number}
@@ -71,9 +71,9 @@ export const FirstRunSetup = ({
   return (
     <section
       aria-labelledby="first-run-setup-title"
-      className="border-line bg-paper-raised mt-6.5 rounded-2xl border p-6.5 lg:p-8"
+      className="bg-paper-raised rounded-card mt-6.5 p-6.5 lg:p-8"
     >
-      <h2 id="first-run-setup-title" className="font-display text-xl font-semibold">
+      <h2 id="first-run-setup-title" className="font-display text-section">
         Get set up
       </h2>
       <p className="text-ink-muted mt-1.5 max-w-[520px] text-sm leading-relaxed text-pretty">

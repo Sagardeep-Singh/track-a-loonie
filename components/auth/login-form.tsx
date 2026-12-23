@@ -21,7 +21,7 @@ export const LoginForm = (): React.ReactElement => {
           required
           autoFocus
           autoComplete="email"
-          className="bg-paper-raised rounded-[10px]"
+          className="bg-paper-raised rounded-control"
           placeholder="you@example.com"
         />
       </div>
@@ -34,7 +34,7 @@ export const LoginForm = (): React.ReactElement => {
             type={showPassword ? 'text' : 'password'}
             required
             autoComplete="current-password"
-            className="bg-paper-raised rounded-[10px] pr-14"
+            className="bg-paper-raised rounded-control pr-14"
           />
           <button
             type="button"

@@ -94,8 +94,8 @@ export const DeleteAccountCard = ({
   };
 
   return (
-    <div className="border-rose/40 bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-rose text-base font-semibold">Delete account</h2>
+    <div className="border-rose/40 bg-paper-raised rounded-card border p-5">
+      <h2 className="font-display text-rose text-section">Delete account</h2>
       <p className="text-ink-muted mt-1 text-sm">
         This permanently deletes your account, accounts, transactions, budgets, categories, rules,
         and reimbursement history. This cannot be undone.

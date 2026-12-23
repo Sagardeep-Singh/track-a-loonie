@@ -279,8 +279,8 @@ export const AiCategorizationSection = ({
 
   if (!settings.available) {
     return (
-      <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-base font-semibold">AI categorization</h2>
+      <div className="bg-paper-raised rounded-card p-5">
+        <h2 className="font-display text-section">AI categorization</h2>
         <p className="text-ink-muted mt-3 text-sm">
           AI suggestions aren&rsquo;t available on this deployment.
         </p>
@@ -289,8 +289,8 @@ export const AiCategorizationSection = ({
   }
 
   return (
-    <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-base font-semibold">AI categorization</h2>
+    <div className="bg-paper-raised rounded-card p-5">
+      <h2 className="font-display text-section">AI categorization</h2>
       <p className="text-ink-muted mt-1 text-xs">
         Bring your own Anthropic or OpenAI key to get on-demand category suggestions in the
         Categorize queue for transactions no rule matches.
@@ -471,14 +471,14 @@ export const AiCategorizationSection = ({
             }}
             className={cn(
               'relative h-7 w-12 shrink-0 rounded-full border transition-colors',
-              sendNote ? 'bg-iris border-iris' : 'border-line bg-paper-sunk',
+              sendNote ? 'bg-ink border-ink' : 'border-control',
               (!settings.configured || pending) && 'opacity-60',
             )}
           >
             <span
               className={cn(
-                'bg-paper-raised absolute top-0.5 size-5.5 rounded-full shadow-sm transition-[left]',
-                sendNote ? 'left-[22px]' : 'left-0.5',
+                'absolute top-0.5 size-5.5 rounded-full transition-[left]',
+                sendNote ? 'bg-on-ink left-[22px]' : 'bg-control left-0.5',
               )}
             />
           </button>
@@ -503,14 +503,14 @@ export const AiCategorizationSection = ({
             }}
             className={cn(
               'relative h-7 w-12 shrink-0 rounded-full border transition-colors',
-              sendAmount ? 'bg-iris border-iris' : 'border-line bg-paper-sunk',
+              sendAmount ? 'bg-ink border-ink' : 'border-control',
               (!settings.configured || pending) && 'opacity-60',
             )}
           >
             <span
               className={cn(
-                'bg-paper-raised absolute top-0.5 size-5.5 rounded-full shadow-sm transition-[left]',
-                sendAmount ? 'left-[22px]' : 'left-0.5',
+                'absolute top-0.5 size-5.5 rounded-full transition-[left]',
+                sendAmount ? 'bg-on-ink left-[22px]' : 'bg-control left-0.5',
               )}
             />
           </button>

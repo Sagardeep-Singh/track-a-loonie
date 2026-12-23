@@ -19,7 +19,7 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * The mobile "Add transaction" screen: a full-screen shell with a keypad-driven
+ * The mobile "Log a transaction" screen: a full-screen shell with a keypad-driven
  * amount, not a narrower `Drawer`. Built on plain `role="dialog"` rather
  * than `Modal`/`Drawer` (neither positions like this), so the focus
  * trap / Escape / scroll-lock behaviour every other overlay in the app has
@@ -133,7 +133,7 @@ export const LogASpendMobile = ({
       ref={panelRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Add transaction"
+      aria-label="Log a transaction"
       data-testid="log-a-spend-mobile"
       className="bg-paper fixed inset-0 z-40 flex flex-col"
     >
@@ -146,7 +146,7 @@ export const LogASpendMobile = ({
         >
           <X size={20} />
         </button>
-        <h2 className="font-display text-ink text-lg font-semibold">Add transaction</h2>
+        <h2 className="font-display text-ink text-section">Log a transaction</h2>
         <span className="size-11" aria-hidden="true" />
       </div>
 
@@ -265,7 +265,7 @@ export const LogASpendMobile = ({
                     type="checkbox"
                     checked={isPayment}
                     onChange={(e) => setIsPayment(e.target.checked)}
-                    className="accent-iris h-4 w-4"
+                    className="accent-ink h-4 w-4"
                   />
                   Card payment
                 </label>
@@ -281,7 +281,7 @@ export const LogASpendMobile = ({
                   type="checkbox"
                   checked={isTransfer}
                   onChange={(e) => setIsTransfer(e.target.checked)}
-                  className="accent-iris h-4 w-4"
+                  className="accent-ink h-4 w-4"
                 />
                 Transfer
               </label>

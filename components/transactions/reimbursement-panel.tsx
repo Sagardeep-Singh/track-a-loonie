@@ -209,7 +209,7 @@ export const ReimbursementPanel = ({
 
   if (loadError) {
     return (
-      <div className="border-line bg-paper-sunk rounded-2xl border p-4">
+      <div className="border-line bg-paper-sunk rounded-card border p-4">
         <FormError>{loadError}</FormError>
         <Button type="button" variant="ghost" className="mt-2 px-0" onClick={load}>
           Retry
@@ -220,7 +220,7 @@ export const ReimbursementPanel = ({
 
   if (!detail) {
     return (
-      <div className="border-line bg-paper-sunk flex items-center gap-2 rounded-2xl border p-4">
+      <div className="border-line bg-paper-sunk rounded-card flex items-center gap-2 border p-4">
         <Loader2 size={14} className="animate-spin" />
         <span className="text-ink-muted text-sm" role="status">
           Loading reimbursement…
@@ -230,7 +230,7 @@ export const ReimbursementPanel = ({
   }
 
   return (
-    <div className="border-line bg-paper-sunk rounded-2xl border p-4">
+    <div className="border-line bg-paper-sunk rounded-card border p-4">
       <div className="flex items-center justify-between">
         <span className="text-ink text-sm font-semibold">Reimbursement</span>
         <span

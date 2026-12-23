@@ -20,18 +20,8 @@ export type SidebarNavItem = {
 };
 
 const TONES = {
-  lake: {
-    active: 'bg-white/12',
-    activeText: 'text-white',
-    text: 'text-lake-muted hover:bg-white/6 hover:text-white',
-    divider: 'border-lake-line',
-  },
-  paper: {
-    active: 'bg-iris-soft',
-    activeText: 'text-iris',
-    text: 'text-ink hover:bg-paper',
-    divider: 'border-line',
-  },
+  page: { active: 'bg-paper-raised', text: 'text-ink-muted hover:text-ink', icons: false },
+  sheet: { active: 'bg-paper', text: 'text-ink hover:bg-paper', icons: true },
 };
 
 export const SidebarNav = ({
@@ -40,7 +30,7 @@ export const SidebarNav = ({
   onNavigate,
 }: {
   items: SidebarNavItem[];
-  /** `lake` in the green sidebar, `paper` in the mobile "More" modal. */
+  /** `page` in the sidebar, words only; `sheet` in the mobile "More" modal. */
   tone: keyof typeof TONES;
   /** Called when an item is tapped, so the mobile "More" modal can close itself
    * (BottomNav lives in the layout and survives the route change). */
@@ -60,15 +50,15 @@ export const SidebarNav = ({
           return (
             <div
               key={item.href}
-              className={item.startsGroup ? cn('mt-3 border-t pt-3', styles.divider) : undefined}
+              className={item.startsGroup ? 'border-line mt-3 border-t pt-3' : undefined}
             >
               <Link
                 href={item.href}
                 onClick={onNavigate}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative flex min-h-10 items-center justify-between gap-2 rounded-[10px] px-3 text-sm transition-colors',
-                  active ? styles.activeText : styles.text,
+                  'rounded-control relative flex min-h-10 items-center justify-between gap-2 px-3 text-sm transition-colors',
+                  active ? 'text-ink' : styles.text,
                   active ? 'font-semibold' : 'font-medium',
                 )}
               >
@@ -78,17 +68,17 @@ export const SidebarNav = ({
                     layoutId="nav-active"
                     transition={spring.snappy}
                     aria-hidden="true"
-                    className={cn('absolute inset-0 rounded-[10px]', styles.active)}
+                    className={cn('rounded-control absolute inset-0', styles.active)}
                   />
                 )}
                 <span className="relative flex items-center gap-2.5">
-                  {item.icon}
+                  {styles.icons && item.icon}
                   <span>{item.label}</span>
                 </span>
                 {item.badge !== undefined && (
                   <span
                     data-testid={`nav-badge-${item.label.toLowerCase()}`}
-                    className="bg-gold text-gold-ink relative rounded-full px-1.5 py-0.5 font-mono text-xs font-semibold"
+                    className="relative font-mono"
                   >
                     {item.badge}
                   </span>

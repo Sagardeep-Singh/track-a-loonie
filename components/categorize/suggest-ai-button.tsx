@@ -32,7 +32,7 @@ export const SuggestAiButton = ({
         disabled={disabled}
         aria-describedby={disabledReason ? hintId : undefined}
         aria-busy={state === 'loading'}
-        className="border-line text-ink hover:border-iris inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-9"
+        className="border-control text-ink hover:border-ink rounded-control inline-flex min-h-11 items-center gap-1.5 border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-9"
       >
         {state === 'loading' ? (
           <Loader2 size={14} className="animate-spin" aria-hidden="true" />

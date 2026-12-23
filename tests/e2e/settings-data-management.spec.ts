@@ -27,8 +27,8 @@ const addAccountAndTransaction = async (
   await expect(modal).toBeHidden();
 
   await page.goto('/transactions');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const txDrawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const txDrawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(txDrawer).toBeVisible();
   await txDrawer.getByLabel('Payee').fill(payee);
   await txDrawer.locator('#amount').fill('12.34');

@@ -5,9 +5,9 @@ const pulse = 'bg-paper-sunk [animation:om-pulse_1.4s_ease-in-out_infinite]';
  * beyond the Overview example. */
 export const ScreenLoading = ({ rows = 3 }: { rows?: number }): React.ReactElement => (
   <div className="mt-6.5 flex flex-col gap-4">
-    <div className={`border-line bg-paper-raised h-[64px] rounded-2xl border ${pulse}`} />
+    <div className={`bg-paper-raised rounded-card h-[64px] ${pulse}`} />
     {Array.from({ length: rows }).map((_, i) => (
-      <div key={i} className={`border-line bg-paper-raised h-[92px] rounded-2xl border ${pulse}`} />
+      <div key={i} className={`bg-paper-raised rounded-card h-[92px] ${pulse}`} />
     ))}
   </div>
 );

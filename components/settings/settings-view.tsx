@@ -61,21 +61,21 @@ export const SettingsView = ({
 
   return (
     <div className="mt-6.5 flex flex-col gap-4">
-      <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-base font-semibold">Account</h2>
+      <div className="bg-paper-raised rounded-card p-5">
+        <h2 className="font-display text-section">Account</h2>
         <div className="ledger-row flex items-center gap-5 py-3.5">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium">Email</div>
             <div className="text-ink-muted mt-0.5 text-xs">Signed in as</div>
           </div>
-          <span className="text-ink-muted shrink-0 rounded-[10px] px-3.5 py-2 text-sm">
+          <span className="text-ink-muted rounded-control shrink-0 px-3.5 py-2 text-sm">
             {email}
           </span>
         </div>
       </div>
 
-      <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-base font-semibold">Preferences</h2>
+      <div className="bg-paper-raised rounded-card p-5">
+        <h2 className="font-display text-section">Preferences</h2>
         <div className="flex flex-col items-start gap-2.5 py-3.5 sm:flex-row sm:items-center sm:gap-5">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium">Appearance</div>
@@ -108,8 +108,8 @@ export const SettingsView = ({
 
       <AiCategorizationSection settings={aiSettings} models={aiModels} />
 
-      <div className="border-line bg-paper-raised rounded-2xl border p-5">
-        <h2 className="font-display text-base font-semibold">Change password</h2>
+      <div className="bg-paper-raised rounded-card p-5">
+        <h2 className="font-display text-section">Change password</h2>
         {hasPassword ? (
           <ChangePasswordForm />
         ) : (

@@ -51,15 +51,15 @@ test.describe('mobile width', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('the month coin sits above its numbers', async ({ page }) => {
+  test('the month ring sits above its numbers', async ({ page }) => {
     await login(page);
     await page.goto('/dashboard');
     const hero = page.getByTestId('month-hero');
     test.skip((await hero.count()) === 0, 'this user has no account yet');
 
-    const coin = await hero.getByTestId('coin').boundingBox();
+    const ring = await hero.getByTestId('ring').boundingBox();
     const heading = await hero.getByRole('heading').first().boundingBox();
-    expect(coin!.y + coin!.height).toBeLessThanOrEqual(heading!.y);
+    expect(ring!.y + ring!.height).toBeLessThanOrEqual(heading!.y);
   });
 
   test('sidebar and bottom-nav Categorize badge state agree', async ({ page }) => {
@@ -89,22 +89,22 @@ test.describe('desktop width (regression)', () => {
 
     await expect(sidebar(page)).toBeVisible();
     await expect(bottomNav(page)).toBeHidden();
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Primary' })
-        .first()
-        .getByRole('link', { name: 'Add transaction' }),
-    ).toBeVisible();
+
+    // Overview has its own button, so the sidebar offers one everywhere else
+    const logLink = sidebar(page).getByRole('link', { name: 'Log a transaction' });
+    await expect(logLink).toHaveCount(0);
+    await page.goto('/budgets');
+    await expect(logLink).toBeVisible();
   });
 
-  test('the month coin sits beside its numbers', async ({ page }) => {
+  test('the month ring sits beside its numbers', async ({ page }) => {
     await login(page);
     await page.goto('/dashboard');
     const hero = page.getByTestId('month-hero');
     test.skip((await hero.count()) === 0, 'this user has no account yet');
 
-    const coin = await hero.getByTestId('coin').boundingBox();
+    const ring = await hero.getByTestId('ring').boundingBox();
     const heading = await hero.getByRole('heading').first().boundingBox();
-    expect(coin!.x + coin!.width).toBeLessThanOrEqual(heading!.x);
+    expect(ring!.x + ring!.width).toBeLessThanOrEqual(heading!.x);
   });
 });

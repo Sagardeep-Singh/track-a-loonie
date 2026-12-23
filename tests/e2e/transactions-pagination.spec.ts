@@ -546,8 +546,8 @@ test('8b. the pending reimbursements filter narrows server-side', async () => {
 test('14. a transaction added from the page appears without a manual reload', async () => {
   await visit([ids.chips]);
   const payee = `Chips Added Live ${stamp}`;
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
   await drawer.locator('#accountId').selectOption({ label: names.chips });
   await drawer.getByLabel('Payee').fill(payee);
@@ -625,12 +625,8 @@ test('10 (AC 10). opening and closing the add overlay keeps the loaded pages', a
   await response;
   await expect(rows()).toHaveCount(100);
 
-  await page
-    .getByRole('navigation', { name: 'Primary' })
-    .first()
-    .getByRole('link', { name: 'Add transaction' })
-    .click();
-  const overlay = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const overlay = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(overlay).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(overlay).toBeHidden();

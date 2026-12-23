@@ -18,7 +18,7 @@ export const CategoryChip = ({
       name
         ? 'border-line text-ink'
         : needsCategory
-          ? 'border-brass/50 bg-brass-soft text-brass border-dashed'
+          ? 'border-brass/50 bg-brass-soft text-brass-text border-dashed'
           : 'border-line text-ink-muted',
       className,
     )}

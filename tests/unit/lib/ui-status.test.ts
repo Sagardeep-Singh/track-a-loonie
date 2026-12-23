@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { budgetStatus } from '@/lib/ui/budget-status';
 import { assignCategoryColors, categoryColorVar } from '@/lib/ui/category-color';
-import { COIN_SIDES, coinPath, rimMarks, waterLevel } from '@/lib/ui/coin';
+import { RING_SIDES, ringFill, ringPath, ringStroke } from '@/lib/ui/ring';
 import { needsCategory } from '@/lib/transactions/transaction-filters';
 
 describe('budgetStatus', () => {
@@ -42,26 +42,25 @@ describe('assignCategoryColors', () => {
   });
 });
 
-describe('coin geometry', () => {
-  it('draws an 11-sided closed edge', () => {
-    const path = coinPath(50, 48);
-    expect(path.match(/Q/g)).toHaveLength(COIN_SIDES);
-    expect(path.startsWith('M50.00 2.00')).toBe(true);
+describe('ring geometry', () => {
+  it('draws a closed outline with 11 corners, starting at the top', () => {
+    const path = ringPath(50, 45);
+    expect(path.split('L')).toHaveLength(RING_SIDES);
+    expect(path.startsWith('M50.00 5.00')).toBe(true);
     expect(path.endsWith('Z')).toBe(true);
   });
 
-  it('draws one mark per day in the range', () => {
-    expect(rimMarks(50, 38, 42, 31, 0, 22).match(/M/g)).toHaveLength(22);
-    expect(rimMarks(50, 38, 42, 31, 31, 31)).toBe('');
+  it('fills by the share used and never past full', () => {
+    expect(ringFill(0)).toBe(0);
+    expect(ringFill(0.5)).toBe(50);
+    expect(ringFill(1.34)).toBe(100);
+    expect(ringFill(-0.2)).toBe(0);
+    expect(ringFill(Number.NaN)).toBe(0);
   });
 
-  it('keeps a nearly empty or nearly full coin readable as such', () => {
-    expect(waterLevel(-1)).toBe(0);
-    expect(waterLevel(0.001)).toBe(0.06);
-    expect(waterLevel(0.5)).toBe(0.5);
-    expect(waterLevel(0.999)).toBe(0.94);
-    expect(waterLevel(1)).toBe(1);
-    expect(waterLevel(Number.NaN)).toBe(0);
+  it('draws small rings with a heavier line', () => {
+    expect(ringStroke(28)).toBeGreaterThan(ringStroke(88));
+    expect(ringStroke(88)).toBeGreaterThan(ringStroke(228));
   });
 });
 

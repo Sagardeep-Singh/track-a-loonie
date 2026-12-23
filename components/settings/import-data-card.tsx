@@ -95,8 +95,8 @@ export const ImportDataCard = (): React.ReactElement => {
   };
 
   return (
-    <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-base font-semibold">Import data</h2>
+    <div className="bg-paper-raised rounded-card p-5">
+      <h2 className="font-display text-section">Import data</h2>
       <p className="text-ink-muted mt-1 text-sm">
         Replace everything in your account with the contents of a Track a Loonie export file.
       </p>
@@ -109,7 +109,7 @@ export const ImportDataCard = (): React.ReactElement => {
           type="file"
           accept=".json,application/json"
           onChange={handleFileChange}
-          className="text-ink-muted file:border-line file:bg-paper file:text-ink w-full text-sm file:mr-3 file:rounded-[10px] file:border file:px-3.5 file:py-1.5 file:text-sm file:font-medium"
+          className="text-ink-muted file:border-line file:bg-paper file:text-ink file:rounded-control w-full text-sm file:mr-3 file:border file:px-3.5 file:py-1.5 file:text-sm file:font-medium"
         />
         {file && <p className="text-ink-muted mt-1.5 truncate text-xs">{file.name}</p>}
       </div>

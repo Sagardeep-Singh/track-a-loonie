@@ -329,7 +329,7 @@ export const CategorizeView = ({
       </div>
       <div className="bg-paper-sunk mt-1.5 h-1.5 overflow-hidden rounded-full">
         <div
-          className="bg-water h-full rounded-full transition-[width]"
+          className="bg-sky h-full rounded-full transition-[width]"
           style={{ width: `${progressPct}%` }}
         />
       </div>
@@ -352,7 +352,7 @@ export const CategorizeView = ({
                 key={reviewOne ? first.id : group.payee}
                 {...listItemMotion}
                 data-testid={reviewOne ? 'categorize-row' : 'payee-group-card'}
-                className="border-line bg-paper-raised rounded-2xl border p-4 lg:px-5"
+                className="bg-paper-raised rounded-card p-4 lg:px-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -373,6 +373,7 @@ export const CategorizeView = ({
                   {suggestedId ? (
                     <Button
                       type="button"
+                      variant="suggest"
                       loading={pending}
                       onClick={() => void confirmGroup(group, suggestedId)}
                     >

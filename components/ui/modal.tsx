@@ -35,12 +35,12 @@ export const Modal = ({
       onClose={onClose}
       onCancel={onClose}
       className={cn(
-        'border-line bg-paper-raised text-ink w-full max-w-md rounded-2xl border p-6 backdrop:bg-black/40',
+        'bg-paper-raised text-ink shadow-overlay rounded-card w-full max-w-md p-6 backdrop:bg-black/40',
         className,
       )}
     >
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold">{title}</h2>
+        <h2 className="font-display text-section">{title}</h2>
         <button
           type="button"
           onClick={onClose}

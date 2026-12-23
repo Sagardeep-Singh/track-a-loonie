@@ -223,7 +223,7 @@ export const MultiSelect = ({
                     aria-hidden
                     className={cn(
                       'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                      isSelected ? 'border-iris bg-iris text-paper-raised' : 'border-line bg-paper',
+                      isSelected ? 'border-ink bg-ink text-on-ink' : 'border-line bg-paper',
                     )}
                   >
                     {isSelected && <Check size={12} strokeWidth={3} />}
@@ -250,7 +250,7 @@ export const MultiSelect = ({
             <button
               type="button"
               onClick={closePanel}
-              className="bg-ink text-paper-raised cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium"
+              className="bg-ink text-on-ink cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium"
             >
               Done
             </button>

@@ -15,7 +15,7 @@ export const AddTransactionLink = ({
   params.set('overlay', 'add');
   return (
     <ButtonLink href={`?${params.toString()}`} icon={Plus} variant={variant} className={className}>
-      Add transaction
+      Log a transaction
     </ButtonLink>
   );
 };

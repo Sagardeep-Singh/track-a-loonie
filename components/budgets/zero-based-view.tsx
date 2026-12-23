@@ -9,10 +9,11 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RowAction } from '@/components/ui/row-action';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
-import { Coin } from '@/components/ui/coin';
+import { Ring } from '@/components/ui/ring';
 import { READY_TO_ASSIGN } from '@/lib/budgets/zero-based-math';
 import { deleteJSON, getJSON, patchJSON, postJSON, putJSON } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
+import { CLOSE_AT } from '@/lib/ui/budget-status';
 import { monthLabel } from '@/lib/period-selection';
 import type { FrontendZbbCategory, FrontendZbbMonth } from '@/lib/services/zeroBased';
 import { formatMoney } from '@/lib/format';
@@ -98,7 +99,7 @@ export const ZeroBasedView = ({
 
   if (month < startMonth) {
     return (
-      <div className="border-line bg-paper-raised mt-6.5 rounded-2xl border border-dashed p-8 text-center">
+      <div className="bg-paper-raised rounded-card mt-6.5 p-8 text-center">
         <p className="text-ink-muted text-sm">
           Zero-based budgeting started in {monthLabel(startMonth)}. Earlier months have no
           assignments.
@@ -212,15 +213,12 @@ export const ZeroBasedView = ({
 
   return (
     <div className="mt-6.5">
-      <div
-        className="border-line bg-paper-raised rounded-2xl border p-5.5"
-        data-testid="ready-to-assign"
-      >
+      <div className="bg-paper-raised rounded-card p-5.5" data-testid="ready-to-assign">
         <div className="flex items-baseline justify-between gap-2.5">
           <span className="text-ink-muted text-xs">{tone.label}</span>
           <span className="text-ink-muted text-xs">{monthLabel(month)}</span>
         </div>
-        <div className={cn('font-display mt-2 text-2xl font-semibold tabular-nums', tone.text)}>
+        <div className={cn('font-display mt-2 text-2xl tabular-nums', tone.text)}>
           {formatMoney(ready)}
         </div>
         <p className="text-ink-muted mt-1.5 text-xs leading-snug">{tone.detail}</p>
@@ -260,7 +258,7 @@ export const ZeroBasedView = ({
           action={<ButtonLink href="/categories">Add categories</ButtonLink>}
         />
       ) : (
-        <div className="border-line bg-paper-raised mt-4.5 overflow-hidden rounded-2xl border">
+        <div className="bg-paper-raised rounded-card mt-4.5 overflow-hidden">
           <div className="text-ink-muted border-line hidden grid-cols-[minmax(0,1fr)_9rem_7rem_7rem_5.5rem] gap-3 border-b px-5 py-2.5 text-xs sm:grid">
             <span>Category</span>
             <span className="text-right">Assigned</span>
@@ -290,15 +288,12 @@ export const ZeroBasedView = ({
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <Coin
-                      level={Number(c.available) > 0 ? 1 - spentFraction(c) : 0}
-                      over={overspent}
-                      size={36}
+                    <Ring
+                      share={overspent ? 1 : spentFraction(c)}
+                      status={overspent ? 'over' : spentFraction(c) >= CLOSE_AT ? 'close' : 'fine'}
                     />
                     <div className="min-w-0">
-                      <div className="font-display truncate text-base font-semibold">
-                        {c.categoryName}
-                      </div>
+                      <div className="truncate text-sm font-semibold">{c.categoryName}</div>
                       <div className="text-ink-muted flex flex-wrap items-center gap-x-1.5 font-mono text-xs tabular-nums">
                         {Number(c.carriedIn) !== 0 && (
                           <span>{formatMoney(c.carriedIn)} carried in,</span>
@@ -333,7 +328,7 @@ export const ZeroBasedView = ({
                     </label>
                     <MoneyInput
                       id={`assigned-${c.categoryId}`}
-                      className="w-28 rounded-[10px] text-right font-mono"
+                      className="rounded-control w-28 text-right font-mono"
                       value={drafts[c.categoryId] ?? c.assigned}
                       disabled={savingId === c.categoryId}
                       onValueChange={(v) => setDrafts((prev) => ({ ...prev, [c.categoryId]: v }))}

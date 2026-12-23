@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Minus, Plus } from 'lucide-react';
 import { FirstRunSetup } from '@/components/onboarding/first-run-setup';
 import { Button } from '@/components/ui/button';
-import { Coin } from '@/components/ui/coin';
+import { Ring, RingAmount } from '@/components/ui/ring';
 import { FormError } from '@/components/ui/field';
 import { MoneyInput } from '@/components/ui/money-input';
 import { postJSON } from '@/lib/api-client';
@@ -23,8 +23,8 @@ type Bill = { name: string; on: boolean; amount: string };
 
 const STEP_COUNT = 3;
 
-const LAKE_BUTTON =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-3 text-sm font-semibold text-white hover:underline disabled:opacity-50';
+const PLAIN_BUTTON =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-control px-3 text-sm font-semibold hover:underline disabled:opacity-50';
 
 const StepButton = ({
   label,
@@ -42,7 +42,7 @@ const StepButton = ({
     aria-label={label}
     disabled={disabled}
     onClick={onClick}
-    className="border-lake-line flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border text-white hover:border-white disabled:cursor-not-allowed disabled:opacity-40"
+    className="border-control rounded-control hover:border-ink flex size-11 shrink-0 cursor-pointer items-center justify-center border disabled:cursor-not-allowed disabled:opacity-40"
   >
     {children}
   </button>
@@ -82,6 +82,7 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
     .map((b) => ({ name: b.name, amount: Number(b.amount) }));
   const afterBills = pay - sumPlan(billLines);
   const left = step === 3 ? afterBills - sumPlan(everyday) : afterBills;
+  const share = pay > 0 ? (pay - left) / pay : 0;
   const planLines = [...billLines, ...everyday.filter((line) => line.amount > 0)];
 
   const goToPlan = (): void => {
@@ -130,13 +131,17 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
     <section
       aria-labelledby="intro-title"
       data-testid="intro"
-      className="bg-lake mt-5 rounded-2xl p-5 text-white lg:mt-6.5 lg:p-10"
+      className="bg-paper-raised rounded-card mt-5 p-5 lg:mt-6.5 lg:p-10"
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-lake-muted text-sm">
+        <p className="text-ink-muted text-sm">
           Step {step} of {STEP_COUNT}
         </p>
-        <button type="button" onClick={() => setSkipped(true)} className={cn(LAKE_BUTTON, '-mr-3')}>
+        <button
+          type="button"
+          onClick={() => setSkipped(true)}
+          className={cn(PLAIN_BUTTON, '-mr-3')}
+        >
           Skip
         </button>
       </div>
@@ -147,7 +152,7 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
             id="intro-title"
             ref={headingRef}
             tabIndex={-1}
-            className="font-display text-3xl font-bold tracking-[-0.02em] text-balance outline-none lg:text-[40px] lg:leading-[1.1]"
+            className="font-display text-[25px] leading-[29px] tracking-[-0.01em] text-balance outline-none lg:text-[36px] lg:leading-10"
           >
             {heading}
           </h2>
@@ -159,7 +164,7 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
                 if (pay > 0) setStep(2);
               }}
             >
-              <p className="text-lake-muted mt-3 max-w-lg text-base">
+              <p className="text-ink-muted mt-3 max-w-lg text-base">
                 A rough number is fine. We never ask for your bank login, and this only does the
                 math on this page.
               </p>
@@ -174,7 +179,7 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
                   placeholder="4,000"
                   required
                 />
-                <Button type="submit" variant="gold" disabled={pay <= 0}>
+                <Button type="submit" disabled={pay <= 0}>
                   Next
                 </Button>
               </div>
@@ -183,10 +188,10 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
 
           {step === 2 && (
             <>
-              <p className="text-lake-muted mt-3 max-w-lg text-base">
+              <p className="text-ink-muted mt-3 max-w-lg text-base">
                 Turn on the bills you pay every month and fix the amounts. You can add more later.
               </p>
-              <ul className="divide-lake-line border-lake-line mt-5 max-w-lg divide-y border-y">
+              <ul className="divide-line border-line mt-5 max-w-lg divide-y border-y">
                 {bills.map((bill, index) => {
                   const update = (change: Partial<Bill>): void =>
                     setBills((all) => all.map((b, i) => (i === index ? { ...b, ...change } : b)));
@@ -197,7 +202,7 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
                           type="checkbox"
                           checked={bill.on}
                           onChange={(e) => update({ on: e.target.checked })}
-                          className="accent-gold size-5"
+                          className="accent-ink size-5"
                         />
                         {bill.name}
                       </label>
@@ -215,10 +220,10 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
                 })}
               </ul>
               <div className="mt-6 flex items-center gap-2">
-                <Button type="button" variant="gold" onClick={goToPlan}>
+                <Button type="button" onClick={goToPlan}>
                   See my plan
                 </Button>
-                <button type="button" onClick={() => setStep(1)} className={LAKE_BUTTON}>
+                <button type="button" onClick={() => setStep(1)} className={PLAIN_BUTTON}>
                   <ArrowLeft size={16} /> Back
                 </button>
               </div>
@@ -227,10 +232,10 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
 
           {step === 3 && (
             <>
-              <p className="text-lake-muted mt-3 max-w-lg text-base">
+              <p className="text-ink-muted mt-3 max-w-lg text-base">
                 These become this month&rsquo;s budgets. Move them around until they look like you.
               </p>
-              <ul className="divide-lake-line border-lake-line mt-5 max-w-lg divide-y border-y">
+              <ul className="divide-line border-line mt-5 max-w-lg divide-y border-y">
                 {billLines.map((line) => (
                   <li key={line.name} className="flex min-h-12 items-center justify-between gap-3">
                     <span className="font-medium">{line.name}</span>
@@ -263,14 +268,14 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
               <div className="mt-6 flex items-center gap-2">
                 <Button
                   type="button"
-                  variant="gold"
+
                   loading={pending}
                   disabled={planLines.length === 0}
                   onClick={() => void finish()}
                 >
                   Start with this plan
                 </Button>
-                <button type="button" onClick={() => setStep(2)} className={LAKE_BUTTON}>
+                <button type="button" onClick={() => setStep(2)} className={PLAIN_BUTTON}>
                   <ArrowLeft size={16} /> Back
                 </button>
               </div>
@@ -279,16 +284,22 @@ export const Intro = ({ month }: { month: number }): React.ReactElement => {
         </div>
 
         <div className="order-1 flex items-center gap-4 lg:order-2 lg:w-60 lg:flex-col lg:text-center">
-          <div className="w-24 lg:w-auto">
-            <Coin
-              level={pay > 0 ? left / pay : 0}
-              over={left < 0}
-              size={210}
-              className="max-w-full"
-            />
-          </div>
-          <p className="font-display text-lg font-semibold" aria-live="polite">
-            {pay > 0 ? summary : 'Your month, in one coin'}
+          <Ring share={share} status={left < 0 ? 'over' : 'fine'} size={88} className="lg:hidden" />
+          <Ring
+            share={share}
+            status={left < 0 ? 'over' : 'fine'}
+            size={228}
+            className="max-lg:hidden"
+          >
+            {pay > 0 && (
+              <RingAmount
+                amount={formatAmount(Math.trunc(Math.abs(left)))}
+                label={left < 0 ? 'too much' : step === 3 ? 'left to place' : 'left'}
+              />
+            )}
+          </Ring>
+          <p className="font-display text-section" aria-live="polite">
+            {pay > 0 ? summary : 'Your month, in one ring'}
           </p>
         </div>
       </div>

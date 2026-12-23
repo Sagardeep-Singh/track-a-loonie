@@ -20,7 +20,7 @@ export const ForgotPasswordForm = (): React.ReactElement => {
           required
           autoFocus
           autoComplete="email"
-          className="bg-paper-raised rounded-[10px]"
+          className="bg-paper-raised rounded-control"
           placeholder="you@example.com"
         />
       </div>

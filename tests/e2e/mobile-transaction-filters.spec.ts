@@ -13,7 +13,7 @@ const login = async (page: Page): Promise<void> => {
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
-const cta = (page: Page) => page.getByRole('link', { name: /Add transaction/ });
+const cta = (page: Page) => page.getByRole('link', { name: /Log a transaction/ });
 const shell = (page: Page) => page.getByTestId('log-a-spend-mobile');
 
 /** Types an amount by tapping keypad keys, the only amount input this screen has. */

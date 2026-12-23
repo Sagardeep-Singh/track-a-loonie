@@ -247,7 +247,7 @@ export const TransactionForm = ({
                 type="checkbox"
                 checked={isPayment}
                 onChange={(e) => setIsPayment(e.target.checked)}
-                className="accent-iris h-4 w-4"
+                className="accent-ink h-4 w-4"
               />
               Card payment
             </label>
@@ -263,7 +263,7 @@ export const TransactionForm = ({
               type="checkbox"
               checked={isTransfer}
               onChange={(e) => setIsTransfer(e.target.checked)}
-              className="accent-iris h-4 w-4"
+              className="accent-ink h-4 w-4"
             />
             Transfer
           </label>
@@ -281,7 +281,7 @@ export const TransactionForm = ({
                   checked={isReimbursable}
                   disabled={hasReimbursementLinks || isSpread}
                   onChange={(e) => toggleReimbursable(e.target.checked)}
-                  className="accent-iris h-4 w-4"
+                  className="accent-ink h-4 w-4"
                 />
                 Reimbursable
               </label>
@@ -336,7 +336,7 @@ export const TransactionForm = ({
                 checked={isSpread}
                 disabled={isReimbursable}
                 onChange={(e) => toggleSpread(e.target.checked)}
-                className="accent-iris h-4 w-4"
+                className="accent-ink h-4 w-4"
               />
               Spread this cost over several months
               <span className="text-ink-muted text-xs">(budgets and reports only)</span>

@@ -26,9 +26,7 @@ const ResetPasswordPage = async ({
       <AuthAside compact />
       <div className="flex flex-col px-6 py-8 lg:items-center lg:justify-center lg:p-14">
         <div className="w-full lg:max-w-[360px] lg:animate-[fade-up_0.3s_ease-out]">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em]">
-            Choose a new password
-          </h2>
+          <h2 className="font-display text-2xl">Choose a new password</h2>
           <p className="text-ink-muted mt-2 mb-6.5 text-sm">
             You&rsquo;ll sign in with it from now on.
           </p>

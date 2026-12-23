@@ -132,7 +132,7 @@ export const AccountForm = ({
         <input
           type="checkbox"
           name="tracksBalance"
-          className="accent-iris mt-0.5 size-4"
+          className="accent-ink mt-0.5 size-4"
           checked={tracksBalance}
           disabled={!canTrack}
           onChange={(e) => setTracksChoice(e.target.checked)}
@@ -151,7 +151,7 @@ export const AccountForm = ({
           <input
             type="checkbox"
             name="onBudget"
-            className="accent-iris mt-0.5 size-4"
+            className="accent-ink mt-0.5 size-4"
             checked={onBudget}
             onChange={(e) => setOnBudgetChoice(e.target.checked)}
           />

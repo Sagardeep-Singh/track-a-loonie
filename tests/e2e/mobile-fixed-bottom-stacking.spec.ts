@@ -22,7 +22,7 @@ test('the bottom nav stays clickable on Transactions while the CTA is present', 
 
   const bottomNav = page.locator('nav[aria-label="Primary"]').nth(1);
   await expect(bottomNav).toBeVisible();
-  await expect(page.getByRole('link', { name: /Add transaction/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Log a transaction/ })).toBeVisible();
 
   const budgets = bottomNav.getByRole('link', { name: 'Budgets' });
   await expect(budgets).toBeInViewport();

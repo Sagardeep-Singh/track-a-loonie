@@ -100,12 +100,12 @@ export const Drawer = ({
           className={cn(
             // Full-screen below lg (a fixed 420px panel overflows a ~402px phone
             // viewport); unchanged right-side drawer at lg+.
-            'border-line bg-paper-raised fixed inset-0 z-40 w-full overflow-auto border-l px-5 pt-4 pb-8 shadow-[-18px_0_48px_rgba(0,0,0,.16)] lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[420px] lg:px-7',
+            'bg-paper-raised fixed inset-0 z-40 w-full overflow-auto px-5 pt-4 pb-8 shadow-[-18px_0_48px_rgba(0,0,0,.16)] lg:inset-y-0 lg:right-0 lg:left-auto lg:w-[420px] lg:px-7',
             className,
           )}
         >
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-display text-lg font-semibold">{title}</h2>
+            <h2 className="font-display text-section">{title}</h2>
             <button
               type="button"
               onClick={onClose}

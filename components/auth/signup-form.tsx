@@ -20,7 +20,7 @@ export const SignUpForm = (): React.ReactElement => {
           required
           autoFocus
           autoComplete="name"
-          className="rounded-[10px]"
+          className="rounded-control"
           placeholder="Jane Doe"
         />
       </div>
@@ -32,7 +32,7 @@ export const SignUpForm = (): React.ReactElement => {
           type="email"
           required
           autoComplete="email"
-          className="rounded-[10px]"
+          className="rounded-control"
           placeholder="you@example.com"
         />
       </div>
@@ -44,7 +44,7 @@ export const SignUpForm = (): React.ReactElement => {
           type="password"
           required
           autoComplete="new-password"
-          className="rounded-[10px]"
+          className="rounded-control"
         />
       </div>
       {error && <FormError>{error}</FormError>}

@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'Offline | Track a Loonie' };
 const OfflinePage = (): React.ReactElement => (
   <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
     <WifiOff className="text-ink-muted size-8" aria-hidden />
-    <h1 className="font-display text-xl font-semibold">You&rsquo;re offline</h1>
+    <h1 className="font-display text-section">You&rsquo;re offline</h1>
     <p className="text-ink-muted max-w-sm text-sm">
       Track a Loonie needs a connection to show your accounts and transactions. Reconnect and try
       again. Nothing you&rsquo;ve already saved is lost.

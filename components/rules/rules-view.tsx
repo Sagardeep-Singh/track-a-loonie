@@ -206,7 +206,7 @@ export const RulesView = ({
         <a
           href="/api/rules/export"
           download="trackaloonie-rules.json"
-          className="border-line bg-paper-raised text-ink hover:border-iris inline-flex min-h-11 items-center gap-2 rounded-[10px] border px-4 text-sm font-semibold transition-colors duration-150 lg:min-h-9"
+          className="border-control bg-paper-raised text-ink hover:border-ink rounded-control inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold transition-colors duration-150 lg:min-h-9"
         >
           <Upload size={16} />
           Export rules
@@ -254,7 +254,7 @@ export const RulesView = ({
         <>
           {/* phones get a search box and open the form from a button */}
           <div className="mb-2.5 lg:hidden">
-            <div className="border-line bg-paper-raised flex items-center gap-2.25 rounded-[10px] border px-3.75 py-0">
+            <div className="border-control bg-paper-raised rounded-control flex items-center gap-2.25 border px-3.75 py-0">
               <Search size={15} className="text-ink-muted shrink-0" aria-hidden="true" />
               <input
                 type="text"
@@ -279,7 +279,7 @@ export const RulesView = ({
           <form
             onSubmit={handleAdd}
             className={cn(
-              'border-line bg-paper-raised gap-2.5 rounded-2xl border p-4.5 lg:flex lg:flex-row lg:items-end',
+              'bg-paper-raised rounded-card gap-2.5 p-4.5 lg:flex lg:flex-row lg:items-end',
               showAddForm ? 'flex flex-col' : 'hidden',
             )}
           >
@@ -363,7 +363,7 @@ export const RulesView = ({
               />
             </div>
           )}
-          <div className="border-line bg-paper-raised relative mt-4.5 hidden rounded-2xl border px-6 lg:block">
+          <div className="bg-paper-raised rounded-card relative mt-4.5 hidden px-6 lg:block">
             <div className="border-line text-ink-muted flex items-center gap-5 border-b py-3.5 text-xs font-semibold">
               <span className="flex-1">Match</span>
               <span className="w-[150px]">Category</span>
@@ -474,7 +474,7 @@ export const RulesView = ({
                     <m.div
                       key={rule.id}
                       {...ruleMotion}
-                      className="border-line bg-paper-raised rounded-2xl border p-4"
+                      className="bg-paper-raised rounded-card p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
@@ -486,7 +486,7 @@ export const RulesView = ({
                           </div>
                           {rule.overlapCount > 0 ? (
                             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                              <span className="bg-brass-soft text-brass rounded-full px-2.25 py-1 text-xs font-semibold">
+                              <span className="bg-brass-soft text-brass-text rounded-full px-2.25 py-1 text-xs font-semibold">
                                 Overlaps {rule.overlapCount} rule
                                 {rule.overlapCount === 1 ? '' : 's'}
                               </span>

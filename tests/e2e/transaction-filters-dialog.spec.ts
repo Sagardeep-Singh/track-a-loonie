@@ -15,8 +15,8 @@ const addTransaction = async (
   page: Page,
   { payee, amount, type }: { payee: string; amount: string; type: 'EXPENSE' | 'INCOME' },
 ): Promise<void> => {
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
   if (type === 'INCOME') {
     // The type toggle ("Spend"/"Income") sits above the amount field; a

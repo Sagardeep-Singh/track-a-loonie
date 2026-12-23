@@ -1,7 +1,7 @@
 import { daysInMonth as daysInMonthOf, monthRange } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { listBudgets } from '@/lib/services/budgets';
-import { getCategorizeQueueStats } from '@/lib/services/categorize';
+import { getCategorizeQueue, type CategorizeQueueRow } from '@/lib/services/categorize';
 import {
   getReimbursementsInExpenseMonth,
   listReimbursedAmounts,
@@ -56,11 +56,10 @@ export type OverviewExpenseSlice = {
 
 export type OverviewCycleCard = {
   accountName: string;
-  cycleLabel: string;
+  /** spent on the statement that is still open */
   cycleSpend: string;
-  balance: string;
-  closesInDays: number;
-  progress: number;
+  /** the day it closes, e.g. "January 14" */
+  closesOn: string;
 };
 
 export type OverviewData = {
@@ -96,9 +95,12 @@ export type OverviewData = {
     note: string;
     rows: OverviewDayEntry[];
   };
-  triage: { total: number; matched: number };
+  /** everything waiting for a category, and the first few, suggestions first */
+  triage: { total: number; rows: CategorizeQueueRow[] };
   cycleCard: OverviewCycleCard | null;
 };
+
+const TRIAGE_ROWS = 3;
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long' });
 
@@ -296,46 +298,28 @@ export const getOverviewData = async (
   const dayFraction = dailyPace > 0 ? daySpent / dailyPace : 0;
   const dayOver = dailyPace > 0 && daySpent > dailyPace;
 
-  const triage = await getCategorizeQueueStats(userId);
+  const queue = await getCategorizeQueue(userId);
+  const triage = {
+    total: queue.length,
+    rows: [
+      ...queue.filter((r) => r.suggestedCategoryId),
+      ...queue.filter((r) => !r.suggestedCategoryId),
+    ].slice(0, TRIAGE_ROWS),
+  };
 
   let cycleCard: OverviewCycleCard | null = null;
   if (cardAccount && cardAccount.statementDay) {
     const period = getStatementPeriod(cardAccount.statementDay, now);
-    const [cycleTransactions, allTransactions] = await Promise.all([
-      prisma.transaction.findMany({
-        where: { accountId: cardAccount.id, date: { gte: period.start, lt: period.end } },
-      }),
-      prisma.transaction.findMany({ where: { accountId: cardAccount.id } }),
-    ]);
+    const cycleTransactions = await prisma.transaction.findMany({
+      where: { accountId: cardAccount.id, date: { gte: period.start, lt: period.end } },
+    });
     const cycleSpend = cycleTransactions
       .filter((t) => t.type === 'EXPENSE' && !t.isTransfer)
       .reduce((sum, t) => sum + Number(t.amount), 0);
-    // `net` (and so `balance`) intentionally counts transfers: money really did
-    // move on and off this card, and the displayed balance has to reflect that.
-    const net = allTransactions.reduce(
-      (sum, t) => sum + (t.type === 'INCOME' ? Number(t.amount) : -Number(t.amount)),
-      0,
-    );
-    const balance = Number(cardAccount.startingBalance) + net;
-    const totalDays = Math.round((period.end.getTime() - period.start.getTime()) / 86_400_000);
-    const elapsedDays = Math.min(
-      Math.max(Math.round((now.getTime() - period.start.getTime()) / 86_400_000), 0),
-      totalDays,
-    );
-    const closesInDays = Math.max(
-      Math.round((period.end.getTime() - 86_400_000 - now.getTime()) / 86_400_000),
-      0,
-    );
-
     cycleCard = {
       accountName: cardAccount.name,
-      cycleLabel: `${DATE_FORMATTER.format(period.start)} to ${DATE_FORMATTER.format(
-        new Date(period.end.getTime() - 86_400_000),
-      )}`,
       cycleSpend: cycleSpend.toFixed(2),
-      balance: balance.toFixed(2),
-      closesInDays,
-      progress: totalDays > 0 ? elapsedDays / totalDays : 0,
+      closesOn: DATE_FORMATTER.format(new Date(period.end.getTime() - 86_400_000)),
     };
   }
 

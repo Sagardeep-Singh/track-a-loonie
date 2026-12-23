@@ -95,8 +95,20 @@ describe('getOverviewData', () => {
     ];
     prismaMock.transaction.findMany
       .mockResolvedValueOnce(monthTransactions) // month-scoped query
-      .mockResolvedValueOnce([{ payee: 'Uncategorized Co', note: null }]); // triage: uncategorized
-    prismaMock.categoryRule.findMany.mockResolvedValue([]);
+      .mockResolvedValueOnce(
+        ['Corner Store', 'Uber Trip', 'Market', 'Cafe'].map((payee, i) => ({
+          id: `u${i}`,
+          payee,
+          note: null,
+          amount: 5,
+          type: 'EXPENSE',
+          date: new Date(Date.UTC(2026, 2, 5)),
+          account: { name: 'Chequing' },
+        })),
+      ); // triage: uncategorized
+    prismaMock.categoryRule.findMany.mockResolvedValue([
+      { categoryId: 'cat-2', matchText: 'uber', priority: 1, category: { name: 'Transport' } },
+    ]);
 
     const result = await getOverviewData('user-1', { month: 202603, day: 5 });
 
@@ -115,7 +127,13 @@ describe('getOverviewData', () => {
     expect(result.selectedDay.spent).toBe('150.00');
     expect(result.selectedDay.rows).toHaveLength(2);
 
-    expect(result.triage).toEqual({ total: 1, matched: 0 });
+    // three of the four, the one a rule already knows first
+    expect(result.triage.total).toBe(4);
+    expect(result.triage.rows.map((r) => [r.payee, r.suggestedCategoryName])).toEqual([
+      ['Uber Trip', 'Transport'],
+      ['Corner Store', null],
+      ['Market', null],
+    ]);
     expect(result.cycleCard).toBeNull();
   });
 
@@ -461,7 +479,7 @@ describe('getOverviewData', () => {
     expect(prismaMock.reimbursementLink.findMany).not.toHaveBeenCalled();
   });
 
-  it('does not net reimbursements out of the credit card cycle balance/spend', async () => {
+  it('does not net reimbursements out of the credit card cycle spend', async () => {
     prismaMock.budget.findMany.mockResolvedValue([]);
     prismaMock.transaction.groupBy.mockResolvedValue([]);
     const statementDay = 1;
@@ -483,17 +501,7 @@ describe('getOverviewData', () => {
           date: new Date(),
           isTransfer: false,
         },
-      ]) // cycle-scoped query
-      .mockResolvedValueOnce([
-        {
-          id: 'exp-1',
-          accountId: 'card-1',
-          type: 'EXPENSE',
-          amount: 100,
-          date: new Date(),
-          isTransfer: false,
-        },
-      ]); // all-time query for balance
+      ]); // cycle-scoped query
     prismaMock.reimbursementLink.findMany.mockResolvedValue([
       {
         amount: 40,
@@ -508,7 +516,7 @@ describe('getOverviewData', () => {
     const result = await getOverviewData('user-1');
 
     expect(result.cycleCard?.cycleSpend).toBe('100.00');
-    expect(result.cycleCard?.balance).toBe('-100.00');
+    expect(result.cycleCard?.closesOn).toMatch(/^[A-Z][a-z]+ \d+$/);
   });
 
   it('exposes the category ids behind each budget ring and expense slice for drill-downs', async () => {

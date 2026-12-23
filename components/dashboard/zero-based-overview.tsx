@@ -1,16 +1,19 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { Coin } from '@/components/ui/coin';
+import { Ring } from '@/components/ui/ring';
+import { Section } from '@/components/ui/section';
 import {
   overviewCategoryHref,
   overviewExpenseHref,
   overviewIncomeHref,
 } from '@/lib/dashboard/drilldown';
+import { MonthPanel } from '@/components/dashboard/month-hero';
 import type { MonthTiming } from '@/lib/dashboard/month-summary';
 import { cn } from '@/lib/cn';
 import type { CategoryHealth, InsightTone, Suggestion } from '@/lib/budgets/zero-based-insights';
 import type { FrontendZbbOverview } from '@/lib/services/zeroBased';
 import { formatMoney } from '@/lib/format';
+import { budgetStatus } from '@/lib/ui/budget-status';
 import { assignCategoryColors } from '@/lib/ui/category-color';
 
 /**
@@ -24,15 +27,13 @@ const moneyCents = (cents: number): string => formatMoney(cents / 100);
 
 const TONE_DOT: Record<InsightTone, string> = {
   rose: 'bg-rose',
-  iris: 'bg-iris',
+  iris: 'bg-ink',
   sky: 'bg-sky',
   neutral: 'bg-ink-muted',
 };
 
 const OTHER_COLOR = 'var(--ink-muted)';
 const READY_COLOR = 'var(--line)';
-
-const card = 'border-line bg-paper-raised rounded-2xl border p-4.5 lg:p-5.5';
 
 const actionHref = (action: NonNullable<Suggestion['action']>, month: number): string => {
   if (action.kind === 'categorize') return '/categorize';
@@ -67,70 +68,45 @@ export const ZbbHeroCard = ({
   const { headline, detail } = readyState(ready);
   const overspent = Number(data.overspent);
   const available = Number(data.availableTotal);
-  const funded = available + Number(data.spentThisMonth);
-
-  const stats: { label: string; value: string; href: string }[] = [
-    { label: 'In', value: data.incomeThisMonth, href: overviewIncomeHref(data.month) },
-    { label: 'Assigned', value: data.assignedThisMonth, href: `/budgets?month=${data.month}` },
-    { label: 'Out', value: data.spentThisMonth, href: overviewExpenseHref(data.month) },
-    { label: 'Available', value: data.availableTotal, href: `/budgets?month=${data.month}` },
-  ];
+  const spent = Number(data.spentThisMonth);
+  const funded = available + spent;
+  const notes = [
+    detail,
+    overspent > 0 && `${formatMoney(overspent)} is overspent.`,
+    Number(data.nextMonthAssigned) > 0 &&
+      `${formatMoney(data.nextMonthAssigned)} is already set aside for next month.`,
+  ].filter(Boolean);
 
   return (
-    <section
-      aria-label={`${timing.name} at a glance`}
-      className="bg-lake rounded-2xl p-5 text-white lg:p-8"
+    <MonthPanel
       data-testid="zbb-hero"
-    >
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center lg:gap-9">
-        <Coin
-          level={funded > 0 ? available / funded : 0}
-          over={ready < 0}
-          days={{ total: timing.daysInMonth, gone: timing.daysInMonth - timing.daysLeft }}
-          size={210}
-          className="mx-auto sm:mx-0"
-        />
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-3xl font-bold tracking-[-0.02em] text-balance lg:text-[40px] lg:leading-[1.1]">
-            {headline}
-          </h2>
-          <p className="text-lake-muted mt-2 text-base">
-            {detail}
-            {overspent > 0 && ` ${formatMoney(overspent)} is overspent.`}
-          </p>
-          {Number(data.nextMonthAssigned) > 0 && (
-            <p className="text-lake-muted mt-2 text-sm">
-              {formatMoney(data.nextMonthAssigned)} is already set aside for next month.
-            </p>
-          )}
-          <p className="text-lake-muted mt-3 text-xs">
-            The water is what&rsquo;s still available. The marks around it are days left.
-          </p>
-        </div>
-      </div>
-      <div className="border-lake-line mt-6 grid grid-cols-2 gap-x-5 gap-y-4 border-t pt-5 sm:grid-cols-4">
-        {stats.map((s) => (
-          <Link key={s.label} href={s.href} className="group min-w-0 rounded-lg">
-            <span className="text-lake-muted block text-sm">{s.label}</span>
-            <span className="mt-0.5 block truncate font-mono text-lg font-semibold group-hover:underline">
-              {formatMoney(s.value)}
-            </span>
-          </Link>
-        ))}
-      </div>
-    </section>
+      monthName={timing.name}
+      share={funded > 0 ? spent / funded : spent > 0 ? 1 : 0}
+      status={budgetStatus(spent, funded)}
+      ring={{
+        amount: formatMoney(Math.trunc(available)).replace('.00', ''),
+        label: 'still available',
+      }}
+      line={headline}
+      note={notes.join(' ')}
+      figures={[
+        { label: 'In', value: data.incomeThisMonth, href: overviewIncomeHref(data.month) },
+        { label: 'Assigned', value: data.assignedThisMonth, href: `/budgets?month=${data.month}` },
+        { label: 'Out', value: data.spentThisMonth, href: overviewExpenseHref(data.month) },
+        { label: 'Available', value: data.availableTotal, href: `/budgets?month=${data.month}` },
+      ]}
+    />
   );
 };
 
 export const ZbbSuggestionsCard = ({ data }: { data: FrontendZbbOverview }): React.ReactElement => (
-  <div className={card} data-testid="zbb-suggestions">
-    <h2 className="font-display text-base font-semibold">What to do next</h2>
-    <ul className="mt-3 flex flex-col">
+  <Section title="What to do next" data-testid="zbb-suggestions">
+    <ul>
       {data.suggestions.map((s) => (
         <li
           key={s.id}
           data-testid={`zbb-suggestion-${s.id}`}
-          className="border-line flex gap-3 border-t py-3 first:border-t-0 first:pt-1"
+          className="ledger-row flex gap-3 py-3"
         >
           <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', TONE_DOT[s.tone])} />
           <div className="min-w-0 flex-1">
@@ -149,7 +125,7 @@ export const ZbbSuggestionsCard = ({ data }: { data: FrontendZbbOverview }): Rea
         </li>
       ))}
     </ul>
-  </div>
+  </Section>
 );
 
 export const ZbbAllocationCard = ({
@@ -170,13 +146,13 @@ export const ZbbAllocationCard = ({
   });
 
   return (
-    <div className={card} data-testid="zbb-allocation">
-      <div className="flex items-baseline justify-between gap-2.5">
-        <h2 className="font-display text-base font-semibold">Where your money is</h2>
-        <span className="text-ink-muted font-mono text-xs">{moneyCents(total)}</span>
-      </div>
+    <Section
+      title="Where your money is"
+      data-testid="zbb-allocation"
+      aside={<span className="text-ink-muted font-mono text-xs">{moneyCents(total)}</span>}
+    >
       <div
-        className="bg-paper-sunk mt-3.5 flex h-3 gap-0.5 overflow-hidden rounded-full"
+        className="bg-paper-sunk mt-5 flex h-3 gap-0.5 overflow-hidden rounded-full"
         role="img"
         aria-label={slices.map((s) => `${s.label} ${moneyCents(s.cents)}`).join(', ')}
       >
@@ -202,7 +178,7 @@ export const ZbbAllocationCard = ({
           </li>
         ))}
       </ul>
-    </div>
+    </Section>
   );
 };
 
@@ -215,7 +191,7 @@ const STATUS_LABEL: Record<CategoryHealth['status'], string> = {
 
 const STATUS_PILL: Record<CategoryHealth['status'], string> = {
   overspent: 'bg-rose-soft text-rose',
-  'at-risk': 'bg-brass-soft text-brass',
+  'at-risk': 'bg-brass-soft text-brass-text',
   underfunded: 'bg-paper-sunk text-ink-muted',
   funded: 'bg-sky-soft text-sky',
 };
@@ -231,18 +207,20 @@ export const ZbbHealthCard = ({
 }): React.ReactElement => {
   const rows = data.health.slice(0, HEALTH_ROWS);
   return (
-    <div className={card} data-testid="zbb-health">
-      <div className="mb-3.5 flex items-baseline justify-between gap-2.5">
-        <h2 className="font-display text-base font-semibold">Categories</h2>
+    <Section
+      title="Categories"
+      data-testid="zbb-health"
+      aside={
         <Link
           href={`/budgets?month=${data.month}`}
           className="text-iris -my-3 py-3 text-sm font-semibold"
         >
           {data.health.length > HEALTH_ROWS ? `See all ${data.health.length}` : 'Open budget'}
         </Link>
-      </div>
+      }
+    >
       {rows.length === 0 ? (
-        <p className="text-ink-muted text-sm">
+        <p className="text-ink-muted pt-3 text-sm">
           Nothing assigned yet this month.{' '}
           <Link href={`/budgets?month=${data.month}`} className="text-iris font-medium">
             Start assigning
@@ -250,18 +228,31 @@ export const ZbbHealthCard = ({
           .
         </p>
       ) : (
-        <ul className="-mx-2">
+        <ul>
           {rows.map((h) => {
             return (
-              <li key={h.categoryId} data-testid={`zbb-health-${h.categoryName}`}>
+              <li
+                key={h.categoryId}
+                className="ledger-row"
+                data-testid={`zbb-health-${h.categoryName}`}
+              >
                 <Link
                   href={overviewCategoryHref(data.month, [h.categoryId])}
-                  className="hover:bg-paper flex items-center gap-3 rounded-[10px] px-2 py-2"
+                  className="hover:bg-paper-raised flex items-center gap-4 py-2.5"
                 >
-                  <Coin
-                    level={h.fundedCents > 0 ? h.availableCents / h.fundedCents : 0}
-                    over={h.availableCents < 0}
-                    size={36}
+                  <Ring
+                    share={
+                      h.availableCents < 0
+                        ? 1
+                        : h.fundedCents > 0
+                          ? h.activityCents / h.fundedCents
+                          : 0
+                    }
+                    status={
+                      h.availableCents < 0
+                        ? 'over'
+                        : budgetStatus(h.activityCents / 100, h.fundedCents / 100)
+                    }
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -297,6 +288,6 @@ export const ZbbHealthCard = ({
           })}
         </ul>
       )}
-    </div>
+    </Section>
   );
 };
