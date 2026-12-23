@@ -285,7 +285,7 @@ export const PeriodSelector = ({
 
   const trigger =
     titleYear !== undefined && shown.kind === 'month' ? (
-      <h1 className="font-display text-ink text-[36px] leading-[45px] tracking-[-0.015em]">
+      <h1 className="font-display text-ink text-[29px] leading-[45px] tracking-[-0.015em] min-[350px]:text-[36px]">
         <button
           type="button"
           onClick={toggle}

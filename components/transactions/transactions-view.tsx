@@ -31,7 +31,7 @@ import { MatchTransfersDialog } from '@/components/transactions/match-transfers-
 import { StatementPicker } from '@/components/transactions/period-picker';
 import { deleteJSON, getJSON, postJSON, type ApiFailure } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
-import { choiceClass } from '@/lib/ui/choice';
+import { TAB_TRACK, tabClass } from '@/lib/ui/choice';
 import { listItemMotion } from '@/lib/motion/tokens';
 import { useAnimateListChange } from '@/lib/motion/use-animate-list-change';
 import {
@@ -781,14 +781,16 @@ export const TransactionsView = ({
 
         <div
           data-testid="transaction-filters"
-          className="-mx-4.5 mt-3 flex gap-2 overflow-x-auto px-4.5 pb-0.5"
+          role="group"
+          aria-label="Quick filters"
+          className={cn(TAB_TRACK, 'mt-3')}
         >
           {(
             [
               ['all', 'All'],
-              ['uncategorized', `Uncategorized ${uncategorizedCount}`],
               ['spending', 'Spending'],
               ['income', 'Income'],
+              ['uncategorized', 'Uncategorized'],
             ] as [QuickFilter, string][]
           ).map(([key, label]) => (
             <button
@@ -796,9 +798,15 @@ export const TransactionsView = ({
               type="button"
               onClick={() => pushFilters({ ...filters, ...QUICK_FILTERS[key] })}
               aria-pressed={quickFilter === key}
-              className={choiceClass(quickFilter === key)}
+              className={cn(tabClass(quickFilter === key, true), 'relative flex-auto')}
             >
               {label}
+              {key === 'uncategorized' && uncategorizedCount > 0 && (
+                <span className="bg-ink text-on-ink absolute -top-2 -right-2 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 font-mono text-xs tabular-nums">
+                  <span className="sr-only"> </span>
+                  {uncategorizedCount}
+                </span>
+              )}
             </button>
           ))}
         </div>

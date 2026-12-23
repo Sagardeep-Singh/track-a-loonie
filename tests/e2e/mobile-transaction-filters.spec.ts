@@ -91,7 +91,10 @@ test('the Spending / Income pills write the same type filter the dialog shows', 
   await dialog.getByRole('button', { name: 'Income', exact: true }).click();
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(page).toHaveURL(/type=INCOME/);
-  await expect(pills.getByRole('button', { name: 'Income', exact: true })).toHaveClass(/bg-ink/);
+  await expect(pills.getByRole('button', { name: 'Income', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
   await pills.getByRole('button', { name: 'All', exact: true }).click();
   await expect(page).not.toHaveURL(/type=/);

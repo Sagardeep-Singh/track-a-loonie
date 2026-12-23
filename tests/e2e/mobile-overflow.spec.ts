@@ -34,23 +34,30 @@ test('no screen overflows horizontally at 402px', async ({ page }) => {
   }
 });
 
-test('the Transactions filter row scrolls horizontally instead of wrapping', async ({ page }) => {
-  await login(page);
-  await page.goto('/transactions');
+for (const width of [320, 402]) {
+  test(`the Transactions quick filters fit one row at ${width}px`, async ({ page }) => {
+    await login(page);
+    await page.setViewportSize({ width, height: 874 });
+    await page.goto('/transactions');
 
-  const filters = page.getByTestId('transaction-filters');
-  await expect(filters).toBeVisible();
+    const filters = page.getByRole('main').getByTestId('transaction-filters');
+    await expect(filters).toBeVisible();
+    const track = (await filters.boundingBox())!;
+    expect(track.x + track.width).toBeLessThanOrEqual(width);
+    expect(track.height).toBeLessThan(60);
 
-  const metrics = await filters.evaluate((el) => ({
-    overflowX: getComputedStyle(el).overflowX,
-    flexWrap: getComputedStyle(el).flexWrap,
-    height: el.getBoundingClientRect().height,
-  }));
-
-  // Scrolling (not wrapping) keeps the pill row a single row tall regardless
-  // of how many quick-filter pills fit — content-dependent scrollWidth isn't
-  // a reliable signal since the "Uncategorized N" count varies by fixture.
-  expect(metrics.overflowX).toBe('auto');
-  expect(metrics.flexWrap).not.toBe('wrap');
-  expect(metrics.height).toBeLessThan(100);
-});
+    for (const name of [/^All$/, /^Spending$/, /^Income$/, /^Uncategorized/]) {
+      const button = filters.getByRole('button', { name });
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(track.x + track.width);
+      // the label isn't wider than its button
+      expect(
+        await button.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el.firstChild!);
+          return range.getBoundingClientRect().width <= el.getBoundingClientRect().width;
+        }),
+      ).toBe(true);
+    }
+  });
+}

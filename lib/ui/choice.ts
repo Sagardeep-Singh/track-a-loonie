@@ -10,8 +10,10 @@ export const choiceClass = (active: boolean): string =>
 /** Tabs that switch the view: a sunk track with the current tab raised. */
 export const TAB_TRACK = 'bg-paper-sunk flex gap-1 rounded-[14px] p-1';
 
-export const tabClass = (active: boolean): string =>
+/** `tight` is for tabs that must share a phone's width, however long their labels. */
+export const tabClass = (active: boolean, tight = false): string =>
   cn(
-    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-control px-3.5 text-sm font-semibold whitespace-nowrap transition-colors lg:min-h-8',
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-control font-semibold whitespace-nowrap transition-colors lg:min-h-8',
+    tight ? 'px-1 text-xs min-[375px]:text-sm' : 'px-3.5 text-sm',
     active ? 'bg-paper-raised text-ink' : 'text-ink-muted hover:text-ink',
   );

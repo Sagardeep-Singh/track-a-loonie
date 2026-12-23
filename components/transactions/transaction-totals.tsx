@@ -12,9 +12,14 @@ const Stat = ({
   children: React.ReactNode;
   className?: string;
 }): React.ReactElement => (
-  <div className={cn('flex min-w-0 flex-col gap-1 px-2.5 first:pl-0 last:pr-0 lg:px-6', className)}>
+  <div
+    className={cn(
+      'flex min-w-0 flex-col gap-1 px-1.5 first:pl-0 last:pr-0 min-[375px]:px-2.5 lg:px-6',
+      className,
+    )}
+  >
     <dt className="text-ink-muted text-xs font-semibold">{label}</dt>
-    <dd className="text-sm break-all lg:text-lg">{children}</dd>
+    <dd className="text-xs break-all min-[375px]:text-sm lg:text-lg">{children}</dd>
   </div>
 );
 
