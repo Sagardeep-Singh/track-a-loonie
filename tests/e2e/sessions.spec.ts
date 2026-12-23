@@ -20,7 +20,7 @@ test('changing the password signs out the account on every other device', async 
   await otherPage.goto('/login');
   await otherPage.getByLabel('Email').fill(email);
   await otherPage.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await otherPage.getByRole('button', { name: 'Continue', exact: true }).click();
+  await otherPage.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(otherPage).toHaveURL(/\/dashboard/);
 
   await page.goto('/settings');

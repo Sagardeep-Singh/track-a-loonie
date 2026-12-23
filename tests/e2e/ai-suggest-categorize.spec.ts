@@ -46,7 +46,7 @@ test('grouped payee cards: a suggestion becomes the main button and can be appli
   await programSuggest(page.request, apiKey, { status: 200, categoryId: categories[0].id });
 
   await page.goto('/categorize');
-  const card = page.getByTestId('payee-group-card').filter({ hasText: payee });
+  const card = page.getByRole('main').getByTestId('payee-group-card').filter({ hasText: payee });
   await expect(card).toBeVisible();
 
   await card.getByRole('button', { name: 'Suggest with AI' }).click();
@@ -56,7 +56,9 @@ test('grouped payee cards: a suggestion becomes the main button and can be appli
   await expect(card).toBeHidden();
 
   await page.reload();
-  await expect(page.getByTestId('payee-group-card').filter({ hasText: payee })).toHaveCount(0);
+  await expect(
+    page.getByRole('main').getByTestId('payee-group-card').filter({ hasText: payee }),
+  ).toHaveCount(0);
 });
 
 test('one by one: a suggestion becomes the main button and can be applied', async ({ page }) => {
@@ -111,7 +113,7 @@ test('a rule-matched row never offers Suggest at all', async ({ page }) => {
   await addTransactionThroughApi(page, accountId, { payee });
 
   await page.goto('/categorize');
-  const card = page.getByTestId('payee-group-card').filter({ hasText: payee });
+  const card = page.getByRole('main').getByTestId('payee-group-card').filter({ hasText: payee });
   await expect(card).toBeVisible();
   await expect(card.getByText('Rule match')).toBeVisible();
   // Absent, not merely disabled.
@@ -128,8 +130,9 @@ const errorCase = async (
   await addTransactionThroughApi(page, accountId, { payee });
   await programSuggest(page.request, apiKey, programmed);
   await page.goto('/categorize');
-  await page.getByTestId('payee-group-card').filter({ hasText: payee }).waitFor();
+  await page.getByRole('main').getByTestId('payee-group-card').filter({ hasText: payee }).waitFor();
   await page
+    .getByRole('main')
     .getByTestId('payee-group-card')
     .filter({ hasText: payee })
     .getByRole('button', { name: 'Suggest with AI' })
@@ -214,6 +217,7 @@ test('the (N+1)th suggestion of the day hits the local cap', async ({ page }) =>
   await addTransactionThroughApi(page, accountId, { payee: overflowPayee });
   await page.goto('/categorize');
   await page
+    .getByRole('main')
     .getByTestId('payee-group-card')
     .filter({ hasText: overflowPayee })
     .getByRole('button', { name: 'Suggest with AI' })
@@ -316,7 +320,10 @@ test('a model the provider rejects gives an actionable per-row error, not a stic
   await programSuggest(page.request, apiKey, { status: 404 });
 
   await page.goto('/categorize');
-  const rejectedCard = page.getByTestId('payee-group-card').filter({ hasText: rejected });
+  const rejectedCard = page
+    .getByRole('main')
+    .getByTestId('payee-group-card')
+    .filter({ hasText: rejected });
   await rejectedCard.waitFor();
   await rejectedCard.getByRole('button', { name: 'Suggest with AI' }).click();
 
@@ -330,6 +337,7 @@ test('a model the provider rejects gives an actionable per-row error, not a stic
   // on one row must not take the rest of the queue with it.
   await expect(
     page
+      .getByRole('main')
       .getByTestId('payee-group-card')
       .filter({ hasText: other })
       .getByRole('button', { name: 'Suggest with AI' }),
@@ -346,7 +354,7 @@ test('a rejected model is never auto-cleared from Settings', async ({ page }) =>
   await programSuggest(page.request, apiKey, { status: 404 });
 
   await page.goto('/categorize');
-  const card = page.getByTestId('payee-group-card').filter({ hasText: payee });
+  const card = page.getByRole('main').getByTestId('payee-group-card').filter({ hasText: payee });
   await card.waitFor();
   await card.getByRole('button', { name: 'Suggest with AI' }).click();
   await expect(
@@ -359,7 +367,7 @@ test('a rejected model is never auto-cleared from Settings', async ({ page }) =>
   // The same failure again, rather than a different one: the stored id is
   // unchanged, so nothing "helpfully" fell back to another model.
   await page.goto('/categorize');
-  const again = page.getByTestId('payee-group-card').filter({ hasText: payee });
+  const again = page.getByRole('main').getByTestId('payee-group-card').filter({ hasText: payee });
   await again.waitFor();
   await again.getByRole('button', { name: 'Suggest with AI' }).click();
   await expect(

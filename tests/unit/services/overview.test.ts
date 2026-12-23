@@ -746,7 +746,7 @@ describe('getOverviewData viewer timezone', () => {
         name: 'Visa',
         statementDay: 30,
       });
-      prismaMock.transaction.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      prismaMock.transaction.findMany.mockResolvedValue([]);
       prismaMock.categoryRule.findMany.mockResolvedValue([]);
 
       const result = await getOverviewData('user-1', { timeZone: 'America/Toronto' });
