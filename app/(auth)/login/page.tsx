@@ -12,10 +12,20 @@ const VERIFY_MESSAGES: Record<string, { text: string; tone: 'success' | 'error' 
   verified: { text: 'Email verified. Thanks!', tone: 'success' },
   invalid: { text: "That verification link isn't valid.", tone: 'error' },
   expired: {
-    text: 'That verification link expired — request a new one from Settings.',
+    text: 'That verification link expired. Request a new one from Settings.',
     tone: 'error',
   },
 };
+
+// Better Auth sends failed Google sign-ins back here as `?error=<code>`.
+const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
+  // An existing account with this email whose address isn't verified yet:
+  // linking it to Google could hand it to whoever registered it.
+  account_not_linked:
+    "An account with this email already exists but isn't verified yet. Use the verification link we emailed you, or reset your password, then Google sign-in will work.",
+  access_denied: 'Google sign-in was cancelled.',
+};
+const GOOGLE_ERROR_FALLBACK = "Google sign-in didn't finish. Try again.";
 
 // Signup redirects here with the same `signup` value whether the email was
 // new or already registered (lib/auth/actions.ts), so this copy must never
@@ -34,11 +44,20 @@ const LoginPage = async ({
     verify?: string;
     signup?: string;
     next?: string;
+    error?: string;
   }>;
 }): Promise<React.ReactElement> => {
-  const { passwordChanged, passwordReset, verify, signup, next: rawNext } = await searchParams;
+  const {
+    passwordChanged,
+    passwordReset,
+    verify,
+    signup,
+    next: rawNext,
+    error,
+  } = await searchParams;
   // only an allowlisted path survives (see safeReturnTo)
   const next = nextQuery(rawNext) ? rawNext : undefined;
+  const googleError = error ? (GOOGLE_ERROR_MESSAGES[error] ?? GOOGLE_ERROR_FALLBACK) : undefined;
   const verifyMessage = verify ? VERIFY_MESSAGES[verify] : undefined;
   const signupMessage = signup ? SIGNUP_MESSAGES[signup] : undefined;
 
@@ -47,8 +66,8 @@ const LoginPage = async ({
       <AuthAside />
       <div className="flex flex-col px-6 py-8 lg:items-center lg:justify-center lg:p-14">
         <div className="w-full lg:max-w-[360px] lg:animate-[fade-up_0.3s_ease-out]">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em]">Sign in</h2>
-          <p className="text-ink-muted mt-2 mb-6.5 text-[13.5px]">Welcome back.</p>
+          <h2 className="font-display text-2xl">Sign in</h2>
+          <p className="text-ink-muted mt-2 mb-6.5 text-sm">Welcome back.</p>
           {passwordChanged === '1' && (
             <p className="bg-sky-soft text-sky mb-4 rounded-lg px-3 py-2 text-sm" role="status">
               Password changed. Sign in with your new password.
@@ -64,6 +83,11 @@ const LoginPage = async ({
               {signupMessage}
             </p>
           )}
+          {googleError && (
+            <p className="bg-rose-soft text-rose mb-4 rounded-lg px-3 py-2 text-sm" role="alert">
+              {googleError}
+            </p>
+          )}
           {verifyMessage && (
             <p
               className={`mb-4 rounded-lg px-3 py-2 text-sm ${
@@ -76,7 +100,7 @@ const LoginPage = async ({
           )}
           <LoginForm next={next} />
           {isPasswordResetConfigured() && (
-            <p className="mt-3 text-right text-[13px]">
+            <p className="mt-3 text-right text-sm">
               <Link href="/forgot-password" className="text-iris font-medium">
                 Forgot password?
               </Link>
@@ -92,7 +116,7 @@ const LoginPage = async ({
               <GoogleSignInButton label="Continue with Google" next={next} />
             </>
           )}
-          <p className="text-ink-muted mt-6 text-center text-[13.5px]">
+          <p className="text-ink-muted mt-6 text-center text-sm">
             New here?{' '}
             <Link href={`/signup${nextQuery(next)}`} className="text-iris font-medium">
               Create an account
@@ -101,7 +125,7 @@ const LoginPage = async ({
           <SourceLink className="mt-8 text-center" />
         </div>
       </div>
-      <p className="text-ink-muted px-6 pb-8 text-center text-[12.5px] lg:hidden">
+      <p className="text-ink-muted px-6 pb-8 text-center text-xs lg:hidden">
         Your data stays in your account. No bank credentials are stored.
       </p>
     </>

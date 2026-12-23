@@ -1,9 +1,11 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
+import { needsCategory } from '@/lib/transactions/transaction-filters';
 import { ServiceValidationError } from '@/lib/services/common';
 import { clampRangeToHistory } from '@/lib/services/entitlements';
 import {
   fromCents,
+  getReimbursementsInExpenseMonth,
   listPendingReimbursementExpenseIds,
   toCents,
 } from '@/lib/services/reimbursements';
@@ -39,8 +41,8 @@ export type TransactionsPageRequest = TransactionScope & {
 export type TransactionSummary = {
   credit: string;
   debit: string;
-  payments: string;
   transfers: string;
+  transfersIncome: string;
   reimbursementIncome: string;
   net: string;
 };
@@ -110,6 +112,9 @@ const withoutPillFilters = (scope: TransactionScope): TransactionScope => ({
   filters: { ...scope.filters, type: null, uncategorizedOnly: false },
 });
 
+/** Prisma half of `needsCategory`. */
+const NEEDS_CATEGORY = { categoryId: null, isTransfer: false };
+
 /**
  * The predicate behind the page query and every aggregate. `mobile: false`
  * omits mobile search (the desktop scope).
@@ -147,8 +152,7 @@ export const buildTransactionWhere = (
   const amountMax = finiteAmount(filters.amountMax);
   if (amountMax !== null) and.push({ amount: { lte: amountMax } });
   if (filters.hideTransfers) and.push({ isTransfer: false });
-  if (filters.hidePayments) and.push({ isPayment: false });
-  if (filters.uncategorizedOnly) and.push({ categoryId: null });
+  if (filters.uncategorizedOnly) and.push(NEEDS_CATEGORY);
   if (filters.pendingReimbursementsOnly) {
     if (!options.pendingReimbursementIds) {
       throw new Error('pendingReimbursementIds is required when pendingReimbursementsOnly is set');
@@ -187,7 +191,6 @@ export const toTransactionsPageRequest = (
     amountMin: query.amountMin ?? null,
     amountMax: query.amountMax ?? null,
     hideTransfers: query.hideTransfers,
-    hidePayments: query.hidePayments,
     uncategorizedOnly: query.uncategorizedOnly,
     pendingReimbursementsOnly: query.pendingReimbursementsOnly,
   },
@@ -205,7 +208,6 @@ const olderThan = (cursor: TransactionCursor): Prisma.TransactionWhereInput => (
 const SUMMARY_SELECT = {
   amount: true,
   type: true,
-  isPayment: true,
   isTransfer: true,
   isReimbursable: true,
   reimbursementExpectedAmount: true,
@@ -217,7 +219,6 @@ const SUMMARY_SELECT = {
 type SummaryRow = {
   amount: unknown;
   type: string;
-  isPayment: boolean;
   isTransfer: boolean;
   isReimbursable: boolean;
   reimbursementExpectedAmount: unknown;
@@ -230,12 +231,11 @@ const sumLinks = (links: { amount: unknown }[]): string =>
   fromCents(links.reduce((sum, l) => sum + toCents(l.amount), 0));
 
 /** Reimbursement-netted totals; needs per-row fields, so no `groupBy`. */
-const summarizeRows = (rows: SummaryRow[]): TransactionSummary => {
+const summarizeRows = (rows: SummaryRow[], inExpenseMonth: boolean): TransactionSummary => {
   const totals = summarizeTransactions(
     rows.map((r) => ({
       amount: fromCents(toCents(r.amount)),
       type: r.type as FrontendTransaction['type'],
-      isPayment: r.isPayment,
       isTransfer: r.isTransfer,
       isReimbursementIncome: r.reimbursementIncomeLinks.length > 0,
       isReimbursable: r.isReimbursable,
@@ -247,12 +247,13 @@ const summarizeRows = (rows: SummaryRow[]): TransactionSummary => {
       reimbursementCompletedManually: r.reimbursementCompletedAt !== null,
       reimbursementIncomeLinkedTotal: sumLinks(r.reimbursementIncomeLinks),
     })),
+    { inExpenseMonth },
   );
   return {
     credit: totals.credit.toFixed(2),
     debit: totals.debit.toFixed(2),
-    payments: totals.payments.toFixed(2),
     transfers: totals.transfers.toFixed(2),
+    transfersIncome: totals.transfersIncome.toFixed(2),
     reimbursementIncome: totals.reimbursementIncome.toFixed(2),
     net: totals.net.toFixed(2),
   };
@@ -261,12 +262,13 @@ const summarizeRows = (rows: SummaryRow[]): TransactionSummary => {
 /** Totals and row count from one scan. */
 const summarize = async (
   where: Prisma.TransactionWhereInput,
+  inExpenseMonth: boolean,
 ): Promise<{ summary: TransactionSummary; count: number }> => {
   const rows = (await prisma.transaction.findMany({
     where,
     select: SUMMARY_SELECT,
   })) as SummaryRow[];
-  return { summary: summarizeRows(rows), count: rows.length };
+  return { summary: summarizeRows(rows, inExpenseMonth), count: rows.length };
 };
 
 const toDayTotals = (byDay: Map<string, number>): DayTotal[] =>
@@ -311,6 +313,7 @@ const getPageModeA = async (
   request: TransactionsPageRequest,
   cursor: TransactionCursor | null,
   pendingReimbursementIds: string[] | undefined,
+  inExpenseMonth: boolean,
 ): Promise<TransactionsPageResult> => {
   const where = buildTransactionWhere(userId, request, {
     mobile: true,
@@ -332,9 +335,9 @@ const getPageModeA = async (
       orderBy: ORDER_BY,
       take: request.limit + 1,
     }),
-    prisma.transaction.count({ where: { AND: [pillFreeWhere, { categoryId: null }] } }),
-    summarize(desktopWhere),
-    mobileDefaults ? Promise.resolve(null) : summarize(where),
+    prisma.transaction.count({ where: { AND: [pillFreeWhere, NEEDS_CATEGORY] } }),
+    summarize(desktopWhere, inExpenseMonth),
+    mobileDefaults ? Promise.resolve(null) : summarize(where, inExpenseMonth),
   ]);
   const mobile = mobileOrNull ?? desktop;
 
@@ -396,6 +399,7 @@ const getPageModeB = async (
   request: TransactionsPageRequest,
   cursor: TransactionCursor | null,
   pendingReimbursementIds: string[] | undefined,
+  inExpenseMonth: boolean,
 ): Promise<TransactionsPageResult> => {
   // Pill filters are skipped here so the same scan counts the badge; applied in JS below.
   const scan = (await prisma.transaction.findMany({
@@ -413,7 +417,7 @@ const getPageModeB = async (
     .filter((r) => matchesDeferredPayee(r.payee, request.filters))
     .sort(compareTransactionOrder);
   const desktop = pillFree.filter(
-    (r) => (!type || r.type === type) && (!uncategorizedOnly || !r.categoryId),
+    (r) => (!type || r.type === type) && (!uncategorizedOnly || needsCategory(r)),
   );
   const full = desktop.filter((r) => {
     if (!searchLower) return true;
@@ -427,9 +431,9 @@ const getPageModeB = async (
   const base = {
     totalCount: full.length,
     desktopCount: desktop.length,
-    uncategorizedCount: pillFree.filter((r) => !r.categoryId).length,
-    summary: summarizeRows(desktop),
-    mobileSummary: summarizeRows(full),
+    uncategorizedCount: pillFree.filter(needsCategory).length,
+    summary: summarizeRows(desktop, inExpenseMonth),
+    mobileSummary: summarizeRows(full, inExpenseMonth),
   };
 
   const after = cursor ? full.filter((r) => isOlderThanCursor(r, cursor)) : full;
@@ -478,10 +482,13 @@ export const getTransactionsPage = async (
     cursor = decodeTransactionCursor(request.cursor);
     if (!cursor) throw new ServiceValidationError('Invalid cursor');
   }
-  const pendingReimbursementIds = request.filters.pendingReimbursementsOnly
-    ? await listPendingReimbursementExpenseIds(userId)
-    : undefined;
+  const [pendingReimbursementIds, inExpenseMonth] = await Promise.all([
+    request.filters.pendingReimbursementsOnly
+      ? listPendingReimbursementExpenseIds(userId)
+      : Promise.resolve(undefined),
+    getReimbursementsInExpenseMonth(userId),
+  ]);
   return needsModeB(request)
-    ? getPageModeB(userId, request, cursor, pendingReimbursementIds)
-    : getPageModeA(userId, request, cursor, pendingReimbursementIds);
+    ? getPageModeB(userId, request, cursor, pendingReimbursementIds, inExpenseMonth)
+    : getPageModeA(userId, request, cursor, pendingReimbursementIds, inExpenseMonth);
 };

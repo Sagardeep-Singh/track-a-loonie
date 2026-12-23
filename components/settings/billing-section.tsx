@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CreditCard } from 'lucide-react';
 import { postJSON } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
+import { FormError } from '@/components/ui/field';
 import { UpgradeLink } from '@/components/billing/upgrade-prompt';
 import type { BillingSummary } from '@/lib/services/billing';
 
@@ -40,14 +41,14 @@ export const BillingSection = ({ billing }: { billing: BillingSummary }): React.
   };
 
   return (
-    <div className="border-line bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-[15px] font-semibold">Plan</h2>
+    <div className="bg-paper-raised rounded-card p-5">
+      <h2 className="font-display text-section">Plan</h2>
       <div className="flex flex-wrap items-center gap-5 py-3.5">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium" data-testid="current-plan">
             {billing.planName}
           </div>
-          <div className="text-ink-muted mt-0.5 text-[12.5px]">{statusLine(billing)}</div>
+          <div className="text-ink-muted mt-0.5 text-xs">{statusLine(billing)}</div>
         </div>
         {billing.isPaid || billing.canManage ? (
           <div className="flex flex-wrap gap-2">
@@ -60,11 +61,7 @@ export const BillingSection = ({ billing }: { billing: BillingSummary }): React.
           <UpgradeLink />
         )}
       </div>
-      {error && (
-        <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError>{error}</FormError>}
     </div>
   );
 };

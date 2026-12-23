@@ -1,6 +1,7 @@
+import { Check } from 'lucide-react';
 import { Money } from '@/components/ui/money';
 import { cn } from '@/lib/cn';
-import type { TransactionSummary } from '@/lib/transactions/transaction-summary';
+import type { TotalsInclusion, TransactionSummary } from '@/lib/transactions/transaction-summary';
 
 const Stat = ({
   label,
@@ -11,47 +12,52 @@ const Stat = ({
   children: React.ReactNode;
   className?: string;
 }): React.ReactElement => (
-  <div className={cn('flex min-w-0 flex-col gap-1 px-2.5 first:pl-0 last:pr-0 lg:px-6', className)}>
-    <dt className="text-ink-muted text-[10.5px] font-semibold tracking-[0.06em] uppercase lg:text-[11px]">
-      {label}
-    </dt>
-    <dd className="text-sm break-all lg:text-lg">{children}</dd>
+  <div
+    className={cn(
+      'flex min-w-0 flex-col gap-1 px-1.5 first:pl-0 last:pr-0 min-[375px]:px-2.5 lg:px-6',
+      className,
+    )}
+  >
+    <dt className="text-ink-muted text-xs font-semibold">{label}</dt>
+    <dd className="text-xs break-all min-[375px]:text-sm lg:text-lg">{children}</dd>
   </div>
 );
 
-/** Period totals for the transactions list. Credit/Debit/Net sit in their own
- * columns so they read at a glance; amounts kept out of those totals (card
- * payments, transfers, reimbursements) go in a quieter footer line. */
+/** Period totals for the transactions list. In/Out/Net sit in their own
+ * columns so they read at a glance. Transfers get a toggle to
+ * include/exclude them. Reimbursement income is ordinary income by default;
+ * with the expense-month setting its linked part is kept out, on its own
+ * quieter line. */
 export const TransactionTotals = ({
   summary,
+  inclusion,
+  onInclusionChange,
   className,
 }: {
   summary: TransactionSummary;
+  inclusion: TotalsInclusion;
+  onInclusionChange: (inclusion: TotalsInclusion) => void;
   className?: string;
 }): React.ReactElement => {
-  const excluded = [
-    { label: 'Payments', value: summary.payments },
-    { label: 'Transfers', value: summary.transfers },
-    { label: 'Reimbursements', value: summary.reimbursementIncome },
-  ].filter((item) => item.value > 0);
+  const toggles = (
+    [{ key: 'transfers', label: 'Transfers', value: summary.transfers }] as const
+  ).filter((item) => item.value > 0);
+  const excluded = summary.reimbursementIncome > 0;
 
   return (
     <section
       data-testid="transaction-totals"
       aria-label="Transaction totals"
-      className={cn(
-        'border-line bg-paper-raised rounded-[14px] border px-4 py-3.5 lg:px-6 lg:py-4',
-        className,
-      )}
+      className={cn('bg-paper-raised rounded-card px-4 py-3.5 lg:px-6 lg:py-4', className)}
     >
-      <p className="text-ink-muted text-[12.5px] font-medium">
+      <p className="text-ink-muted text-xs font-medium">
         {summary.count} transaction{summary.count === 1 ? '' : 's'}
       </p>
       <dl className="divide-line mt-2.5 grid grid-cols-3 divide-x">
-        <Stat label="Credit">
+        <Stat label="In">
           <Money value={summary.credit} tone="income" />
         </Stat>
-        <Stat label="Debit">
+        <Stat label="Out">
           <Money value={summary.debit} tone="expense" />
         </Stat>
         <Stat label="Net">
@@ -62,16 +68,54 @@ export const TransactionTotals = ({
           />
         </Stat>
       </dl>
-      {excluded.length > 0 && (
-        <p className="border-line text-ink-muted mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t pt-2.5 text-xs">
-          <span>Not in totals:</span>
-          {excluded.map((item) => (
-            <span key={item.label} className="flex items-baseline gap-1.5">
-              {item.label}
-              <Money value={item.value} tone="neutral" className="text-ink-muted" />
+      {(toggles.length > 0 || excluded) && (
+        <div className="border-line text-ink-muted mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t pt-2.5 text-xs">
+          {toggles.length > 0 && (
+            <div
+              role="group"
+              aria-label="Also count in totals"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span className="mr-0.5">Also count</span>
+              {toggles.map((item) => {
+                const on = inclusion[item.key];
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={on}
+                    title={
+                      on
+                        ? `Exclude ${item.label.toLowerCase()}`
+                        : `Include ${item.label.toLowerCase()}`
+                    }
+                    onClick={() => onInclusionChange({ ...inclusion, [item.key]: !on })}
+                    className={cn(
+                      'rounded-control flex min-h-11 cursor-pointer items-center gap-1.5 border px-2.5 transition-colors lg:min-h-8',
+                      on
+                        ? 'border-iris bg-iris-soft text-iris'
+                        : 'border-line text-ink-muted hover:text-ink',
+                    )}
+                  >
+                    {on && <Check size={13} aria-hidden="true" />}
+                    {item.label}
+                    <Money value={item.value} tone="neutral" className="text-inherit" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {excluded && (
+            <span className="flex items-baseline gap-1.5">
+              Reimbursements, not counted
+              <Money
+                value={summary.reimbursementIncome}
+                tone="neutral"
+                className="text-ink-muted"
+              />
             </span>
-          ))}
-        </p>
+          )}
+        </div>
       )}
     </section>
   );

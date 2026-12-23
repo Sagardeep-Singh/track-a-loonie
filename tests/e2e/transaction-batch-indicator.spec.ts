@@ -7,7 +7,7 @@ const login = async (page: Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -63,8 +63,8 @@ test('a manually entered transaction shows no import indicator anywhere', async 
   await page.goto('/transactions');
 
   const payee = `E2E Manual ${Date.now()}`;
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const addDrawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const addDrawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await addDrawer.getByLabel('Payee').fill(payee);
   await addDrawer.locator('#amount').fill('7.50');
   await addDrawer.getByRole('button', { name: 'Save transaction' }).click();

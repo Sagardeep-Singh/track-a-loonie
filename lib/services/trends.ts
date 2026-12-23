@@ -1,9 +1,13 @@
 import { monthRange } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { assertFeature } from '@/lib/services/entitlements';
-import { listReimbursedAmountsByExpenseDate } from '@/lib/services/reimbursements';
+import {
+  getReimbursementsInExpenseMonth,
+  listReimbursedAmounts,
+} from '@/lib/services/reimbursements';
 import { getGoalEffects } from '@/lib/services/savingsGoals';
 import { listSpreadSharesInRange } from '@/lib/services/spreadExpenses';
+import { assignCategoryColors, REMAINDER_LABEL } from '@/lib/ui/category-color';
 
 export type TrendsRange = 3 | 6 | 12;
 
@@ -45,15 +49,7 @@ export type SpendingTrendsData = {
 
 const UNCATEGORIZED_ID = '__uncategorized__';
 const OTHER_CATEGORY_ID = '__other__';
-const CHART_COLORS = [
-  'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-  'var(--chart-6)',
-];
-const MAX_CATEGORY_SLOTS = CHART_COLORS.length;
+const MAX_CATEGORY_SLOTS = 6;
 
 const MONTH_LABEL = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' });
 
@@ -91,6 +87,8 @@ export const getSpendingTrends = async (
   // the last month's exclusive upper bound is the next month's first day
   const rangeEndDate = monthRange(allMonths[allMonths.length - 1]).end;
 
+  // see getOverviewData: by default a reimbursement is income when it arrives
+  const inExpenseMonth = await getReimbursementsInExpenseMonth(userId);
   const [transactions, reimbursedExpenses, spreadShares, goalEffects] = await Promise.all([
     prisma.transaction.findMany({
       where: { userId, date: { gte: rangeStart, lt: rangeEndDate } },
@@ -99,14 +97,14 @@ export const getSpendingTrends = async (
         reimbursementIncomeLinks: { select: { amount: true } },
       },
     }),
-    listReimbursedAmountsByExpenseDate(userId, rangeStart, rangeEndDate),
+    listReimbursedAmounts(userId, rangeStart, rangeEndDate, inExpenseMonth),
     listSpreadSharesInRange(userId, allMonths[0], allMonths[allMonths.length - 1]),
     getGoalEffects(userId, allMonths[allMonths.length - 1]),
   ]);
 
-  // Reimbursed amount per expense — nets out of every expense sum below,
-  // mirroring lib/services/budgets.ts, so movers/category totals reflect
-  // out-of-pocket spend rather than gross.
+  // Reimbursed amount per expense (expense-month setting only) — nets out of
+  // every expense sum below, mirroring lib/services/budgets.ts, so
+  // movers/category totals reflect out-of-pocket spend rather than gross.
   const reimbursedByTransaction = new Map<string, number>();
   for (const r of reimbursedExpenses) {
     reimbursedByTransaction.set(
@@ -124,21 +122,25 @@ export const getSpendingTrends = async (
         Math.round((reimbursedByTransaction.get(t.id) ?? 0) * 100) -
         (goalEffects.coveredByTransaction.get(t.id) ?? 0),
     ) / 100;
-  // Only the linked part of a reimbursement income is excluded.
+  // With the expense-month setting only the linked part of a reimbursement
+  // income is excluded; by default all of it is income.
   const netIncomeAmount = (t: (typeof transactions)[number]): number =>
-    Math.max(
-      0,
-      Number(t.amount) - t.reimbursementIncomeLinks.reduce((sum, l) => sum + Number(l.amount), 0),
-    );
+    inExpenseMonth
+      ? Math.max(
+          0,
+          Number(t.amount) -
+            t.reimbursementIncomeLinks.reduce((sum, l) => sum + Number(l.amount), 0),
+        )
+      : Number(t.amount);
 
   const monthOf = (date: Date): number => date.getUTCFullYear() * 100 + (date.getUTCMonth() + 1);
 
   // Same income/expense filters as getOverviewData: both legs of an
-  // inter-account transfer never count as spending or income, and the linked
-  // part of an income used as a reimbursement is excluded (live links, not a
-  // static flag).
+  // inter-account transfer never count as spending or income, and with the
+  // expense-month setting the linked part of an income used as a
+  // reimbursement is excluded (live links, not a static flag).
   const isIncome = (t: (typeof transactions)[number]): boolean =>
-    t.type === 'INCOME' && !t.isPayment && !t.isTransfer;
+    t.type === 'INCOME' && !t.isTransfer;
   // A spread expense counts through its monthly shares (added below), never
   // through its own date.
   const isExpense = (t: (typeof transactions)[number]): boolean =>
@@ -206,7 +208,7 @@ export const getSpendingTrends = async (
 
   // Top categories by total spend across the current range determine the
   // stacked-bar's fixed color slots; everything past the cap folds to
-  // "Other" so the legend never grows past MAX_CATEGORY_SLOTS + 1. Truly
+  // "Everything else" so the legend never grows past MAX_CATEGORY_SLOTS + 1. Truly
   // uncategorized spend (no category at all) is tracked separately — it's
   // not a spending pattern to rank against real categories, so it never
   // competes for a color slot and always renders in the same fixed grey,
@@ -227,15 +229,19 @@ export const getSpendingTrends = async (
   const topCategoryIds = rankedCategories.slice(0, MAX_CATEGORY_SLOTS).map((c) => c.categoryId);
   const hasOther = rankedCategories.length > MAX_CATEGORY_SLOTS;
 
-  const categories: TrendsCategory[] = topCategoryIds.map((categoryId, i) => ({
+  const topCategories = topCategoryIds.map((categoryId) => ({
     categoryId,
     categoryName: categoryNames.get(categoryId) ?? 'Uncategorized',
-    color: CHART_COLORS[i],
+  }));
+  const colors = assignCategoryColors(topCategories.map((c) => c.categoryName));
+  const categories: TrendsCategory[] = topCategories.map((c) => ({
+    ...c,
+    color: colors.get(c.categoryName)!,
   }));
   if (hasOther) {
     categories.push({
       categoryId: OTHER_CATEGORY_ID,
-      categoryName: 'Other',
+      categoryName: REMAINDER_LABEL,
       color: 'var(--ink-muted)',
     });
   }

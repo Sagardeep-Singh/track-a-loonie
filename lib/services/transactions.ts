@@ -1,6 +1,10 @@
 import { monthOfDate, monthsBetween } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
-import { ReimbursementConflictError, ServiceValidationError } from '@/lib/services/common';
+import {
+  ReimbursementConflictError,
+  ServiceValidationError,
+  TRACKED_ACCOUNT_MESSAGE,
+} from '@/lib/services/common';
 import { assertFeature, getHistoryFloor } from '@/lib/services/entitlements';
 import {
   assertNoActiveLinks,
@@ -8,6 +12,7 @@ import {
   toCents,
   type ReimbursementStatus,
 } from '@/lib/services/reimbursements';
+import { unlinkTransferLegs } from '@/lib/services/transfers';
 import { allocateSpread, SPREAD_MAX_START_OFFSET, spreadEndMonth } from '@/lib/spread';
 import type {
   CreateTransactionInput,
@@ -26,7 +31,6 @@ export type FrontendTransaction = {
   date: string;
   payee: string | null;
   note: string | null;
-  isPayment: boolean;
   importBatchId: string | null;
   /** null when the transaction was entered manually rather than imported */
   importBatchFilename: string | null;
@@ -57,7 +61,6 @@ export const toFrontend = (tx: {
   date: Date;
   payee: string | null;
   note: string | null;
-  isPayment: boolean;
   importBatchId: string | null;
   isTransfer: boolean;
   transferMatchId: string | null;
@@ -98,7 +101,6 @@ export const toFrontend = (tx: {
     date: tx.date.toISOString(),
     payee: tx.payee,
     note: tx.note,
-    isPayment: tx.isPayment,
     importBatchId: tx.importBatchId,
     importBatchFilename: tx.importBatch?.filename ?? null,
     isTransfer: tx.isTransfer,
@@ -178,6 +180,9 @@ const assertOwnedRefs = async (
   if (!account) {
     throw new ServiceValidationError('Account not found');
   }
+  if (account.tracksBalance) {
+    throw new ServiceValidationError(TRACKED_ACCOUNT_MESSAGE);
+  }
   if (categoryId) {
     const category = await prisma.category.findFirst({ where: { id: categoryId, userId } });
     if (!category) {
@@ -203,7 +208,6 @@ export const createTransaction = async (
       date: input.date,
       payee: input.payee,
       note: input.note,
-      isPayment: input.isPayment,
       isTransfer: input.isTransfer,
       isReimbursable: input.isReimbursable,
       reimbursementExpectedAmount: input.isReimbursable ? input.reimbursementExpectedAmount : null,
@@ -238,7 +242,6 @@ export const updateTransaction = async (
   }
 
   const resultingIsTransfer = input.isTransfer ?? existing.isTransfer;
-  const resultingIsPayment = input.isPayment ?? existing.isPayment;
   const resultingIsReimbursable = input.isReimbursable ?? existing.isReimbursable;
   // existing flags keep counting after a downgrade; marking a new one doesn't
   if (resultingIsReimbursable && !existing.isReimbursable) {
@@ -275,14 +278,12 @@ export const updateTransaction = async (
     }
   }
 
-  if (resultingIsReimbursable && (resultingIsTransfer || resultingIsPayment)) {
-    throw new ServiceValidationError(
-      'A reimbursable expense cannot also be a transfer or a card payment',
-    );
+  if (resultingIsReimbursable && resultingIsTransfer) {
+    throw new ServiceValidationError('A reimbursable expense cannot also be a transfer');
   }
-  if ((resultingIsTransfer || resultingIsPayment) && incomeLinkedCents > 0) {
+  if (resultingIsTransfer && incomeLinkedCents > 0) {
     throw new ReimbursementConflictError(
-      'This income is linked to a reimbursable expense; it cannot also be a transfer or card payment',
+      'This income is linked to a reimbursable expense; it cannot also be a transfer',
     );
   }
 
@@ -315,6 +316,12 @@ export const updateTransaction = async (
     );
   }
 
+  if (input.reimbursementExpectedAmount != null && !resultingIsReimbursable) {
+    throw new ServiceValidationError(
+      'A non-reimbursable expense cannot have an expected reimbursement amount',
+    );
+  }
+
   if (input.reimbursementCompleted === true && !resultingIsReimbursable) {
     throw new ServiceValidationError('Only a reimbursable expense can be marked fully reimbursed');
   }
@@ -332,8 +339,8 @@ export const updateTransaction = async (
     if ((input.type ?? existing.type) !== 'EXPENSE') {
       throw new ServiceValidationError('Only an expense can be spread');
     }
-    if (resultingIsTransfer || resultingIsPayment) {
-      throw new ServiceValidationError('A transfer or card payment cannot be spread');
+    if (resultingIsTransfer) {
+      throw new ServiceValidationError('A transfer cannot be spread');
     }
     if (resultingIsReimbursable) {
       throw new ServiceValidationError('A reimbursable expense cannot also be spread');
@@ -349,7 +356,10 @@ export const updateTransaction = async (
     }
   }
 
-  const transaction = await prisma.transaction.update({
+  // A row leaves its matched pair once it's no longer a transfer.
+  const leavesPair = existing.transferMatchId !== null && !resultingIsTransfer;
+
+  const updateRow = prisma.transaction.update({
     where: { id: transactionId },
     data: {
       accountId: input.accountId,
@@ -359,11 +369,10 @@ export const updateTransaction = async (
       date: input.date,
       payee: input.payee,
       note: input.note,
-      isPayment: input.isPayment,
       isTransfer: input.isTransfer,
-      // un-marking a transfer drops the correlation id too, so a bad auto-match
-      // leaves nothing dangling on this row
-      transferMatchId: input.isTransfer === false ? null : undefined,
+      // leaving the pair drops the correlation id too; the partner leg is
+      // unlinked below so the pair never ends up half-excluded
+      transferMatchId: leavesPair ? null : undefined,
       isReimbursable: input.isReimbursable,
       reimbursementExpectedAmount:
         input.isReimbursable === false ? null : input.reimbursementExpectedAmount,
@@ -377,7 +386,20 @@ export const updateTransaction = async (
     },
     include,
   });
-  return toFrontend(transaction);
+
+  // A matched pair is one transfer: un-marking either leg un-marks both, so a
+  // bad auto-match is fixed in one step and both legs can be re-matched later.
+  if (leavesPair) {
+    const [, transaction] = await prisma.$transaction([
+      prisma.transaction.updateMany({
+        where: { userId, transferMatchId: existing.transferMatchId, id: { not: transactionId } },
+        data: { isTransfer: false, transferMatchId: null },
+      }),
+      updateRow,
+    ]);
+    return toFrontend(transaction);
+  }
+  return toFrontend(await updateRow);
 };
 
 export const deleteTransaction = async (userId: string, transactionId: string): Promise<void> => {
@@ -390,7 +412,17 @@ export const deleteTransaction = async (userId: string, transactionId: string): 
     [transactionId],
     'This transaction has reimbursement links. Remove them before deleting it.',
   );
-  await prisma.transaction.delete({ where: { id: transactionId } });
+  const deleteRow = prisma.transaction.delete({ where: { id: transactionId } });
+  // deleting one leg of a matched transfer un-marks the other, same as
+  // un-marking it in updateTransaction
+  if (existing.transferMatchId) {
+    await prisma.$transaction([
+      unlinkTransferLegs(prisma, userId, [existing.transferMatchId]),
+      deleteRow,
+    ]);
+    return;
+  }
+  await deleteRow;
 };
 
 export const skipTransaction = async (userId: string, transactionId: string): Promise<void> => {

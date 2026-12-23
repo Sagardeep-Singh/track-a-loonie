@@ -43,6 +43,9 @@ beforeEach(() => {
     userId: 'user-1',
     type: 'CREDIT_CARD',
     statementDay: 15,
+    tracksBalance: false,
+    balanceUpdates: [],
+    _count: { transactions: 0, balanceUpdates: 0 },
   });
 });
 
@@ -84,8 +87,11 @@ describe('accounts', () => {
       createdAt: new Date(),
       statementDay: null,
       onBudget: true,
+      tracksBalance: false,
       transactions: [],
       importBatches: [],
+      balanceUpdates: [],
+      _count: { transactions: 0, balanceUpdates: 0 },
     });
     await expect(updateAccount('user-1', 'acc-1', { statementDay: null })).resolves.toBeDefined();
     await expect(updateAccount('user-1', 'acc-1', { statementDay: 15 })).resolves.toBeDefined();
@@ -100,7 +106,6 @@ describe('reimbursements', () => {
         amount: 20,
         type: 'EXPENSE',
         date: new Date('2026-11-01'),
-        isPayment: false,
         isTransfer: false,
         isReimbursable: true,
         reimbursementExpectedAmount: 20,
@@ -116,7 +121,6 @@ describe('reimbursements', () => {
       type: 'EXPENSE',
       amount: 20,
       isTransfer: false,
-      isPayment: false,
       isReimbursable: false,
       reimbursementExpectedAmount: null,
       reimbursementExpenseLinks: [],

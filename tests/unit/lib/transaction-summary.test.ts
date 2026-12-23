@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeTransactions } from '@/lib/transactions/transaction-summary';
+import { includeInTotals, summarizeTransactions } from '@/lib/transactions/transaction-summary';
 
 const tx = (
   overrides: Partial<Parameters<typeof summarizeTransactions>[0][number]> = {},
 ): Parameters<typeof summarizeTransactions>[0][number] => ({
   amount: '10.00',
   type: 'EXPENSE',
-  isPayment: false,
   isTransfer: false,
   isReimbursementIncome: false,
   ...overrides,
@@ -19,8 +18,8 @@ describe('summarizeTransactions', () => {
       credit: 0,
       debit: 0,
       net: 0,
-      payments: 0,
       transfers: 0,
+      transfersIncome: 0,
       reimbursementIncome: 0,
     });
   });
@@ -37,9 +36,9 @@ describe('summarizeTransactions', () => {
     expect(summary.count).toBe(3);
   });
 
-  it('keeps payments, transfers and reimbursement income out of the totals', () => {
+  it('keeps transfers and reimbursement income out of the totals', () => {
     const summary = summarizeTransactions([
-      tx({ amount: '50', isPayment: true, isTransfer: true }),
+      tx({ amount: '50', isTransfer: true }),
       tx({ amount: '30', isTransfer: true }),
       tx({ type: 'INCOME', amount: '15', isReimbursementIncome: true }),
       tx({ amount: '5' }),
@@ -49,8 +48,7 @@ describe('summarizeTransactions', () => {
       credit: 0,
       debit: 5,
       net: -5,
-      payments: 50,
-      transfers: 30,
+      transfers: 80,
       reimbursementIncome: 15,
     });
   });
@@ -112,5 +110,34 @@ describe('summarizeTransactions', () => {
       }),
     ]);
     expect(summary.debit).toBeCloseTo(50);
+  });
+});
+
+describe('includeInTotals', () => {
+  const summary = summarizeTransactions([
+    tx({ type: 'INCOME', amount: '100' }),
+    tx({ amount: '40' }),
+    tx({ amount: '200', isTransfer: true }),
+    tx({ type: 'INCOME', amount: '150', isTransfer: true }),
+  ]);
+
+  it('splits transfers by direction', () => {
+    expect(summary).toMatchObject({
+      transfers: 350,
+      transfersIncome: 150,
+    });
+  });
+
+  it('leaves the totals untouched when transfers are excluded', () => {
+    expect(includeInTotals(summary, { transfers: false })).toEqual(summary);
+  });
+
+  it('adds transfers by direction when included', () => {
+    expect(includeInTotals(summary, { transfers: true })).toMatchObject({
+      credit: 250,
+      debit: 240,
+      net: 10,
+      count: 4,
+    });
   });
 });

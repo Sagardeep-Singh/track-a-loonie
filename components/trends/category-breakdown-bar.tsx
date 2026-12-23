@@ -1,10 +1,7 @@
 import type { TrendsCategory, TrendsCategoryMonth, TrendsMonth } from '@/lib/services/trends';
-import { currentMonthNumber, daysElapsedInMonth } from '@/lib/format';
+import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { GrowBar } from '@/components/motion/grow-bar';
-
-const money = (value: number): string =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
 
 /**
  * Category breakdown, one stacked bar per month — part-to-whole is a
@@ -15,11 +12,16 @@ const money = (value: number): string =>
  */
 export const CategoryBreakdownBar = ({
   months,
+  currentMonth,
+  currentMonthElapsedDays,
   categories,
   breakdown,
   uncategorizedCount,
 }: {
   months: TrendsMonth[];
+  /** the viewer's current YYYYMM and days elapsed in it, resolved on the server */
+  currentMonth: number;
+  currentMonthElapsedDays: number;
   categories: TrendsCategory[];
   breakdown: TrendsCategoryMonth[];
   uncategorizedCount: number;
@@ -29,15 +31,15 @@ export const CategoryBreakdownBar = ({
   );
   const maxTotal = Math.max(1, ...totalByMonth.values());
   const isEmpty = categories.length === 0;
-  const inProgress = months.find((m) => m.month === currentMonthNumber());
+  const inProgress = months.find((m) => m.month === currentMonth);
 
   return (
     <div>
       {uncategorizedCount > 0 && (
         <div className="bg-paper mb-4 flex items-start gap-2.5 rounded-xl px-3.5 py-2.5">
           <span className="text-ink-muted mt-1 size-2.5 shrink-0 rounded-[3px] bg-current" />
-          <p className="text-ink-muted text-[12.5px] leading-snug">
-            Uncategorized is grey because it isn&rsquo;t a spending pattern — it&rsquo;s{' '}
+          <p className="text-ink-muted text-xs leading-snug">
+            Uncategorized is grey because it isn&rsquo;t a spending pattern, it&rsquo;s{' '}
             {uncategorizedCount} row{uncategorizedCount === 1 ? '' : 's'} waiting on you.
           </p>
         </div>
@@ -45,10 +47,7 @@ export const CategoryBreakdownBar = ({
       {categories.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1.5">
           {categories.map((c) => (
-            <span
-              key={c.categoryId}
-              className="text-ink-muted flex items-center gap-1.5 text-[12.5px]"
-            >
+            <span key={c.categoryId} className="text-ink-muted flex items-center gap-1.5 text-xs">
               <span
                 className="inline-block size-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: c.color }}
@@ -66,8 +65,8 @@ export const CategoryBreakdownBar = ({
             const monthLabel = months.find((m) => m.month === monthBreakdown.month)?.label ?? '';
             const total = totalByMonth.get(monthBreakdown.month) ?? 0;
             const barHeight = Math.round((total / maxTotal) * 100);
-            const isInProgress = monthBreakdown.month === currentMonthNumber();
-            const elapsedDays = isInProgress ? daysElapsedInMonth(monthBreakdown.month) : null;
+            const isInProgress = monthBreakdown.month === currentMonth;
+            const elapsedDays = isInProgress ? currentMonthElapsedDays : null;
             return (
               // min-w-0: without it a column can't shrink below its label, so
               // a long label pushed the last bar out of the card at 12 months.
@@ -84,7 +83,7 @@ export const CategoryBreakdownBar = ({
                     isInProgress && 'opacity-55',
                   )}
                   style={{ minHeight: total > 0 ? 2 : 0 }}
-                  title={`${monthLabel}${isInProgress ? ' (in progress)' : ''}: ${money(total)}`}
+                  title={`${monthLabel}${isInProgress ? ' (in progress)' : ''}: ${formatMoney(total)}`}
                 >
                   {monthBreakdown.segments
                     .filter((s) => s.amount > 0)
@@ -94,7 +93,7 @@ export const CategoryBreakdownBar = ({
                       return (
                         <div
                           key={s.categoryId}
-                          title={`${monthLabel} · ${category?.categoryName ?? 'Uncategorized'}: ${money(s.amount)}`}
+                          title={`${monthLabel}, ${category?.categoryName ?? 'Uncategorized'}: ${formatMoney(s.amount)}`}
                           style={{
                             height: `${segmentHeight}%`,
                             backgroundColor: category?.color,
@@ -108,7 +107,7 @@ export const CategoryBreakdownBar = ({
                 {/* flex-centered, not truncated: a label a bit wider than a
                     12-month column spills evenly into the gaps on both sides. */}
                 <div
-                  className="text-ink-muted mt-2 flex justify-center font-mono text-[11px] whitespace-nowrap"
+                  className="text-ink-muted mt-2 flex justify-center font-mono text-xs whitespace-nowrap"
                   title={isInProgress ? `${monthLabel}: ${elapsedDays} days so far` : undefined}
                 >
                   {isInProgress ? `${monthLabel}*` : monthLabel}
@@ -119,8 +118,8 @@ export const CategoryBreakdownBar = ({
         </div>
       )}
       {!isEmpty && inProgress && (
-        <p className="text-ink-muted mt-3 text-[11.5px]">
-          * {inProgress.label} in progress, {daysElapsedInMonth(inProgress.month)} days so far
+        <p className="text-ink-muted mt-3 text-xs">
+          * {inProgress.label} in progress, {currentMonthElapsedDays} days so far
         </p>
       )}
     </div>

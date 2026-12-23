@@ -7,8 +7,8 @@ export type NavCounts = {
 };
 
 export const getNavCounts = async (userId: string): Promise<NavCounts> => {
-  // Mirrors the Categorize queue filter: skipped rows, transfer legs and card
-  // payments never need a category, so they must not inflate the badge.
+  // Mirrors the Categorize queue filter: skipped rows and transfer legs
+  // never need a category, so they must not inflate the badge.
   const floor = await getHistoryFloor(userId);
   const categorize = await prisma.transaction.count({
     where: {
@@ -16,7 +16,6 @@ export const getNavCounts = async (userId: string): Promise<NavCounts> => {
       categoryId: null,
       skippedAt: null,
       isTransfer: false,
-      isPayment: false,
       ...(floor ? { date: { gte: floor } } : {}),
     },
   });

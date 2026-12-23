@@ -35,22 +35,21 @@ export const BatchDetail = ({
   return (
     <div className="mt-6 flex flex-col gap-6">
       <Card>
-        <div className="flex items-start justify-between gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
-              <h2 className="font-display truncate text-lg font-semibold">{batch.filename}</h2>
+              <h2 className="font-display text-section truncate">{batch.filename}</h2>
               {batch.status === 'UNDONE' && (
-                <span className="border-line text-ink-muted shrink-0 rounded-full border px-2.5 py-1 text-[12.5px]">
+                <span className="border-line text-ink-muted shrink-0 rounded-full border px-2.5 py-1 text-xs">
                   Undone {batch.undoneAt ? formatDate(batch.undoneAt) : ''}
                 </span>
               )}
             </div>
             <p className="text-ink-muted mt-2 text-sm">
-              {batch.accountName} · <span className="font-mono tabular-nums">{batch.rowCount}</span>{' '}
-              rows submitted · <span className="font-mono tabular-nums">{batch.importedCount}</span>{' '}
-              imported · <span className="font-mono tabular-nums">{batch.skippedDuplicates}</span>{' '}
-              skipped · {formatDate(batch.dateFrom)}–{formatDate(batch.dateTo)} · imported{' '}
-              {formatDate(batch.createdAt)}
+              {batch.accountName}, imported {formatDate(batch.createdAt)}. {batch.importedCount} of{' '}
+              {batch.rowCount} rows added
+              {batch.skippedDuplicates > 0 && `, ${batch.skippedDuplicates} skipped as duplicates`}.
+              Covers {formatDate(batch.dateFrom)} to {formatDate(batch.dateTo)}.
             </p>
           </div>
           {batch.status === 'ACTIVE' && (
@@ -70,7 +69,7 @@ export const BatchDetail = ({
       </Card>
 
       {batch.status === 'UNDONE' ? (
-        <div className="border-line bg-paper-sunk text-ink-muted flex flex-col items-center gap-2 rounded-2xl border border-dashed p-8 text-center">
+        <div className="border-line bg-paper-sunk text-ink-muted rounded-card flex flex-col items-center gap-2 border border-dashed p-8 text-center">
           <Trash2 size={18} />
           <p className="text-sm">
             These transactions were removed when this import was undone on{' '}

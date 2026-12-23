@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { signOutAfterAccountDeletion, reauthenticateWithGoogleAction } from '@/lib/auth/actions';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/field';
+import { FormError, Input, Label } from '@/components/ui/field';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { deleteJSON } from '@/lib/api-client';
@@ -94,9 +94,9 @@ export const DeleteAccountCard = ({
   };
 
   return (
-    <div className="border-rose/40 bg-paper-raised rounded-2xl border p-5">
-      <h2 className="font-display text-rose text-[15px] font-semibold">Delete account</h2>
-      <p className="text-ink-muted mt-1 text-[13.5px]">
+    <div className="border-rose/40 bg-paper-raised rounded-card border p-5">
+      <h2 className="font-display text-rose text-section">Delete account</h2>
+      <p className="text-ink-muted mt-1 text-sm">
         This permanently deletes your account, accounts, transactions, budgets, categories, rules,
         and reimbursement history. This cannot be undone.
       </p>
@@ -151,8 +151,8 @@ export const DeleteAccountCard = ({
         ) : (
           <div>
             {googleReauthFresh ? (
-              <p className="text-sky text-[13.5px]">
-                Confirmed with Google — you have 5 minutes to finish deleting your account.
+              <p className="text-sky text-sm">
+                Confirmed with Google. You have 5 minutes to finish deleting your account.
               </p>
             ) : (
               <GoogleSignInButton
@@ -175,11 +175,7 @@ export const DeleteAccountCard = ({
         </Button>
       </div>
 
-      {error && (
-        <p className="bg-rose-soft text-rose mt-3 rounded-lg px-3 py-2 text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError className="mt-3">{error}</FormError>}
 
       <ConfirmDialog
         open={confirmOpen}

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { formatMoney } from '@/lib/format';
 
-const FORMAT = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const DURATION_MS = 900;
 
 /** Ease-out cubic: fast start, gentle landing on the real value. */
@@ -32,7 +32,7 @@ export const AnimatedMoney = ({
     const from = shown.current;
     const render = (n: number): void => {
       shown.current = n;
-      el.textContent = FORMAT.format(n);
+      el.textContent = formatMoney(n);
     };
     if (reduced || from === value) {
       render(value);
@@ -52,9 +52,9 @@ export const AnimatedMoney = ({
   return (
     <span className={className}>
       <span ref={ref} aria-hidden="true">
-        {FORMAT.format(0)}
+        {formatMoney(0)}
       </span>
-      <span className="sr-only">{FORMAT.format(value)}</span>
+      <span className="sr-only">{formatMoney(value)}</span>
     </span>
   );
 };

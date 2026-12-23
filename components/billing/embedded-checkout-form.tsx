@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { loadStripe } from '@stripe/stripe-js';
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from '@stripe/react-stripe-js';
+import { FormError } from '@/components/ui/field';
 import { postJSON } from '@/lib/api-client';
 
 /**
@@ -31,11 +32,7 @@ export const EmbeddedCheckoutForm = ({
   }, [priceId]);
 
   if (error) {
-    return (
-      <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-        {error}
-      </p>
-    );
+    return <FormError>{error}</FormError>;
   }
 
   return (

@@ -12,7 +12,6 @@ export const SuggestAiButton = ({
   state,
   disabledReason,
   onClick,
-  compact = false,
 }: {
   state: SuggestAiButtonState;
   // Non-null only when the button is disabled for a reason the user can act
@@ -21,9 +20,6 @@ export const SuggestAiButton = ({
   // codebase has no tooltip primitive.
   disabledReason: string | null;
   onClick: () => void;
-  // Icon-only at the fixed-width desktop table row; icon+label everywhere
-  // else (grouped cards, mobile cards).
-  compact?: boolean;
 }): React.ReactElement => {
   const disabled = state === 'loading' || state === 'unavailable' || disabledReason !== null;
   const hintId = useId();
@@ -34,21 +30,19 @@ export const SuggestAiButton = ({
         type="button"
         onClick={onClick}
         disabled={disabled}
-        // Always present, so the compact icon-only variant is still named.
-        aria-label="Suggest with AI"
         aria-describedby={disabledReason ? hintId : undefined}
         aria-busy={state === 'loading'}
-        className="border-line text-ink inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-50"
+        className="border-control text-ink hover:border-ink rounded-control inline-flex min-h-11 items-center gap-1.5 border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-9"
       >
         {state === 'loading' ? (
           <Loader2 size={14} className="animate-spin" aria-hidden="true" />
         ) : (
           <Sparkles size={14} aria-hidden="true" />
         )}
-        {state === 'loading' ? 'Asking…' : compact ? null : 'Suggest with AI'}
+        {state === 'loading' ? 'Asking…' : 'Suggest with AI'}
       </button>
       {disabledReason && (
-        <span id={hintId} className="text-ink-muted text-[11.5px]">
+        <span id={hintId} className="text-ink-muted text-xs">
           {disabledReason}
         </span>
       )}

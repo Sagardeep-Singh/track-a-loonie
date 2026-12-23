@@ -16,6 +16,7 @@ const { prismaMock } = vi.hoisted(() => ({
       count: vi.fn(),
       groupBy: vi.fn(),
     },
+    userBudgetSettings: { findUnique: vi.fn() },
   },
 }));
 
@@ -43,7 +44,6 @@ type DbRowInput = {
   type?: 'INCOME' | 'EXPENSE';
   payee?: string | null;
   categoryId?: string | null;
-  isPayment?: boolean;
   isTransfer?: boolean;
   reimbursementIncome?: boolean;
   /** the linked part of a reimbursement income; defaults to its whole amount */
@@ -64,7 +64,6 @@ const dbRow = (input: DbRowInput): Record<string, unknown> => ({
   date: new Date(input.date),
   payee: input.payee ?? null,
   note: null,
-  isPayment: input.isPayment ?? false,
   importBatchId: null,
   isTransfer: input.isTransfer ?? false,
   transferMatchId: null,
@@ -113,9 +112,17 @@ const groupByCallsWith = (by: string): GroupByArgs[] =>
     .map(([args]) => args)
     .filter((args) => args.by.join(',') === by);
 
+/** transfers (card payments included) never need a category */
+const NEEDS_CATEGORY = { categoryId: null, isTransfer: false };
+
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.transaction.count.mockResolvedValue(0);
+  // most summary cases below pin the expense-month netting; the default
+  // (month the money arrives) has its own case
+  prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+    reimbursementsInExpenseMonth: true,
+  });
   mockGroupBy({});
 });
 
@@ -195,16 +202,15 @@ describe('buildTransactionWhere', () => {
     expect(JSON.stringify(mixed)).not.toContain('gte');
   });
 
-  it('maps the three boolean flags', () => {
+  it('maps the two boolean flags', () => {
     expect(clauses(scope({ hideTransfers: true }))).toEqual([{ isTransfer: false }]);
-    expect(clauses(scope({ hidePayments: true }))).toEqual([{ isPayment: false }]);
-    expect(clauses(scope({ uncategorizedOnly: true }))).toEqual([{ categoryId: null }]);
+    expect(clauses(scope({ uncategorizedOnly: true }))).toEqual([NEEDS_CATEGORY]);
   });
 
   it('emits both uncategorizedOnly and categoryIds without throwing or overwriting', () => {
     expect(clauses(scope({ uncategorizedOnly: true, categoryIds: ['c1'] }))).toEqual([
       { categoryId: { in: ['c1'] } },
-      { categoryId: null },
+      NEEDS_CATEGORY,
     ]);
   });
 
@@ -220,7 +226,6 @@ describe('buildTransactionWhere', () => {
         amountMin: '1',
         amountMax: '2',
         hideTransfers: true,
-        hidePayments: true,
         uncategorizedOnly: true,
       },
       { mobileSearch: 'Tea' },
@@ -429,16 +434,16 @@ describe('getTransactionsPage — Mode A', () => {
     expect(result.summary).toEqual({
       credit: '0.10',
       debit: '0.30',
-      payments: '0.00',
       transfers: '0.00',
+      transfersIncome: '0.00',
       reimbursementIncome: '0.00',
       net: '-0.20',
     });
   });
 
-  it('buckets the summary with payment > transfer > reimbursement income > type precedence', async () => {
+  it('buckets the summary with transfer > reimbursement income > type precedence', async () => {
     mockModeA(rowsDescending(1), [
-      dbRow({ id: 'a', date: '2026-06-01', amount: 50, isPayment: true, isTransfer: true }),
+      dbRow({ id: 'a', date: '2026-06-01', amount: 50, isTransfer: true }),
       dbRow({ id: 'b', date: '2026-06-01', amount: 30, isTransfer: true }),
       dbRow({
         id: 'c',
@@ -454,8 +459,8 @@ describe('getTransactionsPage — Mode A', () => {
     const result = await getTransactionsPage('user-1', { ...scope(), limit: 50 });
 
     expect(result.summary).toEqual({
-      payments: '50.00', // payment AND transfer -> payments only
-      transfers: '30.00',
+      transfers: '80.00',
+      transfersIncome: '0.00',
       reimbursementIncome: '45.00', // only the linked part of the income
       credit: '155.00', // 200 - 45 reimbursement share
       debit: '80.00',
@@ -492,6 +497,40 @@ describe('getTransactionsPage — Mode A', () => {
     const result = await getTransactionsPage('user-1', { ...scope(), limit: 50 });
 
     expect(result.summary.debit).toBe('70.00');
+  });
+
+  it('by default keeps reimbursable expenses in full and counts reimbursements as credit', async () => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue(null);
+    mockModeA(rowsDescending(1), [
+      dbRow({
+        id: 'a',
+        date: '2026-06-01',
+        amount: 100,
+        reimbursable: { expected: 100, linked: [30] },
+      }),
+      // marked fully reimbursed by hand: still in full
+      dbRow({
+        id: 'b',
+        date: '2026-06-01',
+        amount: 60,
+        reimbursable: { expected: 60, linked: [10] },
+        reimbursementCompletedAt: new Date('2026-06-02'),
+      }),
+      dbRow({
+        id: 'c',
+        date: '2026-06-03',
+        amount: 40,
+        type: 'INCOME',
+        reimbursementIncome: true,
+        reimbursementIncomeLinked: 25,
+      }),
+    ]);
+
+    const result = await getTransactionsPage('user-1', { ...scope(), limit: 50 });
+
+    expect(result.summary.debit).toBe('160.00');
+    expect(result.summary.credit).toBe('40.00');
+    expect(result.summary.reimbursementIncome).toBe('0.00');
   });
 
   it('folds day totals from distinct instants into one signed UTC-day entry', async () => {
@@ -553,7 +592,7 @@ describe('getTransactionsPage — Mode A', () => {
     expect(result.desktopCount).toBe(10);
     expect(result.uncategorizedCount).toBe(1);
     expect(prismaMock.transaction.count.mock.calls.map(([a]) => a)).toEqual([
-      { where: { AND: [{ userId: 'user-1' }, { categoryId: null }] } },
+      { where: { AND: [{ userId: 'user-1' }, NEEDS_CATEGORY] } },
     ]);
     // the desktop summary has no mobile-search clause; the mobile one does
     expect(summaryCalls().map((c) => c.where)).toEqual([
@@ -574,7 +613,7 @@ describe('getTransactionsPage — Mode A', () => {
 
     const calls = prismaMock.transaction.count.mock.calls.map(([a]) => a);
     expect(calls[0]).toEqual({
-      where: { AND: [{ userId: 'user-1', AND: [{ isTransfer: false }] }, { categoryId: null }] },
+      where: { AND: [{ userId: 'user-1', AND: [{ isTransfer: false }] }, NEEDS_CATEGORY] },
     });
   });
 
@@ -673,7 +712,6 @@ describe('getTransactionsPage — Mode B', () => {
       categoryId: true,
       amount: true,
       type: true,
-      isPayment: true,
       isTransfer: true,
       isReimbursable: true,
       reimbursementExpectedAmount: true,
@@ -765,7 +803,7 @@ describe('getTransactionsPage — Mode B', () => {
     const rows = [
       dbRow({ id: 'x4', date: '2026-06-15T09:00:00.000Z', amount: '10.00', type: 'INCOME' }),
       dbRow({ id: 'x3', date: '2026-06-15T00:00:00.000Z', amount: '1.00' }),
-      dbRow({ id: 'x2', date: '2026-06-14T00:00:00.000Z', amount: '100.00', isPayment: true }),
+      dbRow({ id: 'x2', date: '2026-06-14T00:00:00.000Z', amount: '100.00', isTransfer: true }),
       dbRow({
         id: 'x1',
         date: '2026-06-13T00:00:00.000Z',
@@ -787,14 +825,14 @@ describe('getTransactionsPage — Mode B', () => {
     expect(result.hasMore).toBe(true);
     expect(decodeTransactionCursor(result.nextCursor!)?.id).toBe('x3');
     expect(result.totalCount).toBe(4);
-    // older than x3: -100 (payment, still counted in the balance) + 1000
+    // older than x3: -100 (transfer, still counted in the balance) + 1000
     expect(result.runningBalanceStart).toBe('900.00');
     expect(result.dayTotals).toEqual([{ day: '2026-06-15', total: '9.00' }]);
     expect(result.summary).toEqual({
       credit: '10.00',
       debit: '1.00',
-      payments: '100.00',
-      transfers: '0.00',
+      transfers: '100.00',
+      transfersIncome: '0.00',
       reimbursementIncome: '1000.00',
       net: '9.00',
     });

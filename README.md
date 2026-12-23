@@ -9,13 +9,13 @@ isolated space. Every service scopes its data by user, so accounts stay fully se
 
 ## Stack
 
-Next.js App Router, TypeScript, Prisma + Postgres, NextAuth (credentials + Google), Tailwind
+Next.js App Router, TypeScript, Prisma + Postgres, Better Auth (credentials + Google), Tailwind
 CSS v4, Zod, Vitest.
 
 ## Getting started
 
 ```bash
-cp .env.example .env   # fill in DATABASE_URL, NEXTAUTH_SECRET
+cp .env.example .env   # fill in DATABASE_URL, BETTER_AUTH_SECRET
 npm install
 npm run db:setup       # prisma generate + migrate + seed (destructive, local dev only)
 npm run dev
@@ -49,7 +49,7 @@ billed through Stripe):
 2. Set `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and `STRIPE_WEBHOOK_SECRET`.
 3. Add a webhook endpoint at `<origin>/api/stripe/webhook` for `product.*`, `price.*`,
    `checkout.session.completed` and `customer.subscription.*` events. Locally, use
-   `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
+   `stripe listen --all-snapshot --forward-to localhost:3000/api/stripe/webhook`.
 4. Turn on the Customer Portal (Settings → Billing → Customer portal) so users can switch plans,
    update their card and cancel.
 5. Run `npm run stripe:sync-plans` once to pull the existing products and prices in.

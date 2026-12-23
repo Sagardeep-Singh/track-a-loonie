@@ -11,6 +11,7 @@ import { getEmailVerificationStatus } from '@/lib/services/emailVerification';
 import { UnverifiedEmailBanner } from '@/components/nav/unverified-email-banner';
 import { getEntitlements, getHistoryFloorMonth } from '@/lib/services/entitlements';
 import { PlanProvider } from '@/components/billing/plan-provider';
+import { TimezoneCookieSync } from '@/components/nav/timezone-cookie-sync';
 
 const ProtectedLayout = async ({
   children,
@@ -45,8 +46,13 @@ const ProtectedLayout = async ({
           </div>
         </main>
         <BottomNav counts={counts} />
+        <TimezoneCookieSync />
         <Suspense fallback={null}>
-          <AddTransactionOverlay accounts={accounts} categories={categories} />
+          <AddTransactionOverlay
+            // balance-tracked accounts don't take transactions
+            accounts={accounts.filter((a) => !a.tracksBalance)}
+            categories={categories}
+          />
         </Suspense>
       </div>
     </PlanProvider>

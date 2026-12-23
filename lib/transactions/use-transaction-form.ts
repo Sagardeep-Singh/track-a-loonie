@@ -7,7 +7,6 @@ import {
   yyyymmToMonthInput,
   type TransactionFormValues,
 } from '@/lib/transactions/transaction-payload';
-import { isLiabilityAccountType } from '@/lib/account-types';
 import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendTransaction } from '@/lib/services/transactions';
 
@@ -22,11 +21,8 @@ export type TransactionFormHook = {
   setType: (type: string) => void;
   accountId: string;
   setAccountId: (id: string) => void;
-  isPayment: boolean;
-  setIsPayment: (value: boolean) => void;
   isTransfer: boolean;
   setIsTransfer: (value: boolean) => void;
-  canBePayment: boolean;
   isReimbursable: boolean;
   setIsReimbursable: (value: boolean) => void;
   reimbursementExpectedAmount: string;
@@ -74,7 +70,6 @@ export const useTransactionForm = ({
   const [suggested, setSuggested] = useState(false);
   const [type, setType] = useState<string>(transaction?.type ?? 'EXPENSE');
   const [accountId, setAccountId] = useState(transaction?.accountId ?? accounts[0]?.id ?? '');
-  const [isPayment, setIsPayment] = useState(transaction?.isPayment ?? false);
   const [isTransfer, setIsTransfer] = useState(transaction?.isTransfer ?? false);
   const [isReimbursable, setIsReimbursable] = useState(transaction?.isReimbursable ?? false);
   const [reimbursementExpectedAmount, setReimbursementExpectedAmount] = useState(
@@ -88,9 +83,7 @@ export const useTransactionForm = ({
     transaction?.spreadMonths != null ? String(transaction.spreadMonths) : '12',
   );
 
-  const selectedAccount = accounts.find((a) => a.id === accountId);
-  const canBePayment = type === 'INCOME' && isLiabilityAccountType(selectedAccount?.type);
-  const canBeReimbursable = type === 'EXPENSE' && !isTransfer && !isPayment;
+  const canBeReimbursable = type === 'EXPENSE' && !isTransfer;
   // reimbursable and spread are mutually exclusive; each surface disables one
   // while the other is on
   const canBeSpread = canBeReimbursable;
@@ -131,8 +124,6 @@ export const useTransactionForm = ({
       values,
       categoryId,
       type,
-      canBePayment,
-      isPayment,
       isTransfer,
       canBeReimbursable,
       isReimbursable,
@@ -171,11 +162,8 @@ export const useTransactionForm = ({
     setType,
     accountId,
     setAccountId,
-    isPayment,
-    setIsPayment,
     isTransfer,
     setIsTransfer,
-    canBePayment,
     isReimbursable,
     setIsReimbursable,
     reimbursementExpectedAmount,

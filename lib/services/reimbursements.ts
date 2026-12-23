@@ -36,6 +36,18 @@ export type FrontendExpenseReimbursement = {
   links: FrontendReimbursementLink[];
 };
 
+/** One expense an income transaction pays back, seen from the income side. */
+export type FrontendReimbursedExpense = {
+  linkId: string;
+  expenseTransactionId: string;
+  /** the part of this income allocated to the expense */
+  amount: string;
+  expenseDate: string;
+  expenseAmount: string;
+  expensePayee: string | null;
+  expenseAccountName: string;
+};
+
 export type ReimbursementCandidate = {
   transactionId: string;
   date: string;
@@ -166,6 +178,34 @@ export const getExpenseReimbursement = async (
   return toExpenseReimbursement(expense);
 };
 
+/** The expenses an income transaction reimburses, oldest expense first. */
+export const listReimbursedExpenses = async (
+  userId: string,
+  incomeTransactionId: string,
+): Promise<FrontendReimbursedExpense[]> => {
+  const income = await prisma.transaction.findFirst({
+    where: { id: incomeTransactionId, userId },
+    select: { id: true },
+  });
+  if (!income) {
+    throw new ServiceValidationError('Transaction not found');
+  }
+  const links = await prisma.reimbursementLink.findMany({
+    where: { userId, incomeTransactionId },
+    include: { expense: { include: { account: { select: { name: true } } } } },
+    orderBy: [{ expense: { date: 'asc' } }, { createdAt: 'asc' }],
+  });
+  return links.map((link) => ({
+    linkId: link.id,
+    expenseTransactionId: link.expenseTransactionId,
+    amount: fromCents(toCents(link.amount)),
+    expenseDate: link.expense.date.toISOString(),
+    expenseAmount: fromCents(toCents(link.expense.amount)),
+    expensePayee: link.expense.payee,
+    expenseAccountName: link.expense.account.name,
+  }));
+};
+
 const CANDIDATE_POOL_CAP = 200;
 const DEFAULT_CANDIDATE_LIMIT = 8;
 /** amount-closeness scoring weight vs. date-proximity weight */
@@ -214,7 +254,6 @@ export const listReimbursementCandidates = async (
       userId,
       type: 'INCOME',
       isTransfer: false,
-      isPayment: false,
       ...(options.search ? {} : { date: { gte: expense.date } }),
       reimbursementIncomeLinks: { none: { expenseTransactionId } },
       ...(searchTokens.length > 0 ? { AND: searchTokens.map(buildSearchClause) } : {}),
@@ -397,7 +436,6 @@ const assertLinkable = async (
       amount: true,
       isReimbursable: true,
       isTransfer: true,
-      isPayment: true,
     },
   });
   const expense = rows.find((r) => r.id === expenseTransactionId);
@@ -410,15 +448,15 @@ const assertLinkable = async (
       'Mark this expense as reimbursable before linking income to it',
     );
   }
-  if (expense.isTransfer || expense.isPayment) {
+  if (expense.isTransfer) {
     throw new ServiceValidationError('This expense cannot be linked to a reimbursement');
   }
   if (income.type !== 'INCOME') {
     throw new ServiceValidationError('Only an income transaction can reimburse an expense');
   }
-  if (income.isTransfer || income.isPayment) {
+  if (income.isTransfer) {
     throw new ServiceValidationError(
-      'This income is a transfer or card payment and cannot be linked as a reimbursement',
+      'This income is a transfer and cannot be linked as a reimbursement',
     );
   }
   return { expenseAmountCents: toCents(expense.amount), incomeAmountCents: toCents(income.amount) };
@@ -570,14 +608,31 @@ export type ReimbursedExpenseRow = {
   amount: string;
 };
 
-/** reimbursed amounts for EXPENSES falling in [start, end) — the net-out source for
- * budgets/overview/trends. One row per link, plus a top-up row for an expense the user
- * manually marked fully reimbursed, covering whatever of its expected amount isn't linked. */
-export const listReimbursedAmountsByExpenseDate = async (
+/** the user's reimbursement setting; false (the default) leaves expenses in
+ * full in their own month and counts reimbursements as income when they
+ * arrive, true nets them out of the expense's month instead */
+export const getReimbursementsInExpenseMonth = async (userId: string): Promise<boolean> => {
+  const row = await prisma.userBudgetSettings.findUnique({
+    where: { userId },
+    select: { reimbursementsInExpenseMonth: true },
+  });
+  return row?.reimbursementsInExpenseMonth ?? false;
+};
+
+/** reimbursed amounts to net out of EXPENSES falling in [start, end) — the
+ * net-out source for budgets/overview/trends/zero-based. Empty by default:
+ * an expense counts in full in the month it was incurred and its
+ * reimbursement is income in the month it arrives. With the expense-month
+ * setting it's one row per link, plus a top-up row for an expense the user
+ * manually marked fully reimbursed, covering whatever of its expected amount
+ * isn't linked. Callers that already read the setting pass it in. */
+export const listReimbursedAmounts = async (
   userId: string,
   start: Date,
   end: Date,
+  inExpenseMonth?: boolean,
 ): Promise<ReimbursedExpenseRow[]> => {
+  if (!(inExpenseMonth ?? (await getReimbursementsInExpenseMonth(userId)))) return [];
   const [rows, manuallyCompleted] = await Promise.all([
     prisma.reimbursementLink.findMany({
       where: {

@@ -49,7 +49,7 @@ const stripeSubscription = (overrides: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_123');
-  vi.stubEnv('NEXTAUTH_URL', 'https://app.example');
+  vi.stubEnv('BETTER_AUTH_URL', 'https://app.example');
   prismaMock.subscription.findFirst.mockResolvedValue(null);
   prismaMock.subscription.findUnique.mockResolvedValue(null);
 });

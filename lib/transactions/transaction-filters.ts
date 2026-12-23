@@ -10,7 +10,6 @@ export type TransactionFilters = {
   amountMin: string | null;
   amountMax: string | null;
   hideTransfers: boolean;
-  hidePayments: boolean;
   uncategorizedOnly: boolean;
   pendingReimbursementsOnly: boolean; // reimbursable expenses still awaiting money (PENDING/PARTIAL)
 };
@@ -25,7 +24,6 @@ export const DEFAULT_TRANSACTION_FILTERS: TransactionFilters = {
   amountMin: null,
   amountMax: null,
   hideTransfers: false,
-  hidePayments: false,
   uncategorizedOnly: false,
   pendingReimbursementsOnly: false,
 };
@@ -71,7 +69,6 @@ export const parseTransactionFilters = (params: URLSearchParams): TransactionFil
     amountMin: params.get('amountMin') || null,
     amountMax: params.get('amountMax') || null,
     hideTransfers: params.get('hideTransfers') === 'true',
-    hidePayments: params.get('hidePayments') === 'true',
     uncategorizedOnly: params.get('uncategorizedOnly') === 'true',
     pendingReimbursementsOnly: params.get('pendingReimbursementsOnly') === 'true',
   };
@@ -91,7 +88,6 @@ export const transactionFiltersToSearchParams = (filters: TransactionFilters): U
   if (filters.amountMin) params.set('amountMin', filters.amountMin);
   if (filters.amountMax) params.set('amountMax', filters.amountMax);
   if (filters.hideTransfers) params.set('hideTransfers', 'true');
-  if (filters.hidePayments) params.set('hidePayments', 'true');
   if (filters.uncategorizedOnly) params.set('uncategorizedOnly', 'true');
   if (filters.pendingReimbursementsOnly) params.set('pendingReimbursementsOnly', 'true');
   return params;
@@ -109,7 +105,6 @@ export const countActiveFilterGroups = (filters: TransactionFilters): number =>
     !!filters.type,
     !!(filters.amountMin || filters.amountMax),
     filters.hideTransfers,
-    filters.hidePayments,
     filters.uncategorizedOnly,
     filters.pendingReimbursementsOnly,
   ].filter(Boolean).length;
@@ -123,6 +118,20 @@ export const transactionsHref = (filters: Partial<TransactionFilters>): string =
   }).toString();
   return query ? `/transactions?${query}` : '/transactions';
 };
+
+/** A `/transactions` link scoped to the transaction's day that opens its
+ * detail drawer. `date` is the ISO date the API returns. */
+export const transactionDetailHref = (date: string, transactionId: string): string => {
+  const day = date.slice(0, 10);
+  return `${transactionsHref({ from: day, to: day })}&tx=${encodeURIComponent(transactionId)}`;
+};
+
+/** What "Uncategorized" means: transfers (card payments included) never need a
+ * category, so they aren't in it, the same as on Categorize. */
+export const needsCategory = (transaction: {
+  categoryId: string | null;
+  isTransfer: boolean;
+}): boolean => !transaction.categoryId && !transaction.isTransfer;
 
 /** Every clause a transaction must pass to remain visible under the current
  * filters, including the period selector's `from`/`to` (the credit card
@@ -159,8 +168,7 @@ export const matchesTransactionFilters = (
   if (amountMax !== null && Number.isFinite(amountMax) && amount > amountMax) return false;
 
   if (filters.hideTransfers && transaction.isTransfer) return false;
-  if (filters.hidePayments && transaction.isPayment) return false;
-  if (filters.uncategorizedOnly && transaction.categoryId) return false;
+  if (filters.uncategorizedOnly && !needsCategory(transaction)) return false;
   if (
     filters.pendingReimbursementsOnly &&
     transaction.reimbursementStatus !== 'PENDING' &&

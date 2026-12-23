@@ -26,7 +26,9 @@ export const PATCH = async (request: Request, { params }: RouteParams): Promise<
     const planError = planErrorResponse(error);
     if (planError) return planError;
     if (error instanceof ServiceValidationError) {
-      return NextResponse.json({ error: error.message }, { status: 404 });
+      // a rule the edit broke (e.g. tracking an account that has transactions) is a 400
+      const status = error.message === 'Account not found' ? 404 : 400;
+      return NextResponse.json({ error: error.message }, { status });
     }
     throw error;
   }

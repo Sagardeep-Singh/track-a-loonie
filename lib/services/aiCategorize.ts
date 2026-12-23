@@ -48,7 +48,7 @@ const utcDateKey = (now: Date): number =>
 
 /**
  * Exactly `getCategorizeQueue`'s where-clause. Eligibility has one definition:
- * a transfer leg, a card payment, an already-categorized row or a skipped row
+ * a transfer leg, an already-categorized row or a skipped row
  * is not in the queue, so it cannot be suggested on.
  */
 const queueScope = (userId: string) => ({
@@ -56,7 +56,6 @@ const queueScope = (userId: string) => ({
   categoryId: null,
   skippedAt: null,
   isTransfer: false,
-  isPayment: false,
 });
 
 const QUEUE_MISS = 'That transaction is no longer in the categorize queue.';

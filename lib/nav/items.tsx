@@ -14,17 +14,34 @@ import type { NavCounts } from '@/lib/services/nav';
 
 const navIconClassName = 'size-4 shrink-0';
 
+const trends = {
+  href: '/trends',
+  label: 'Trends',
+  icon: <TrendingUp className={navIconClassName} />,
+};
+const accounts = {
+  href: '/accounts',
+  label: 'Accounts',
+  icon: <Wallet className={navIconClassName} />,
+};
+/** Setting things up, below the screens for day-to-day money. */
+const tools: SidebarNavItem[] = [
+  {
+    href: '/import',
+    label: 'Import',
+    icon: <Download className={navIconClassName} />,
+    startsGroup: true,
+  },
+  { href: '/rules', label: 'Rules', icon: <ListFilter className={navIconClassName} /> },
+  { href: '/settings', label: 'Settings', icon: <Settings className={navIconClassName} /> },
+];
+
 /** The full nine-item primary nav, rendered in the desktop sidebar. */
 export const buildSidebarItems = (counts: NavCounts): SidebarNavItem[] => [
   {
     href: '/dashboard',
     label: 'Overview',
     icon: <LayoutDashboard className={navIconClassName} />,
-  },
-  {
-    href: '/trends',
-    label: 'Trends',
-    icon: <TrendingUp className={navIconClassName} />,
   },
   {
     href: '/transactions',
@@ -37,55 +54,16 @@ export const buildSidebarItems = (counts: NavCounts): SidebarNavItem[] => [
     icon: <Tag className={navIconClassName} />,
     // Hidden at zero: the badge is a call to action, not a stat.
     badge: counts.categorize > 0 ? counts.categorize : undefined,
-    alert: true,
   },
   {
     href: '/budgets',
     label: 'Budgets',
     icon: <PiggyBank className={navIconClassName} />,
   },
-  {
-    href: '/accounts',
-    label: 'Accounts',
-    icon: <Wallet className={navIconClassName} />,
-  },
-  {
-    href: '/rules',
-    label: 'Rules',
-    icon: <ListFilter className={navIconClassName} />,
-  },
-  {
-    href: '/import',
-    label: 'Import',
-    icon: <Download className={navIconClassName} />,
-  },
-  { href: '/settings', label: 'Settings', icon: <Settings className={navIconClassName} /> },
+  accounts,
+  trends,
+  ...tools,
 ];
 
-/**
- * The five items that don't get a slot in the mobile bottom nav — shown in its
- * "More" modal. Mirrors the sidebar entries above (same icons/hrefs).
- */
-export const buildMoreItems = (): SidebarNavItem[] => [
-  {
-    href: '/trends',
-    label: 'Trends',
-    icon: <TrendingUp className={navIconClassName} />,
-  },
-  {
-    href: '/accounts',
-    label: 'Accounts',
-    icon: <Wallet className={navIconClassName} />,
-  },
-  {
-    href: '/rules',
-    label: 'Rules',
-    icon: <ListFilter className={navIconClassName} />,
-  },
-  {
-    href: '/import',
-    label: 'Import',
-    icon: <Download className={navIconClassName} />,
-  },
-  { href: '/settings', label: 'Settings', icon: <Settings className={navIconClassName} /> },
-];
+/** The five items without a slot in the mobile bottom nav, shown in its "More" modal. */
+export const buildMoreItems = (): SidebarNavItem[] => [accounts, trends, ...tools];

@@ -30,7 +30,6 @@ describe('getNavCounts', () => {
         categoryId: null,
         skippedAt: null,
         isTransfer: false,
-        isPayment: false,
       },
     });
   });

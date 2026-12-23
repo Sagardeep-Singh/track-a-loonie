@@ -12,7 +12,7 @@ const ImportHistoryPage = async (): Promise<React.ReactElement> => {
     <div className="animate-[fade-up_0.3s_ease-out]">
       <ScreenHeader
         title="Import history"
-        description="Every CSV commit, most recent first. Undoing an import deletes the transactions it created; the entry stays here, marked undone."
+        description="Every CSV you imported, newest first. Undoing one deletes the transactions it added."
       />
       <ImportHistory initialBatches={batches} initialNextCursor={nextCursor} />
     </div>

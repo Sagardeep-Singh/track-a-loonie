@@ -2,11 +2,14 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { AnimatePresence, m } from 'framer-motion';
-import { Check, Download, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/field';
+import { Download, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { CategoryChip } from '@/components/ui/category-chip';
+import { EmptyState } from '@/components/ui/empty-state';
+import { RowAction } from '@/components/ui/row-action';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { FormError, Input, Label, Select } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Modal } from '@/components/ui/modal';
 import { deleteJSON, patchJSON, postJSON } from '@/lib/api-client';
@@ -203,7 +206,7 @@ export const RulesView = ({
         <a
           href="/api/rules/export"
           download="trackaloonie-rules.json"
-          className="border-line text-ink hover:border-iris inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors duration-150"
+          className="border-control bg-paper-raised text-ink hover:border-ink rounded-control inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold transition-colors duration-150 lg:min-h-9"
         >
           <Upload size={16} />
           Export rules
@@ -226,11 +229,7 @@ export const RulesView = ({
         </Button>
       </div>
 
-      {importError && (
-        <p role="alert" className="text-rose mb-4 text-sm">
-          {importError}
-        </p>
-      )}
+      {importError && <FormError className="mb-4">{importError}</FormError>}
       {importResult && (
         <p role="status" className="bg-sky-soft text-sky mb-4 rounded-lg px-4 py-3 text-sm">
           Imported {importResult.imported} rule{importResult.imported === 1 ? '' : 's'}.
@@ -246,44 +245,58 @@ export const RulesView = ({
       )}
 
       {categories.length === 0 ? (
-        <div className="border-line bg-paper-raised flex flex-col items-center gap-3 rounded-2xl border border-dashed p-8 text-center">
-          <p className="text-ink-muted text-sm">
-            You don&apos;t have any categories yet. Add one to start writing rules.
-          </p>
-          <Link
-            href="/categories"
-            className="bg-iris text-paper-raised focus-visible:outline-iris inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <Plus size={16} />
-            Add categories
-          </Link>
-        </div>
+        <EmptyState
+          title="Add a category first"
+          description="A rule puts matching transactions in a category, so there needs to be one to pick."
+          action={<ButtonLink href="/categories">Add categories</ButtonLink>}
+        />
       ) : (
         <>
-          {/* Desktop: always-visible inline form, plenty of width for four
-              fields in a row. */}
+          {/* phones get a search box and open the form from a button */}
+          <div className="mb-2.5 lg:hidden">
+            <div className="border-control bg-paper-raised rounded-control flex items-center gap-2.25 border px-3.75 py-0">
+              <Search size={15} className="text-ink-muted shrink-0" aria-hidden="true" />
+              <input
+                type="text"
+                aria-label="Search rules"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search rules"
+                className="placeholder:text-ink-muted/70 min-h-[46px] flex-1 bg-transparent text-base outline-none"
+              />
+            </div>
+            {!showAddForm && (
+              <Button
+                type="button"
+                icon={Plus}
+                onClick={() => setShowAddForm(true)}
+                className="mt-2.5 w-full"
+              >
+                New rule
+              </Button>
+            )}
+          </div>
           <form
             onSubmit={handleAdd}
-            className="border-line bg-paper-raised hidden items-end gap-2.5 rounded-2xl border p-4.5 lg:flex"
+            className={cn(
+              'bg-paper-raised rounded-card gap-2.5 p-4.5 lg:flex lg:flex-row lg:items-end',
+              showAddForm ? 'flex flex-col' : 'hidden',
+            )}
           >
-            <div className="flex-1">
-              <label className="text-ink-muted mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase">
-                When the description contains
-              </label>
+            <div className="lg:flex-1">
+              <Label htmlFor="rule-match">When the description contains</Label>
               <Input
-                className="rounded-[9px]"
+                id="rule-match"
                 value={matchText}
                 onChange={(e) => setMatchText(e.target.value)}
                 placeholder="e.g. superstore"
                 required
               />
             </div>
-            <div className="w-[200px]">
-              <label className="text-ink-muted mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase">
-                Categorize as
-              </label>
+            <div className="lg:w-[200px]">
+              <Label htmlFor="rule-category">Put it in</Label>
               <Select
-                className="rounded-[9px]"
+                id="rule-category"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 required
@@ -295,122 +308,43 @@ export const RulesView = ({
                 ))}
               </Select>
             </div>
-            <div className="w-20">
-              <label className="text-ink-muted mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase">
-                Priority
-              </label>
+            <div className="lg:w-24">
+              <Label htmlFor="rule-priority">Priority</Label>
               <Input
-                className="rounded-[9px] font-mono"
+                id="rule-priority"
+                className="font-money"
                 type="number"
                 min="0"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
               />
             </div>
-            <Button type="submit" icon={Plus} loading={pending} className="px-4.5 py-2.5">
-              Add rule
-            </Button>
-          </form>
-
-          {/* Mobile: search bar + a dashed "New rule" CTA that reveals the
-              same form fields stacked, instead of squeezing four fields
-              into 402px. */}
-          <div className="lg:hidden">
-            <div className="border-line bg-paper-raised flex items-center gap-2.25 rounded-full border px-3.75 py-0">
-              <Search size={15} className="text-ink-muted shrink-0" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search rules"
-                className="placeholder:text-ink-muted/70 min-h-[46px] flex-1 bg-transparent text-sm outline-none"
-              />
+            <div className="flex gap-2.5">
+              <div className="flex-1 lg:hidden">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setShowAddForm(false)}
+                  className="w-full"
+                >
+                  Cancel
+                </Button>
+              </div>
+              <Button type="submit" icon={Plus} loading={pending} className="flex-1 lg:min-h-10">
+                Add rule
+              </Button>
             </div>
-
-            {showAddForm ? (
-              <form
-                onSubmit={handleAdd}
-                className="border-line bg-paper-raised mt-2.5 flex flex-col gap-2.5 rounded-2xl border p-4.5"
-              >
-                <div>
-                  <label className="text-ink-muted mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase">
-                    When the description contains
-                  </label>
-                  <Input
-                    className="rounded-[9px]"
-                    value={matchText}
-                    onChange={(e) => setMatchText(e.target.value)}
-                    placeholder="e.g. superstore"
-                    required
-                    autoFocus
-                  />
-                </div>
-                <div>
-                  <label className="text-ink-muted mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase">
-                    Categorize as
-                  </label>
-                  <Select
-                    className="rounded-[9px]"
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    required
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div>
-                  <label className="text-ink-muted mb-1.5 block text-[11px] font-semibold tracking-[0.06em] uppercase">
-                    Priority
-                  </label>
-                  <Input
-                    className="rounded-[9px] font-mono"
-                    type="number"
-                    min="0"
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value)}
-                  />
-                </div>
-                <div className="flex gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddForm(false)}
-                    className="border-line text-ink flex-1 rounded-full border py-2.5 text-[14px] font-medium"
-                  >
-                    Cancel
-                  </button>
-                  <Button
-                    type="submit"
-                    icon={Plus}
-                    loading={pending}
-                    className="flex-[1.3] justify-center py-2.5"
-                  >
-                    Add rule
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowAddForm(true)}
-                className="border-iris/45 bg-iris-soft text-iris mt-2.5 block w-full rounded-full border border-dashed py-3 text-[14px] font-semibold"
-              >
-                + New rule
-              </button>
-            )}
-          </div>
+          </form>
         </>
       )}
-      {error && <p className="text-rose mt-2 text-sm">{error}</p>}
+      {error && <FormError className="mt-2">{error}</FormError>}
 
       {initialRules.length === 0 ? (
         categories.length > 0 && (
-          <p className="text-ink-muted mt-6 text-sm">
-            No rules yet. Everything falls back to no category.
-          </p>
+          <EmptyState
+            title="No rules yet"
+            description="A rule files matching transactions for you, so “superstore” can always land in Groceries."
+          />
         )
       ) : (
         <>
@@ -421,20 +355,21 @@ export const RulesView = ({
                 className="text-ink-muted pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2"
               />
               <Input
-                className="bg-paper-raised rounded-full pl-9"
+                aria-label="Search rules"
+                className="pl-9"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by match text or category"
               />
             </div>
           )}
-          <div className="border-line bg-paper-raised relative mt-4.5 hidden rounded-2xl border px-6 lg:block">
-            <div className="border-line text-ink-muted flex items-center gap-5 border-b py-3.5 text-[11px] font-semibold tracking-[0.08em] uppercase">
+          <div className="bg-paper-raised rounded-card relative mt-4.5 hidden px-6 lg:block">
+            <div className="border-line text-ink-muted flex items-center gap-5 border-b py-3.5 text-xs font-semibold">
               <span className="flex-1">Match</span>
               <span className="w-[150px]">Category</span>
-              <span className="w-[118px] text-right">Priority</span>
+              <span className="w-[200px] text-right">Priority</span>
               <span className="w-[90px] text-right">Applied</span>
-              <span className="w-[60px]" />
+              <span className="w-[80px]" />
             </div>
             {visibleRules.length === 0 ? (
               <p className="text-ink-muted py-6 text-center text-sm">
@@ -448,43 +383,41 @@ export const RulesView = ({
                     {...ruleMotion}
                     className="ledger-row flex items-center gap-5 py-3.5"
                   >
-                    <span className="min-w-0 flex-1 font-mono text-[13px]">
+                    <span className="min-w-0 flex-1 font-mono text-sm">
                       contains &ldquo;{rule.matchText}&rdquo;
                     </span>
                     <span className="w-[150px]">
-                      <span className="border-line text-ink-muted rounded-full border px-2.5 py-1 text-[12.5px]">
-                        {rule.categoryName}
-                      </span>
+                      <CategoryChip name={rule.categoryName} />
                     </span>
-                    <span className="relative w-[118px] text-right">
+                    <span className="relative w-[200px] text-right">
                       {editingId === rule.id ? (
                         <span className="flex items-center justify-end gap-1">
                           <Input
-                            className="w-14 shrink-0 rounded-[9px] px-2 py-1 text-right font-mono text-[13px]"
+                            aria-label={`Priority for ${rule.matchText}`}
+                            className="font-money max-w-16 text-right"
                             type="number"
                             min="0"
                             autoFocus
                             value={editPriority}
                             onChange={(e) => setEditPriority(e.target.value)}
                           />
-                          <button
+                          <Button
                             type="button"
+                            loading={editPending}
                             onClick={() => saveEditPriority(rule.id)}
-                            disabled={editPending}
-                            className="text-sky hover:text-ink inline-flex items-center p-1 disabled:opacity-50"
-                            aria-label="Save priority"
+                            className="px-3"
                           >
-                            <Check size={14} />
-                          </button>
-                          <button
+                            Save
+                          </Button>
+                          <Button
                             type="button"
-                            onClick={cancelEditPriority}
+                            variant="ghost"
                             disabled={editPending}
-                            className="text-ink-muted hover:text-ink inline-flex items-center p-1 disabled:opacity-50"
-                            aria-label="Cancel edit"
+                            onClick={cancelEditPriority}
+                            className="px-2"
                           >
-                            <X size={14} />
-                          </button>
+                            Cancel
+                          </Button>
                           {editError && (
                             <span className="text-rose bg-paper-raised border-line absolute top-full right-0 z-10 mt-1 w-max max-w-[200px] rounded-md border px-2 py-1 text-xs whitespace-normal">
                               {editError}
@@ -495,7 +428,8 @@ export const RulesView = ({
                         <button
                           type="button"
                           onClick={() => startEditPriority(rule)}
-                          className="text-ink-muted hover:text-iris inline-flex items-center gap-1 font-mono text-[13px] tabular-nums"
+                          aria-label={`Edit priority for ${rule.matchText}, now ${rule.priority}`}
+                          className="text-ink-muted hover:text-iris font-money inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm"
                           title="Lower number wins when more than one rule matches"
                         >
                           {rule.priority}
@@ -503,18 +437,13 @@ export const RulesView = ({
                         </button>
                       )}
                     </span>
-                    <span className="text-ink-muted w-[90px] text-right font-mono text-[13px] tabular-nums">
+                    <span className="text-ink-muted w-[90px] text-right font-mono text-sm tabular-nums">
                       {rule.appliedCount}
                     </span>
-                    <span className="w-[60px] text-right">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(rule.id)}
-                        className="text-ink-muted hover:text-rose inline-flex items-center gap-1 text-[12.5px]"
-                      >
-                        <Trash2 size={13} />
+                    <span className="w-[80px] text-right">
+                      <RowAction icon={Trash2} danger onClick={() => setConfirmDeleteId(rule.id)}>
                         Delete
-                      </button>
+                      </RowAction>
                     </span>
                   </m.div>
                 ))}
@@ -527,11 +456,8 @@ export const RulesView = ({
           <div className="mt-4.5 lg:hidden">
             {visibleRules.some((r) => r.overlapCount > 0) && (
               <div className="border-iris/35 bg-iris-soft mb-3 flex items-start gap-2.5 rounded-xl border p-3.5">
-                <span className="bg-iris text-paper-raised mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold">
-                  !
-                </span>
-                <p className="text-ink-muted text-[12.5px] leading-snug">
-                  Some rules can match the same payee. Only those need a priority — the rest
+                <p className="text-ink-muted text-xs leading-snug">
+                  Some rules can match the same payee. Only those need a priority. The rest
                   don&rsquo;t show one.
                 </p>
               </div>
@@ -548,72 +474,69 @@ export const RulesView = ({
                     <m.div
                       key={rule.id}
                       {...ruleMotion}
-                      className="border-line bg-paper-raised rounded-2xl border p-4"
+                      className="bg-paper-raised rounded-card p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="font-mono text-[13.5px] break-words">
+                          <div className="font-mono text-sm break-words">
                             contains &ldquo;{rule.matchText}&rdquo;
                           </div>
                           <div className="mt-2 flex items-center gap-1.5">
-                            <span className="text-ink-muted text-[11px]">→</span>
-                            <span className="border-line text-ink-muted rounded-full border px-2.5 py-1 text-[12.5px]">
-                              {rule.categoryName}
-                            </span>
+                            <CategoryChip name={rule.categoryName} />
                           </div>
                           {rule.overlapCount > 0 ? (
                             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                              <span className="bg-rose-soft text-rose rounded-full px-2.25 py-1 text-[11px] font-semibold">
+                              <span className="bg-brass-soft text-brass-text rounded-full px-2.25 py-1 text-xs font-semibold">
                                 Overlaps {rule.overlapCount} rule
                                 {rule.overlapCount === 1 ? '' : 's'}
                               </span>
                               {rule.overlap && (
-                                <span className="text-ink-muted text-[11.5px]">
+                                <span className="text-ink-muted text-xs">
                                   {rule.overlap.wins ? 'Wins over' : 'Loses to'} &ldquo;
-                                  {rule.overlap.matchText}&rdquo; · priority {rule.overlap.priority}
+                                  {rule.overlap.matchText}&rdquo;, priority {rule.overlap.priority}
                                 </span>
                               )}
                             </div>
                           ) : (
-                            <div className="text-ink-muted mt-2.5 text-[11.5px]">
+                            <div className="text-ink-muted mt-2.5 text-xs">
                               {rule.appliedCount > 0
                                 ? `Applied to ${rule.appliedCount} transaction${rule.appliedCount === 1 ? '' : 's'}`
-                                : 'Never matched — check the spelling'}
+                                : 'Never matched. Check the spelling.'}
                             </div>
                           )}
                           {editingId === rule.id && (
                             <div className="mt-2.5 flex items-center gap-1.5">
-                              <span className="text-ink-muted text-[11.5px]">Priority</span>
+                              <span className="text-ink-muted text-xs">Priority</span>
                               <Input
-                                className="w-16 shrink-0 rounded-[9px] px-2 py-1 text-right font-mono text-[13px]"
+                                aria-label={`Priority for ${rule.matchText}`}
+                                className="font-money max-w-20 text-right"
                                 type="number"
                                 min="0"
                                 autoFocus
                                 value={editPriority}
                                 onChange={(e) => setEditPriority(e.target.value)}
                               />
-                              <button
+                              <Button
                                 type="button"
+                                loading={editPending}
                                 onClick={() => saveEditPriority(rule.id)}
-                                disabled={editPending}
-                                className="text-sky hover:text-ink inline-flex items-center p-1 disabled:opacity-50"
-                                aria-label="Save priority"
+                                className="px-3"
                               >
-                                <Check size={16} />
-                              </button>
-                              <button
+                                Save
+                              </Button>
+                              <Button
                                 type="button"
-                                onClick={cancelEditPriority}
+                                variant="ghost"
                                 disabled={editPending}
-                                className="text-ink-muted hover:text-ink inline-flex items-center p-1 disabled:opacity-50"
-                                aria-label="Cancel edit"
+                                onClick={cancelEditPriority}
+                                className="px-2"
                               >
-                                <X size={16} />
-                              </button>
+                                Cancel
+                              </Button>
                             </div>
                           )}
                           {editError && editingId === rule.id && (
-                            <p className="text-rose mt-1 text-xs">{editError}</p>
+                            <FormError className="mt-2">{editError}</FormError>
                           )}
                         </div>
                         <div className="flex shrink-0 gap-1">
@@ -621,7 +544,7 @@ export const RulesView = ({
                             type="button"
                             onClick={() => startEditPriority(rule)}
                             aria-label="Edit rule"
-                            className="text-ink-muted flex size-9 items-center justify-center"
+                            className="text-ink-muted flex size-11 items-center justify-center"
                           >
                             <Pencil size={16} />
                           </button>
@@ -629,7 +552,7 @@ export const RulesView = ({
                             type="button"
                             onClick={() => setConfirmDeleteId(rule.id)}
                             aria-label="Delete rule"
-                            className="text-ink-muted hover:text-rose flex size-9 items-center justify-center"
+                            className="text-ink-muted hover:text-rose flex size-11 items-center justify-center"
                           >
                             <Trash2 size={16} />
                           </button>
@@ -675,13 +598,13 @@ export const RulesView = ({
                     onChange={() => toggleIncluded(i)}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-[12.5px]">
+                    <span className="block truncate font-mono text-xs">
                       &ldquo;{row.matchText}&rdquo;
                     </span>
-                    <span className="text-ink-muted block text-[12px]">
-                      {row.status === 'ready' && <>→ {row.categoryName}</>}
+                    <span className="text-ink-muted block text-xs">
+                      {row.status === 'ready' && <>Goes in {row.categoryName}</>}
                       {row.status === 'will-create' && (
-                        <span className="bg-iris-soft text-iris mt-1 inline-block rounded-full px-2.5 py-1 text-[12.5px]">
+                        <span className="bg-iris-soft text-iris mt-1 inline-block rounded-full px-2.5 py-1 text-xs">
                           Will create category &ldquo;{row.newCategoryName}&rdquo;
                         </span>
                       )}
@@ -693,11 +616,7 @@ export const RulesView = ({
                 </label>
               ))}
             </div>
-            {importError && (
-              <p className="text-rose mt-3 text-sm" role="alert">
-                {importError}
-              </p>
-            )}
+            {importError && <FormError className="mt-3">{importError}</FormError>}
             <div className="mt-4 flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={cancelImport}>
                 Cancel

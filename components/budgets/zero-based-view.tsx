@@ -1,22 +1,22 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRightLeft, Check, Goal, Target } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Label, Select } from '@/components/ui/field';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { FormError, Label, Select } from '@/components/ui/field';
 import { MoneyInput } from '@/components/ui/money-input';
+import { EmptyState } from '@/components/ui/empty-state';
+import { RowAction } from '@/components/ui/row-action';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
-import { BudgetRing } from '@/components/budgets/budget-ring';
+import { Ring } from '@/components/ui/ring';
 import { READY_TO_ASSIGN } from '@/lib/budgets/zero-based-math';
 import { deleteJSON, getJSON, patchJSON, postJSON, putJSON } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
+import { CLOSE_AT } from '@/lib/ui/budget-status';
 import { monthLabel } from '@/lib/period-selection';
 import type { FrontendZbbCategory, FrontendZbbMonth } from '@/lib/services/zeroBased';
-
-const MONEY = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const money = (value: string | number): string => MONEY.format(Number(value));
+import { formatMoney } from '@/lib/format';
 
 const withoutKey = (record: Record<string, string>, key: string): Record<string, string> => {
   const next = { ...record };
@@ -49,7 +49,7 @@ const readyTone = (ready: number): { text: string; label: string; detail: string
   }
   if (ready > 0) {
     return {
-      text: 'text-iris',
+      text: 'text-ink',
       label: 'Ready to assign',
       detail: 'Give these dollars a job. Assigning to savings counts.',
     };
@@ -99,7 +99,7 @@ export const ZeroBasedView = ({
 
   if (month < startMonth) {
     return (
-      <div className="border-line bg-paper-raised mt-6.5 rounded-2xl border border-dashed p-8 text-center">
+      <div className="bg-paper-raised rounded-card mt-6.5 p-8 text-center">
         <p className="text-ink-muted text-sm">
           Zero-based budgeting started in {monthLabel(startMonth)}. Earlier months have no
           assignments.
@@ -213,22 +213,15 @@ export const ZeroBasedView = ({
 
   return (
     <div className="mt-6.5">
-      <div
-        className="border-line bg-paper-raised rounded-[18px] border p-5.5"
-        data-testid="ready-to-assign"
-      >
+      <div className="bg-paper-raised rounded-card p-5.5" data-testid="ready-to-assign">
         <div className="flex items-baseline justify-between gap-2.5">
-          <span className="text-ink-muted text-[11px] tracking-[0.08em] uppercase">
-            {tone.label}
-          </span>
-          <span className="text-ink-muted text-[11px] tracking-[0.04em] uppercase">
-            {monthLabel(month)}
-          </span>
+          <span className="text-ink-muted text-xs">{tone.label}</span>
+          <span className="text-ink-muted text-xs">{monthLabel(month)}</span>
         </div>
-        <div className={cn('font-display mt-2 text-2xl font-semibold tabular-nums', tone.text)}>
-          {money(ready)}
+        <div className={cn('font-display mt-2 text-2xl tabular-nums', tone.text)}>
+          {formatMoney(ready)}
         </div>
-        <p className="text-ink-muted mt-1.5 text-[12.5px] leading-snug">{tone.detail}</p>
+        <p className="text-ink-muted mt-1.5 text-xs leading-snug">{tone.detail}</p>
         {hasTargets && (
           <Button
             type="button"
@@ -243,39 +236,30 @@ export const ZeroBasedView = ({
         {uncategorizedOnBudget.count > 0 && (
           <>
             <div className="bg-line my-3.5 h-px" />
-            <p className="text-ink-muted text-[12.5px] leading-snug">
+            <p className="text-ink-muted text-xs leading-snug">
               {uncategorizedOnBudget.count} uncategorized expense
-              {uncategorizedOnBudget.count === 1 ? '' : 's'} ({money(uncategorizedOnBudget.total)})
-              came out of Ready to Assign instead of a category.
+              {uncategorizedOnBudget.count === 1 ? '' : 's'} (
+              {formatMoney(uncategorizedOnBudget.total)}) came out of Ready to Assign instead of a
+              category.
             </p>
-            <Link
-              href="/categorize"
-              className="border-line text-iris mt-2 inline-flex min-h-10 items-center rounded-full border px-3.5 text-[12.5px] font-semibold"
-            >
+            <ButtonLink href="/categorize" variant="secondary" className="mt-2.5">
               Categorize them
-            </Link>
+            </ButtonLink>
           </>
         )}
       </div>
 
-      {error && (
-        <p className="text-rose mt-3 text-sm" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError className="mt-3">{error}</FormError>}
 
       {categories.length === 0 ? (
-        <div className="border-line bg-paper-raised mt-4.5 flex flex-col items-center gap-3 rounded-2xl border border-dashed p-8 text-center">
-          <p className="text-ink-muted text-sm">
-            You don&apos;t have any categories yet. Add some to start assigning money.
-          </p>
-          <Link href="/categories" className="text-iris text-sm font-semibold">
-            Add categories
-          </Link>
-        </div>
+        <EmptyState
+          title="No categories yet"
+          description="Add the things you spend on, then give each one its share of your money."
+          action={<ButtonLink href="/categories">Add categories</ButtonLink>}
+        />
       ) : (
-        <div className="border-line bg-paper-raised mt-4.5 overflow-hidden rounded-[18px] border">
-          <div className="text-ink-muted border-line hidden grid-cols-[minmax(0,1fr)_9rem_7rem_7rem_5.5rem] gap-3 border-b px-5 py-2.5 text-[11px] tracking-[0.06em] uppercase sm:grid">
+        <div className="bg-paper-raised rounded-card mt-4.5 overflow-hidden">
+          <div className="text-ink-muted border-line hidden grid-cols-[minmax(0,1fr)_9rem_7rem_7rem_5.5rem] gap-3 border-b px-5 py-2.5 text-xs sm:grid">
             <span>Category</span>
             <span className="text-right">Assigned</span>
             <span className="text-right">Activity</span>
@@ -287,7 +271,7 @@ export const ZeroBasedView = ({
               const available = Number(c.available);
               const overspent = available < 0;
               const pillClass = cn(
-                'rounded-full px-2.5 py-0.5 font-mono text-[13px] font-semibold tabular-nums',
+                'rounded-full px-2.5 py-0.5 font-mono text-sm font-semibold tabular-nums',
                 overspent
                   ? 'bg-rose-soft text-rose'
                   : available > 0
@@ -304,34 +288,35 @@ export const ZeroBasedView = ({
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <BudgetRing fraction={spentFraction(c)} size={36} />
+                    <Ring
+                      share={overspent ? 1 : spentFraction(c)}
+                      status={overspent ? 'over' : spentFraction(c) >= CLOSE_AT ? 'close' : 'fine'}
+                    />
                     <div className="min-w-0">
-                      <div className="font-display truncate text-[15px] font-semibold">
-                        {c.categoryName}
-                      </div>
-                      <div className="text-ink-muted flex flex-wrap items-center gap-x-1.5 font-mono text-[11.5px] tabular-nums">
+                      <div className="truncate text-sm font-semibold">{c.categoryName}</div>
+                      <div className="text-ink-muted flex flex-wrap items-center gap-x-1.5 font-mono text-xs tabular-nums">
                         {Number(c.carriedIn) !== 0 && (
-                          <span>{money(c.carriedIn)} carried in ·</span>
+                          <span>{formatMoney(c.carriedIn)} carried in,</span>
                         )}
                         {c.goal ? (
                           // a goal's target is its monthly need; it's edited
                           // from the Savings goals section, not as a limit
                           <span
                             className="inline-flex items-center gap-1 whitespace-nowrap"
-                            title={`Goal ${money(c.goal.targetAmount)} by ${monthLabel(c.goal.targetMonth)}`}
+                            title={`Goal ${formatMoney(c.goal.targetAmount)} by ${monthLabel(c.goal.targetMonth)}`}
                           >
                             <Goal size={12} />
-                            {money(c.target ?? 0)} needed this month
+                            {formatMoney(c.target ?? 0)} needed this month
                           </span>
                         ) : (
                           <button
                             type="button"
                             onClick={() => openTarget(c)}
-                            className="hover:text-iris inline-flex items-center gap-1 whitespace-nowrap"
+                            className="hover:text-iris inline-flex min-h-11 cursor-pointer items-center gap-1 whitespace-nowrap underline-offset-2 hover:underline lg:min-h-6"
                             aria-label={`${c.target === null ? 'Set' : 'Edit'} target for ${c.categoryName}`}
                           >
                             <Target size={12} />
-                            {c.target === null ? 'Set target' : `target ${money(c.target)}`}
+                            {c.target === null ? 'Set target' : `target ${formatMoney(c.target)}`}
                           </button>
                         )}
                       </div>
@@ -343,7 +328,7 @@ export const ZeroBasedView = ({
                     </label>
                     <MoneyInput
                       id={`assigned-${c.categoryId}`}
-                      className="w-28 rounded-[9px] text-right font-mono"
+                      className="rounded-control w-28 text-right font-mono"
                       value={drafts[c.categoryId] ?? c.assigned}
                       disabled={savingId === c.categoryId}
                       onValueChange={(v) => setDrafts((prev) => ({ ...prev, [c.categoryId]: v }))}
@@ -359,45 +344,43 @@ export const ZeroBasedView = ({
                   {/* Mobile: Spent and Left share the row under the name. Desktop
                       flattens this wrapper so each lands in its own column. */}
                   <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:contents">
-                    <div className="text-ink-muted font-mono text-[13px] tabular-nums sm:text-right">
+                    <div className="text-ink-muted font-mono text-sm tabular-nums sm:text-right">
                       <span className="sm:hidden">Spent </span>
-                      {money(c.activity)}
+                      {formatMoney(c.activity)}
                     </div>
                     <div className="ml-auto flex items-center justify-end gap-2 sm:contents">
                       {/* no column headers on mobile, and Left matches Assigned
                           until something is spent or carried in */}
-                      <span className="text-ink-muted font-mono text-[13px] sm:hidden">Left</span>
+                      <span className="text-ink-muted font-mono text-sm sm:hidden">Left</span>
                       {/* Mobile: the pill is the Move/Cover button, which keeps the
                           row short. Desktop keeps a plain pill plus its own column. */}
                       <button
                         type="button"
                         onClick={() => openMove(c)}
-                        aria-label={`${overspent ? 'Cover' : 'Move money from'} ${c.categoryName}, ${money(c.available)} left`}
+                        aria-label={`${overspent ? 'Cover' : 'Move money from'} ${c.categoryName}, ${formatMoney(c.available)} left`}
                         className={cn(
                           pillClass,
-                          'relative inline-flex items-center gap-1.5 after:absolute after:-inset-2 sm:hidden',
+                          'relative inline-flex min-h-8 items-center gap-1.5 after:absolute after:-inset-1.5 sm:hidden',
                         )}
                       >
-                        {money(c.available)}
+                        {formatMoney(c.available)}
                         <ArrowRightLeft size={13} aria-hidden="true" />
                       </button>
                       <span
                         data-testid="zbb-available"
                         className={cn(pillClass, 'hidden justify-self-end sm:inline-block')}
                       >
-                        {money(c.available)}
+                        {formatMoney(c.available)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => openMove(c)}
-                        className={cn(
-                          'hidden items-center justify-end gap-1 text-xs sm:inline-flex',
-                          overspent ? 'text-rose font-semibold' : 'text-ink-muted hover:text-iris',
-                        )}
-                      >
-                        <ArrowRightLeft size={14} />
-                        {overspent ? 'Cover' : 'Move'}
-                      </button>
+                      <span className="hidden justify-self-end sm:block">
+                        <RowAction
+                          icon={ArrowRightLeft}
+                          danger={overspent}
+                          onClick={() => openMove(c)}
+                        >
+                          {overspent ? 'Cover' : 'Move'}
+                        </RowAction>
+                      </span>
                     </div>
                   </div>
                 </li>
@@ -446,11 +429,7 @@ export const ZeroBasedView = ({
                   clears it from then onward, including earlier months.
                 </p>
               )}
-            {targetError && (
-              <p className="text-rose text-sm" role="alert">
-                {targetError}
-              </p>
-            )}
+            {targetError && <FormError>{targetError}</FormError>}
             <div className="flex gap-2.5">
               {targetEdit.category.targetBudgetId && (
                 <Button
@@ -485,10 +464,10 @@ export const ZeroBasedView = ({
                 <option value="" disabled>
                   Pick a category
                 </option>
-                <option value={READY_TO_ASSIGN}>Ready to Assign ({money(ready)})</option>
+                <option value={READY_TO_ASSIGN}>Ready to Assign ({formatMoney(ready)})</option>
                 {categories.map((c) => (
                   <option key={c.categoryId} value={c.categoryId}>
-                    {c.categoryName} ({money(c.available)})
+                    {c.categoryName} ({formatMoney(c.available)})
                   </option>
                 ))}
               </Select>
@@ -504,10 +483,10 @@ export const ZeroBasedView = ({
                 <option value="" disabled>
                   Pick a category
                 </option>
-                <option value={READY_TO_ASSIGN}>Ready to Assign ({money(ready)})</option>
+                <option value={READY_TO_ASSIGN}>Ready to Assign ({formatMoney(ready)})</option>
                 {categories.map((c) => (
                   <option key={c.categoryId} value={c.categoryId}>
-                    {c.categoryName} ({money(c.available)})
+                    {c.categoryName} ({formatMoney(c.available)})
                   </option>
                 ))}
               </Select>
@@ -522,12 +501,8 @@ export const ZeroBasedView = ({
                 required
               />
             </div>
-            {moveError && (
-              <p className="text-rose text-sm" role="alert">
-                {moveError}
-              </p>
-            )}
-            <Button type="submit" icon={Check} loading={movePending} className="justify-center">
+            {moveError && <FormError>{moveError}</FormError>}
+            <Button type="submit" icon={Check} loading={movePending}>
               Move money
             </Button>
           </form>

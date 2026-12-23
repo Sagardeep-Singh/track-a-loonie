@@ -24,7 +24,7 @@ const BackLink = (): React.ReactElement => (
 const Notice = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="max-w-[520px]">
     <BackLink />
-    <h1 className="font-display text-ink mt-6 text-[32px] font-semibold tracking-[-0.025em]">
+    <h1 className="font-display text-ink mt-6 text-[36px] leading-[45px] tracking-[-0.015em]">
       {title}
     </h1>
     <div className="text-ink-muted mt-3 text-sm">{children}</div>
@@ -88,12 +88,12 @@ const UpgradePage = async ({
           <p className="text-ink-muted text-xs font-medium tracking-[0.09em] uppercase">
             Upgrade to
           </p>
-          <h1 className="font-display text-ink mt-1 text-[28px] font-semibold tracking-[-0.025em]">
+          <h1 className="font-display text-ink mt-1 text-[36px] leading-[45px] tracking-[-0.015em]">
             {plan.name}
           </h1>
           {plan.description && <p className="text-ink-muted mt-2 text-sm">{plan.description}</p>}
           <p className="mt-5 flex items-baseline gap-2">
-            <span className="font-display text-ink text-[40px] font-semibold">
+            <span className="font-display text-ink text-[40px]">
               {formatPlanPrice(price.unitAmount, price.currency)}
             </span>
             <span className="text-ink-muted text-sm">{intervalLabel(price.interval)}</span>

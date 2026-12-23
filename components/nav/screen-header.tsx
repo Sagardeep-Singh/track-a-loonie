@@ -1,23 +1,40 @@
+import { cn } from '@/lib/cn';
+
 export const ScreenHeader = ({
   title,
   description,
   periodSlot,
   actions,
 }: {
-  title: string;
+  /** Left out when `periodSlot` brings the title itself (Overview). */
+  title?: string;
   description?: React.ReactNode;
-  /** Period pill + popover, rendered beside the title. */
+  /** Period control: under the title on phones, beside it from lg. */
   periodSlot?: React.ReactNode;
   actions?: React.ReactNode;
 }): React.ReactElement => (
-  <div className="relative flex items-end justify-between gap-6">
+  // `relative`: on phones the period arrows sit in this header's top right corner
+  <div
+    className={cn(
+      'relative',
+      periodSlot
+        ? 'lg:flex lg:items-end lg:justify-between lg:gap-6'
+        : 'flex items-end justify-between gap-6',
+    )}
+  >
     <div className="min-w-0">
-      {/* Wraps so a wide period control (e.g. Trends' range toggle) drops below
-          the title at mobile width instead of overflowing the screen. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-ink text-[32px] font-semibold tracking-[-0.025em]">
-          {title}
-        </h1>
+      <div
+        className={
+          periodSlot
+            ? 'flex min-h-[70px] flex-col items-start justify-center pr-26 lg:min-h-0 lg:flex-row lg:items-center lg:justify-start lg:gap-6 lg:pr-0'
+            : undefined
+        }
+      >
+        {title && (
+          <h1 className="font-display text-ink text-[29px] leading-[45px] tracking-[-0.015em] min-[350px]:text-[36px]">
+            {title}
+          </h1>
+        )}
         {periodSlot}
       </div>
       {description && (

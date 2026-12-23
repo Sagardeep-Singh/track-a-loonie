@@ -7,6 +7,12 @@ import { TRANSACTIONS_PAGE_SIZE } from '@/lib/transactions/transactions-page-que
 
 export const transactionTypeSchema = z.enum(['INCOME', 'EXPENSE']);
 
+/**
+ * Field shapes shared by create and update. The three flags carry no
+ * `.default()` here: Zod 4 keeps a default through `.partial()`, so a PATCH
+ * that only sends `{ categoryId }` would come out with every flag `false` and
+ * silently un-mark a reimbursable expense. Create adds the defaults below.
+ */
 const transactionFieldsSchema = z.object({
   accountId: z.string().min(1),
   categoryId: z.string().min(1).nullable().optional(),
@@ -15,9 +21,8 @@ const transactionFieldsSchema = z.object({
   date: calendarDateSchema,
   payee: z.string().trim().max(120).optional(),
   note: z.string().trim().max(280).optional(),
-  isPayment: z.coerce.boolean().default(false),
-  isTransfer: z.coerce.boolean().default(false),
-  isReimbursable: z.coerce.boolean().default(false),
+  isTransfer: z.coerce.boolean().optional(),
+  isReimbursable: z.coerce.boolean().optional(),
   reimbursementExpectedAmount: z.coerce.number().positive().nullable().optional(),
   reimbursementCompleted: z.coerce.boolean().optional(),
   spreadStartMonth: z.coerce
@@ -49,7 +54,6 @@ const refineReimbursable = (
     type?: 'INCOME' | 'EXPENSE';
     amount?: number;
     isTransfer?: boolean;
-    isPayment?: boolean;
     isReimbursable?: boolean;
     reimbursementExpectedAmount?: number | null;
     reimbursementCompleted?: boolean;
@@ -71,13 +75,6 @@ const refineReimbursable = (
         message: 'A reimbursable expense cannot also be a transfer',
       });
     }
-    if (v.isPayment === true) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['isReimbursable'],
-        message: 'A reimbursable expense cannot also be a card payment',
-      });
-    }
     if (v.reimbursementExpectedAmount == null) {
       ctx.addIssue({
         code: 'custom',
@@ -96,6 +93,19 @@ const refineReimbursable = (
       code: 'custom',
       path: ['reimbursementExpectedAmount'],
       message: 'A non-reimbursable expense cannot have an expected reimbursement amount',
+    });
+  } else if (
+    v.isReimbursable === undefined &&
+    v.amount !== undefined &&
+    v.reimbursementExpectedAmount != null &&
+    v.reimbursementExpectedAmount > v.amount
+  ) {
+    // partial PATCH that leaves the flag alone: the stored flag decides the
+    // rest in the service, but a payload that contradicts itself fails here
+    ctx.addIssue({
+      code: 'custom',
+      path: ['reimbursementExpectedAmount'],
+      message: 'The expected reimbursement cannot exceed the expense amount',
     });
   }
 
@@ -119,7 +129,6 @@ const refineSpread = (
     type?: 'INCOME' | 'EXPENSE';
     date?: Date;
     isTransfer?: boolean;
-    isPayment?: boolean;
     isReimbursable?: boolean;
     spreadStartMonth?: number | null;
     spreadMonths?: number | null;
@@ -154,13 +163,6 @@ const refineSpread = (
       message: 'A transfer cannot be spread',
     });
   }
-  if (v.isPayment === true) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['spreadMonths'],
-      message: 'A card payment cannot be spread',
-    });
-  }
   if (v.isReimbursable === true) {
     ctx.addIssue({
       code: 'custom',
@@ -182,6 +184,10 @@ const refineSpread = (
 };
 
 export const createTransactionSchema = transactionFieldsSchema
+  .extend({
+    isTransfer: z.coerce.boolean().default(false),
+    isReimbursable: z.coerce.boolean().default(false),
+  })
   .superRefine(refineReimbursable)
   .superRefine(refineSpread);
 export const updateTransactionSchema = transactionFieldsSchema
@@ -235,7 +241,6 @@ export const transactionsPageQuerySchema = z.object({
   amountMin: z.string().nullish().catch(null),
   amountMax: z.string().nullish().catch(null),
   hideTransfers: lenientFlag,
-  hidePayments: lenientFlag,
   uncategorizedOnly: lenientFlag,
   pendingReimbursementsOnly: lenientFlag,
   mobileSearch: z.string().max(120).catch(''),

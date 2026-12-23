@@ -4,17 +4,19 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Select } from '@/components/ui/field';
+import { FormError, Input, Label, Select } from '@/components/ui/field';
 import { MoneyInput } from '@/components/ui/money-input';
 import {
   ACCOUNT_TYPE_GROUPS,
   ACCOUNT_TYPES,
   accountTypesInGroup,
   defaultOnBudgetFor,
+  defaultTracksBalanceFor,
 } from '@/lib/account-types';
 import { patchJSON, postJSON } from '@/lib/api-client';
 import { UpgradePrompt } from '@/components/billing/upgrade-prompt';
 import { usePlan } from '@/components/billing/plan-provider';
+import { todayDateKey } from '@/lib/date';
 import type { FrontendAccount } from '@/lib/services/accounts';
 
 export const AccountForm = ({
@@ -36,7 +38,16 @@ export const AccountForm = ({
   // a new account follows its type's default (savings and investments
   // off-budget) until the user ticks the box themselves
   const [onBudgetChoice, setOnBudgetChoice] = useState<boolean | null>(account?.onBudget ?? null);
-  const onBudget = onBudgetChoice ?? defaultOnBudgetFor(type);
+  // same idea for balance tracking: savings, registered and investment
+  // accounts default to it
+  const [tracksChoice, setTracksChoice] = useState<boolean | null>(account?.tracksBalance ?? null);
+  const tracksBalance = tracksChoice ?? defaultTracksBalanceFor(type);
+  // a tracked balance moves without transactions, so it's never on-budget
+  const onBudget = !tracksBalance && (onBudgetChoice ?? defaultOnBudgetFor(type));
+  // an account with transactions has to lose them before it can be tracked
+  const canTrack = account?.tracksBalance || !account?.transactionCount;
+  // while tracked, an existing account's balance comes from its updates
+  const showStartingBalance = !(account?.tracksBalance && tracksBalance);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -47,7 +58,7 @@ export const AccountForm = ({
     const body = {
       name: form.get('name'),
       type: form.get('type'),
-      startingBalance: form.get('startingBalance'),
+      ...(showStartingBalance && { startingBalance: form.get('startingBalance') }),
       // without the feature the field is hidden: leave a stored day alone rather than clear it
       statementDay:
         type !== 'CREDIT_CARD'
@@ -56,6 +67,8 @@ export const AccountForm = ({
             ? form.get('statementDay') || null
             : undefined,
       onBudget,
+      tracksBalance,
+      startingBalanceDate: todayDateKey(),
     };
 
     const res = account
@@ -64,11 +77,7 @@ export const AccountForm = ({
 
     setPending(false);
     if (!res.ok) {
-      setError(
-        res.status === 402 && res.error
-          ? res.error
-          : 'Could not save this account. Check the fields and try again.',
-      );
+      setError(res.error ?? 'Could not save this account. Check the fields and try again.');
       return;
     }
 
@@ -96,14 +105,21 @@ export const AccountForm = ({
           ))}
         </Select>
       </div>
-      <div>
-        <Label htmlFor="startingBalance">Starting balance</Label>
-        <MoneyInput
-          id="startingBalance"
-          name="startingBalance"
-          defaultValue={account?.startingBalance ?? '0'}
-        />
-      </div>
+      {showStartingBalance && (
+        <div>
+          <Label htmlFor="startingBalance">
+            {!account && tracksBalance ? 'Current balance' : 'Starting balance'}
+          </Label>
+          <MoneyInput
+            id="startingBalance"
+            name="startingBalance"
+            // turning tracking off starts the transaction math from today's balance
+            defaultValue={
+              account?.tracksBalance ? account.balance : (account?.startingBalance ?? '0')
+            }
+          />
+        </div>
+      )}
       {type === 'CREDIT_CARD' && !statementCycles && (
         <UpgradePrompt compact title="Credit card statement cycles are part of Plus." />
       )}
@@ -120,33 +136,49 @@ export const AccountForm = ({
             placeholder="e.g. 15"
           />
           <p className="text-ink-muted mt-1 text-xs">
-            1–28, to stay valid across every month. Lets you view transactions by statement period
-            instead of calendar month.
+            1 to 28, to stay valid across every month. Lets you view transactions by statement
+            period instead of calendar month.
           </p>
         </div>
       )}
       <label className="flex items-start gap-3 text-sm">
         <input
           type="checkbox"
-          name="onBudget"
-          className="accent-iris mt-0.5 size-4"
-          checked={onBudget}
-          onChange={(e) => setOnBudgetChoice(e.target.checked)}
+          name="tracksBalance"
+          className="accent-ink mt-0.5 size-4"
+          checked={tracksBalance}
+          disabled={!canTrack}
+          onChange={(e) => setTracksChoice(e.target.checked)}
         />
         <span>
-          {zeroBased ? 'On-budget' : 'Spending account'}
+          Track by balance updates
           <span className="text-ink-muted mt-0.5 block text-xs">
-            {zeroBased
-              ? 'Its balance counts toward Ready to Assign. Turn off for long-term savings you don’t want to budget.'
-              : 'Money you spend from day to day. Transfers out of it tagged with a savings goal’s category count toward the goal. Turn off for savings accounts.'}
+            {canTrack
+              ? 'For savings, registered and investment accounts. Log the balance whenever you check it instead of logging transactions.'
+              : 'Move or delete this account’s transactions first. A balance-tracked account doesn’t hold transactions.'}
           </span>
         </span>
       </label>
-      {error && (
-        <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-          {error}
-        </p>
+      {!tracksBalance && (
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            name="onBudget"
+            className="accent-ink mt-0.5 size-4"
+            checked={onBudget}
+            onChange={(e) => setOnBudgetChoice(e.target.checked)}
+          />
+          <span>
+            {zeroBased ? 'On-budget' : 'Spending account'}
+            <span className="text-ink-muted mt-0.5 block text-xs">
+              {zeroBased
+                ? 'Its balance counts toward Ready to Assign. Turn off for long-term savings you don’t want to budget.'
+                : 'Money you spend from day to day. Transfers out of it tagged with a savings goal’s category count toward the goal. Turn off for savings accounts.'}
+            </span>
+          </span>
+        </label>
       )}
+      {error && <FormError>{error}</FormError>}
       <Button type="submit" icon={account ? Check : Plus} loading={pending}>
         {account ? 'Save changes' : 'Add account'}
       </Button>

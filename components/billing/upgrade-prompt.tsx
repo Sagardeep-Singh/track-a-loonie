@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Sparkles } from 'lucide-react';
+import { ButtonLink } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 /** Points at the in-app checkout. Plain link, so it works in server and client trees. */
@@ -10,16 +11,9 @@ export const UpgradeLink = ({
   className?: string;
   children?: React.ReactNode;
 }): React.ReactElement => (
-  <Link
-    href="/upgrade"
-    className={cn(
-      'bg-iris text-paper-raised focus-visible:outline-iris inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2',
-      className,
-    )}
-  >
-    <Sparkles size={16} aria-hidden />
+  <ButtonLink href="/upgrade" icon={Sparkles} className={className}>
     {children}
-  </Link>
+  </ButtonLink>
 );
 
 /**
@@ -40,7 +34,7 @@ export const UpgradePrompt = ({
   compact ? (
     <p
       role="status"
-      className={cn('bg-paper-sunk text-ink-muted rounded-lg px-3 py-2 text-sm', className)}
+      className={cn('bg-paper-sunk text-ink-muted rounded-control px-3 py-2 text-sm', className)}
     >
       {title}{' '}
       <Link href="/upgrade" className="text-iris font-medium underline-offset-2 hover:underline">
@@ -50,12 +44,9 @@ export const UpgradePrompt = ({
   ) : (
     <div
       role="status"
-      className={cn(
-        'border-line bg-paper-raised flex flex-col items-start gap-3 rounded-2xl border p-6',
-        className,
-      )}
+      className={cn('bg-paper-raised rounded-card flex flex-col items-start gap-3 p-6', className)}
     >
-      <h2 className="text-ink text-base font-semibold">{title}</h2>
+      <h2 className="font-display text-section">{title}</h2>
       {description && <p className="text-ink-muted text-sm">{description}</p>}
       <UpgradeLink />
     </div>

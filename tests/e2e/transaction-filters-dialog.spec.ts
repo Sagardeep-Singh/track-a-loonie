@@ -7,7 +7,7 @@ const login = async (page: Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -15,8 +15,8 @@ const addTransaction = async (
   page: Page,
   { payee, amount, type }: { payee: string; amount: string; type: 'EXPENSE' | 'INCOME' },
 ): Promise<void> => {
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
   if (type === 'INCOME') {
     // The type toggle ("Spend"/"Income") sits above the amount field; a
@@ -114,6 +114,7 @@ test('the period selector, quick filters and dialog share one URL state', async 
 
   // Custom range from the selector writes from/to and relabels the pill.
   await period.click();
+  await page.getByRole('button', { name: 'Custom dates' }).click();
   // The picker body also sits in the (hidden) mobile sheet, so scope to the visible one.
   await page
     .getByLabel('From', { exact: true })
@@ -123,7 +124,7 @@ test('the period selector, quick filters and dialog share one URL state', async 
     .getByLabel('To', { exact: true })
     .filter({ visible: true })
     .fill(`${now.getUTCFullYear()}-01-20`);
-  await page.getByRole('button', { name: 'Apply range' }).click();
+  await page.getByRole('button', { name: 'Apply dates' }).click();
   await expect(page).toHaveURL(new RegExp(`from=${now.getUTCFullYear()}-01-03`));
   await expect(page.getByRole('button', { name: /^Jan 3 – Jan 20, \d{4}$/ })).toBeVisible();
 

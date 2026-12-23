@@ -7,8 +7,10 @@ const { prismaMock } = vi.hoisted(() => ({
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       delete: vi.fn(),
     },
+    $transaction: vi.fn((ops: unknown[]) => Promise.all(ops)),
     account: { findFirst: vi.fn() },
     category: { findFirst: vi.fn() },
     reimbursementLink: { count: vi.fn() },
@@ -29,7 +31,7 @@ const { ReimbursementConflictError, ServiceValidationError } =
 
 beforeEach(() => {
   vi.clearAllMocks();
-  prismaMock.account.findFirst.mockResolvedValue({ id: 'acc-1' });
+  prismaMock.account.findFirst.mockResolvedValue({ id: 'acc-1', type: 'CREDIT_CARD' });
   prismaMock.reimbursementLink.count.mockResolvedValue(0);
 });
 
@@ -42,7 +44,6 @@ const baseTx = {
   date: new Date('2026-03-16'),
   payee: 'Card payment',
   note: null,
-  isPayment: true,
   importBatchId: null,
   isTransfer: false,
   transferMatchId: null,
@@ -63,7 +64,6 @@ const baseExisting = {
   amount: 50,
   type: 'INCOME' as const,
   isTransfer: false,
-  isPayment: false,
   isReimbursable: false,
   reimbursementExpectedAmount: null as number | null,
   reimbursementCompletedAt: null as Date | null,
@@ -138,59 +138,6 @@ describe('listTransactions import batch mapping', () => {
   });
 });
 
-describe('createTransaction isPayment', () => {
-  it('persists isPayment when flagged as a card payment', async () => {
-    prismaMock.transaction.create.mockResolvedValue(baseTx);
-
-    const result = await createTransaction('user-1', {
-      accountId: 'acc-1',
-      amount: 50,
-      type: 'INCOME',
-      date: new Date('2026-03-16'),
-      payee: 'Card payment',
-      isPayment: true,
-      isTransfer: false,
-      isReimbursable: false,
-    });
-
-    expect(prismaMock.transaction.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ isPayment: true }) }),
-    );
-    expect(result.isPayment).toBe(true);
-  });
-
-  it('defaults isPayment to false for ordinary transactions', async () => {
-    prismaMock.transaction.create.mockResolvedValue({ ...baseTx, isPayment: false });
-
-    await createTransaction('user-1', {
-      accountId: 'acc-1',
-      amount: 12,
-      type: 'EXPENSE',
-      date: new Date('2026-03-16'),
-      isPayment: false,
-      isTransfer: false,
-      isReimbursable: false,
-    });
-
-    expect(prismaMock.transaction.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ isPayment: false }) }),
-    );
-  });
-});
-
-describe('updateTransaction isPayment', () => {
-  it('passes isPayment through on update', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting });
-    prismaMock.transaction.update.mockResolvedValue(baseTx);
-
-    await updateTransaction('user-1', 'tx-1', { isPayment: true });
-
-    expect(prismaMock.transaction.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ isPayment: true }) }),
-    );
-  });
-});
-
 describe('updateTransaction isTransfer', () => {
   it('clears the correlation id when a transfer is un-marked', async () => {
     prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, isTransfer: true });
@@ -217,6 +164,52 @@ describe('updateTransaction isTransfer', () => {
         data: expect.objectContaining({ isTransfer: true, transferMatchId: undefined }),
       }),
     );
+  });
+
+  it('un-marks the partner leg of a matched pair in the same database transaction', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      isTransfer: true,
+      transferMatchId: 'match-1',
+    });
+    prismaMock.transaction.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, isTransfer: false });
+
+    const result = await updateTransaction('user-1', 'tx-1', { isTransfer: false });
+
+    expect(prismaMock.transaction.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', transferMatchId: 'match-1', id: { not: 'tx-1' } },
+      data: { isTransfer: false, transferMatchId: null },
+    });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(result.isTransfer).toBe(false);
+  });
+
+  it('leaves other rows alone when an unmatched manual transfer is un-marked', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      isTransfer: true,
+      transferMatchId: null,
+    });
+    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, isTransfer: false });
+
+    await updateTransaction('user-1', 'tx-1', { isTransfer: false });
+
+    expect(prismaMock.transaction.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('keeps the pair linked on an edit that does not touch isTransfer', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      isTransfer: true,
+      transferMatchId: 'match-1',
+    });
+    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, isTransfer: true });
+
+    await updateTransaction('user-1', 'tx-1', { payee: 'Visa payment' });
+
+    expect(prismaMock.transaction.updateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -263,6 +256,38 @@ describe('deleteTransaction reimbursement guard', () => {
   });
 });
 
+describe('deleteTransaction transfer partner', () => {
+  it('un-marks the partner leg in the same transaction when deleting a matched leg', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      id: 'tx-1',
+      accountId: 'acc-1',
+      transferMatchId: 'match-1',
+    });
+
+    await deleteTransaction('user-1', 'tx-1');
+
+    expect(prismaMock.transaction.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', transferMatchId: { in: ['match-1'] } },
+      data: { isTransfer: false, transferMatchId: null },
+    });
+    expect(prismaMock.transaction.delete).toHaveBeenCalledWith({ where: { id: 'tx-1' } });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('touches no other row when the transaction is not a matched transfer', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      id: 'tx-1',
+      accountId: 'acc-1',
+      transferMatchId: null,
+    });
+
+    await deleteTransaction('user-1', 'tx-1');
+
+    expect(prismaMock.transaction.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.transaction.delete).toHaveBeenCalledWith({ where: { id: 'tx-1' } });
+  });
+});
+
 describe('updateTransaction reimbursement blocking rules', () => {
   it('1: blocks changing type off EXPENSE while the row has an active expense-side link', async () => {
     prismaMock.transaction.findFirst.mockResolvedValue({
@@ -302,18 +327,6 @@ describe('updateTransaction reimbursement blocking rules', () => {
     ).rejects.toThrow(ServiceValidationError);
   });
 
-  it('4: blocks setting isReimbursable true together with isPayment true', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting, type: 'EXPENSE' });
-
-    await expect(
-      updateTransaction('user-1', 'tx-1', {
-        isReimbursable: true,
-        reimbursementExpectedAmount: 10,
-        isPayment: true,
-      }),
-    ).rejects.toThrow(ServiceValidationError);
-  });
-
   it('5: blocks marking an income-side-linked row as a transfer', async () => {
     prismaMock.transaction.findFirst.mockResolvedValue({
       ...baseExisting,
@@ -322,18 +335,6 @@ describe('updateTransaction reimbursement blocking rules', () => {
     });
 
     await expect(updateTransaction('user-1', 'tx-1', { isTransfer: true })).rejects.toThrow(
-      ReimbursementConflictError,
-    );
-  });
-
-  it('5b: blocks marking an income-side-linked row as a card payment', async () => {
-    prismaMock.transaction.findFirst.mockResolvedValue({
-      ...baseExisting,
-      type: 'INCOME',
-      reimbursementIncomeLinks: [{ amount: 10 }],
-    });
-
-    await expect(updateTransaction('user-1', 'tx-1', { isPayment: true })).rejects.toThrow(
       ReimbursementConflictError,
     );
   });
@@ -606,7 +607,6 @@ describe('transaction spreading', () => {
   const spreadExpenseTx = {
     ...baseTx,
     type: 'EXPENSE' as const,
-    isPayment: false,
     amount: 3600,
     date: new Date('2026-06-15'),
     spreadStartMonth: 202601,
@@ -629,7 +629,6 @@ describe('transaction spreading', () => {
       amount: 3600,
       type: 'EXPENSE',
       date: new Date('2026-06-15'),
-      isPayment: false,
       isTransfer: false,
       isReimbursable: false,
       spreadStartMonth: 202601,
@@ -656,7 +655,6 @@ describe('transaction spreading', () => {
       amount: 12,
       type: 'EXPENSE',
       date: new Date('2026-03-16'),
-      isPayment: false,
       isTransfer: false,
       isReimbursable: false,
     });
@@ -765,5 +763,89 @@ describe('transaction spreading', () => {
     await expect(
       updateTransaction('user-1', 'tx-1', { date: new Date('2028-06-15') }),
     ).rejects.toBeInstanceOf(ServiceValidationError);
+  });
+});
+
+describe('balance-tracked accounts', () => {
+  it('refuses to create a transaction on a balance-tracked account', async () => {
+    prismaMock.account.findFirst.mockResolvedValue({
+      id: 'acc-1',
+      type: 'TFSA',
+      tracksBalance: true,
+    });
+
+    await expect(
+      createTransaction('user-1', {
+        accountId: 'acc-1',
+        amount: 100,
+        type: 'INCOME',
+        date: new Date('2026-03-16'),
+        isTransfer: false,
+        isReimbursable: false,
+      }),
+    ).rejects.toThrow(/tracked by balance updates/);
+    expect(prismaMock.transaction.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to move a transaction onto a balance-tracked account', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({ ...baseExisting });
+    prismaMock.account.findFirst.mockImplementation(({ where }: { where: { id: string } }) =>
+      Promise.resolve({ id: where.id, type: 'TFSA', tracksBalance: where.id === 'acc-2' }),
+    );
+
+    await expect(updateTransaction('user-1', 'tx-1', { accountId: 'acc-2' })).rejects.toThrow(
+      ServiceValidationError,
+    );
+    expect(prismaMock.transaction.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateTransaction partial edits keep stored flags', () => {
+  it('a categoryId-only PATCH leaves the reimbursable and transfer flags alone', async () => {
+    const { updateTransactionSchema } = await import('@/lib/validators/transactions');
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      type: 'EXPENSE',
+      isReimbursable: true,
+      reimbursementExpectedAmount: 20,
+      reimbursementExpenseLinks: [{ amount: 10 }],
+    });
+    prismaMock.category.findFirst.mockResolvedValue({ id: 'cat-1' });
+    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, type: 'EXPENSE' });
+
+    const input = updateTransactionSchema.parse({ categoryId: 'cat-1' });
+    await updateTransaction('user-1', 'tx-1', input);
+
+    const data = prismaMock.transaction.update.mock.calls[0][0].data;
+    expect(data.isReimbursable).toBeUndefined();
+    expect(data.isTransfer).toBeUndefined();
+    expect(data.reimbursementExpectedAmount).toBeUndefined();
+  });
+
+  it('a note-only PATCH on a linked reimbursable expense is not refused', async () => {
+    const { updateTransactionSchema } = await import('@/lib/validators/transactions');
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      type: 'EXPENSE',
+      isReimbursable: true,
+      reimbursementExpectedAmount: 20,
+      reimbursementExpenseLinks: [{ amount: 10 }],
+    });
+    prismaMock.transaction.update.mockResolvedValue({ ...baseTx, type: 'EXPENSE' });
+
+    const input = updateTransactionSchema.parse({ note: 'dinner with Sam' });
+    await expect(updateTransaction('user-1', 'tx-1', input)).resolves.toBeDefined();
+  });
+
+  it('refuses an expected amount on a row that stays non-reimbursable', async () => {
+    prismaMock.transaction.findFirst.mockResolvedValue({
+      ...baseExisting,
+      type: 'EXPENSE',
+      amount: 50,
+    });
+
+    await expect(
+      updateTransaction('user-1', 'tx-1', { reimbursementExpectedAmount: 20 }),
+    ).rejects.toThrow(ServiceValidationError);
   });
 });

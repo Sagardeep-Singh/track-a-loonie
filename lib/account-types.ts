@@ -29,7 +29,7 @@ type AccountTypeMeta = {
 };
 
 export const ACCOUNT_TYPES: Record<AccountTypeValue, AccountTypeMeta> = {
-  CHECKING: { label: 'Checking', group: 'Banking', isLiability: false, defaultOnBudget: true },
+  CHECKING: { label: 'Chequing', group: 'Banking', isLiability: false, defaultOnBudget: true },
   SAVINGS: { label: 'Savings', group: 'Banking', isLiability: false, defaultOnBudget: false },
   CASH: { label: 'Cash', group: 'Banking', isLiability: false, defaultOnBudget: true },
   CREDIT_CARD: { label: 'Credit card', group: 'Credit', isLiability: true, defaultOnBudget: true },
@@ -68,3 +68,9 @@ export const accountTypesInGroup = (group: AccountTypeGroup): AccountTypeValue[]
 
 export const accountTypeGroup = (type: string): AccountTypeGroup =>
   metaFor(type)?.group ?? 'Banking';
+
+/** whether a new account is tracked by balance updates instead of transactions
+ * unless the user says otherwise: the long-term money (savings, registered,
+ * investment) whose value moves without anything worth logging as a transaction */
+export const defaultTracksBalanceFor = (type: string): boolean =>
+  type === 'SAVINGS' || ['Registered', 'Investment'].includes(accountTypeGroup(type));

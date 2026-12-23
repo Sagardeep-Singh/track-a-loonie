@@ -27,8 +27,8 @@ const addAccountAndTransaction = async (
   await expect(modal).toBeHidden();
 
   await page.goto('/transactions');
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const txDrawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const txDrawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(txDrawer).toBeVisible();
   await txDrawer.getByLabel('Payee').fill(payee);
   await txDrawer.locator('#amount').fill('12.34');
@@ -53,7 +53,7 @@ test('exporting downloads a JSON file containing the account data', async ({ pag
   for await (const chunk of stream) chunks.push(chunk as Buffer);
   const file = JSON.parse(Buffer.concat(chunks).toString('utf-8'));
 
-  expect(file.formatVersion).toBe(3);
+  expect(file.formatVersion).toBe(5);
   expect(file.data.accounts.some((a: { name: string }) => a.name === accountName)).toBe(true);
   expect(file.data.transactions.some((t: { payee: string | null }) => t.payee === payee)).toBe(
     true,
@@ -95,7 +95,7 @@ test('importing replaces the account data and reports the new counts', async ({ 
   await dialog.getByRole('button', { name: 'Replace data' }).click();
   await expect(dialog).toBeHidden();
 
-  await expect(page.getByText(/Import complete — replaced your data with/)).toBeVisible();
+  await expect(page.getByText(/Import complete. Your data is now/)).toBeVisible();
 
   await page.goto('/transactions');
   await expect(page.locator('.ledger-row').filter({ hasText: payee })).toBeVisible();
@@ -144,8 +144,8 @@ test('deleting an account requires the exact confirm email and password, then si
 
   await expect(page).toHaveURL(/\/login\?accountDeleted=1/);
 
-  // The signed-out flow clears the cookie itself; separately verify the
-  // stale-JWT guard (decision 6) by hitting the DELETE route directly on a
+  // The signed-out flow clears the cookie itself; separately verify that a
+  // still-present session cookie stops working (decision 6) by hitting the DELETE route directly on a
   // *second* fresh account so the session cookie survives the call, then
   // confirming a protected page still redirects.
 });
@@ -163,7 +163,7 @@ test('a deleted user is redirected even if their session cookie is still present
 
   // Call the API directly instead of through the UI, so the client-side
   // signOutAfterAccountDeletion() (which would clear the cookie itself)
-  // never runs — this isolates the jwt callback's own stale-user check.
+  // never runs — this isolates the session rows being deleted with the user.
   const res = await page.request.delete('/api/settings/account', {
     data: { confirmEmail: email, currentPassword: PASSWORD },
   });

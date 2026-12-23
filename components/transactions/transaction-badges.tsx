@@ -1,0 +1,77 @@
+import { ArrowLeftRight, HandCoins, Undo2, type LucideIcon } from 'lucide-react';
+import { Money } from '@/components/ui/money';
+import { cn } from '@/lib/cn';
+import type { FrontendTransaction } from '@/lib/services/transactions';
+
+type BadgeTransaction = Pick<
+  FrontendTransaction,
+  | 'isTransfer'
+  | 'isReimbursable'
+  | 'isReimbursementIncome'
+  | 'reimbursementStatus'
+  | 'reimbursementOutstanding'
+>;
+
+const Badge = ({
+  icon: Icon,
+  className,
+  children,
+}: {
+  icon: LucideIcon;
+  className: string;
+  children: React.ReactNode;
+}): React.ReactElement => (
+  <span
+    data-testid="transaction-badge"
+    className={cn(
+      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+      className,
+    )}
+  >
+    <Icon size={11} aria-hidden="true" />
+    {children}
+  </span>
+);
+
+/** Small labels for transactions that count differently from plain spending
+ * or income: reimbursements, transfers, and reimbursable
+ * expenses (with what's still owed). Renders nothing for an ordinary row. */
+export const TransactionBadges = ({
+  transaction: t,
+  className,
+}: {
+  transaction: BadgeTransaction;
+  className?: string;
+}): React.ReactElement | null => {
+  const badges: React.ReactElement[] = [];
+  if (t.isReimbursementIncome) {
+    badges.push(
+      <Badge key="reimbursement" icon={Undo2} className="bg-sky-soft text-sky">
+        Reimbursement
+      </Badge>,
+    );
+  }
+  if (t.isTransfer) {
+    badges.push(
+      <Badge key="transfer" icon={ArrowLeftRight} className="bg-paper-sunk text-ink-muted">
+        Transfer
+      </Badge>,
+    );
+  }
+  if (t.isReimbursable) {
+    badges.push(
+      <Badge key="reimbursable" icon={HandCoins} className="bg-brass-soft text-brass-text">
+        {t.reimbursementStatus === 'COMPLETE' ? (
+          'Reimbursed'
+        ) : (
+          <>
+            <Money value={t.reimbursementOutstanding} tone="neutral" className="text-xs" /> to be
+            paid back
+          </>
+        )}
+      </Badge>,
+    );
+  }
+  if (badges.length === 0) return null;
+  return <div className={cn('flex flex-wrap items-center gap-1.5', className)}>{badges}</div>;
+};

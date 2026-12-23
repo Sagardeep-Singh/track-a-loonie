@@ -10,11 +10,11 @@ const { prismaMock, spreadFindMany, goalFindMany } = vi.hoisted(() => ({
     transaction: { groupBy: vi.fn(), findMany: vi.fn() },
     account: { findFirst: vi.fn() },
     categoryRule: { findMany: vi.fn() },
-    reimbursementLink: { findMany: vi.fn() },
+    reimbursementLink: { findMany: vi.fn(), groupBy: vi.fn() },
   },
 }));
 
-// the manually-completed-reimbursement lookup in listReimbursedAmountsByExpenseDate
+// the manually-completed-reimbursement lookup in listReimbursedAmounts
 // also calls transaction.findMany; route it away so each test's own
 // transaction.findMany mocks (and their call order) stay about the ledger rows.
 // The spread-window lookup in listSpreadSharesInRange gets its own mock too.
@@ -48,6 +48,7 @@ const { getOverviewData } = await import('@/lib/services/overview');
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.reimbursementLink.findMany.mockResolvedValue([]);
+  prismaMock.reimbursementLink.groupBy.mockResolvedValue([]);
   spreadFindMany.mockResolvedValue([]);
   prismaMock.savingsGoal.findMany.mockResolvedValue([]);
   prismaMock.userBudgetSettings.findUnique.mockResolvedValue(null);
@@ -76,7 +77,6 @@ describe('getOverviewData', () => {
         type: 'EXPENSE',
         amount: 150,
         date: new Date(Date.UTC(2026, 2, 5)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         payee: 'Store',
         category: { name: 'Groceries' },
@@ -86,7 +86,6 @@ describe('getOverviewData', () => {
         type: 'INCOME',
         amount: 500,
         date: new Date(Date.UTC(2026, 2, 5)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         payee: 'Payroll',
         category: null,
@@ -94,15 +93,28 @@ describe('getOverviewData', () => {
     ];
     prismaMock.transaction.findMany
       .mockResolvedValueOnce(monthTransactions) // month-scoped query
-      .mockResolvedValueOnce([{ payee: 'Uncategorized Co', note: null }]); // triage: uncategorized
-    prismaMock.categoryRule.findMany.mockResolvedValue([]);
+      .mockResolvedValueOnce(
+        ['Corner Store', 'Uber Trip', 'Market', 'Cafe'].map((payee, i) => ({
+          id: `u${i}`,
+          payee,
+          note: null,
+          amount: 5,
+          type: 'EXPENSE',
+          date: new Date(Date.UTC(2026, 2, 5)),
+          account: { name: 'Chequing' },
+        })),
+      ); // triage: uncategorized
+    prismaMock.categoryRule.findMany.mockResolvedValue([
+      { categoryId: 'cat-2', matchText: 'uber', priority: 1, category: { name: 'Transport' } },
+    ]);
 
     const result = await getOverviewData('user-1', { month: 202603, day: 5 });
 
-    expect(result.hero.usedFraction).toBeCloseTo(0.75);
     expect(result.hero.hasBudget).toBe(true);
-    expect(result.hero.leftLabel).toBe('Left to spend');
-    expect(result.hero.leftAmount).toBe('50.00');
+    expect(result.hero.limit).toBe('200.00');
+    expect(result.hero.spent).toBe('150.00');
+    expect(result.hero.timing).toMatchObject({ name: 'March', daysInMonth: 31 });
+    expect(result.hero.net).toBe('350.00');
     expect(result.hero.income).toBe('500.00');
     expect(result.hero.expense).toBe('150.00');
 
@@ -113,7 +125,13 @@ describe('getOverviewData', () => {
     expect(result.selectedDay.spent).toBe('150.00');
     expect(result.selectedDay.rows).toHaveLength(2);
 
-    expect(result.triage).toEqual({ total: 1, matched: 0 });
+    // three of the four, the one a rule already knows first
+    expect(result.triage.total).toBe(4);
+    expect(result.triage.rows.map((r) => [r.payee, r.suggestedCategoryName])).toEqual([
+      ['Uber Trip', 'Transport'],
+      ['Corner Store', null],
+      ['Market', null],
+    ]);
     expect(result.cycleCard).toBeNull();
   });
 
@@ -127,7 +145,7 @@ describe('getOverviewData', () => {
     const result = await getOverviewData('user-1', { month: 202603 });
 
     expect(result.hero.hasBudget).toBe(false);
-    expect(result.hero.leftAmount).toBe('0.00');
+    expect(result.hero.limit).toBe('0.00');
   });
 
   it('breaks down every expense by category, including unbudgeted, uncategorized, and excluding transfers', async () => {
@@ -141,7 +159,6 @@ describe('getOverviewData', () => {
           type: 'EXPENSE',
           amount: 100,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           reimbursementIncomeLinks: [],
           isTransfer: false,
           payee: 'Store',
@@ -153,7 +170,6 @@ describe('getOverviewData', () => {
           type: 'EXPENSE',
           amount: 40,
           date: new Date(Date.UTC(2026, 2, 6)),
-          isPayment: false,
           reimbursementIncomeLinks: [],
           isTransfer: false,
           payee: 'Unknown',
@@ -165,7 +181,6 @@ describe('getOverviewData', () => {
           type: 'INCOME',
           amount: 500,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           reimbursementIncomeLinks: [],
           isTransfer: false,
           payee: 'Payroll',
@@ -179,7 +194,6 @@ describe('getOverviewData', () => {
           type: 'EXPENSE',
           amount: 250,
           date: new Date(Date.UTC(2026, 2, 7)),
-          isPayment: false,
           reimbursementIncomeLinks: [],
           isTransfer: true,
           payee: 'Payment to Visa',
@@ -232,7 +246,6 @@ describe('getOverviewData', () => {
           type: 'EXPENSE',
           amount: 60,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           reimbursementIncomeLinks: [],
           isTransfer: false,
           payee: 'Store',
@@ -243,21 +256,16 @@ describe('getOverviewData', () => {
           type: 'EXPENSE',
           amount: 400,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           reimbursementIncomeLinks: [],
           isTransfer: true,
           payee: 'Payment to Visa',
           category: null,
         },
         {
-          // isPayment: false on purpose — the income leg of a checking ->
-          // savings transfer has no isPayment fallback, so this asserts the
-          // isTransfer gate itself
           id: 't3',
           type: 'INCOME',
           amount: 400,
           date: new Date(Date.UTC(2026, 2, 6)),
-          isPayment: false,
           reimbursementIncomeLinks: [],
           isTransfer: true,
           payee: 'Transfer in',
@@ -280,6 +288,9 @@ describe('getOverviewData', () => {
   });
 
   it('excludes an income transaction with an active reimbursement link from income totals', async () => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+      reimbursementsInExpenseMonth: true,
+    });
     prismaMock.budget.findMany.mockResolvedValue([]);
     prismaMock.transaction.groupBy.mockResolvedValue([]);
     prismaMock.account.findFirst.mockResolvedValue(null);
@@ -290,7 +301,6 @@ describe('getOverviewData', () => {
           type: 'INCOME',
           amount: 100,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           isTransfer: false,
           reimbursementIncomeLinks: [{ amount: 100 }],
           payee: 'Reimbursement',
@@ -307,6 +317,9 @@ describe('getOverviewData', () => {
   });
 
   it('only excludes the linked part of an income used as a reimbursement', async () => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+      reimbursementsInExpenseMonth: true,
+    });
     prismaMock.budget.findMany.mockResolvedValue([]);
     prismaMock.transaction.groupBy.mockResolvedValue([]);
     prismaMock.account.findFirst.mockResolvedValue(null);
@@ -317,7 +330,6 @@ describe('getOverviewData', () => {
           type: 'INCOME',
           amount: 100,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           isTransfer: false,
           reimbursementIncomeLinks: [{ amount: 25 }, { amount: 15 }],
           payee: 'Paycheck',
@@ -344,7 +356,6 @@ describe('getOverviewData', () => {
           type: 'INCOME',
           amount: 100,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           isTransfer: false,
           reimbursementIncomeLinks: [],
           payee: 'Payroll',
@@ -360,6 +371,9 @@ describe('getOverviewData', () => {
   });
 
   it('nets a reimbursed expense out of hero.expense, the pie, day bars, and daySpent', async () => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+      reimbursementsInExpenseMonth: true,
+    });
     prismaMock.budget.findMany.mockResolvedValue([]);
     prismaMock.transaction.groupBy.mockResolvedValue([]);
     prismaMock.account.findFirst.mockResolvedValue(null);
@@ -370,7 +384,6 @@ describe('getOverviewData', () => {
           type: 'EXPENSE',
           amount: 100,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           isTransfer: false,
           reimbursementIncomeLinks: [],
           payee: 'Office supplies',
@@ -383,7 +396,9 @@ describe('getOverviewData', () => {
       {
         amount: 40,
         expenseTransactionId: 'exp-1',
-        expense: { categoryId: 'cat-1', date: new Date(Date.UTC(2026, 2, 5)) },
+        createdAt: new Date(Date.UTC(2026, 2, 9)),
+        income: { date: new Date(Date.UTC(2026, 2, 9)) },
+        expense: { categoryId: 'cat-1', date: new Date(Date.UTC(2026, 2, 5)), amount: 100 },
       },
     ]);
     prismaMock.categoryRule.findMany.mockResolvedValue([]);
@@ -407,7 +422,46 @@ describe('getOverviewData', () => {
     expect(result.selectedDay.rows[0].amount).toBe('100.00');
   });
 
-  it('does not net reimbursements out of the credit card cycle balance/spend', async () => {
+  it('by default keeps a reimbursed expense in full and counts the payback as income', async () => {
+    prismaMock.budget.findMany.mockResolvedValue([]);
+    prismaMock.transaction.groupBy.mockResolvedValue([]);
+    prismaMock.account.findFirst.mockResolvedValue(null);
+    prismaMock.transaction.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'exp-1',
+          type: 'EXPENSE',
+          amount: 100,
+          date: new Date(Date.UTC(2026, 2, 5)),
+          isTransfer: false,
+          categoryId: 'cat-1',
+          category: { name: 'Work' },
+          reimbursementIncomeLinks: [],
+        },
+        {
+          id: 'inc-1',
+          type: 'INCOME',
+          amount: 40,
+          date: new Date(Date.UTC(2026, 2, 12)),
+          isTransfer: false,
+          categoryId: null,
+          category: null,
+          reimbursementIncomeLinks: [{ amount: 40 }],
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    prismaMock.categoryRule.findMany.mockResolvedValue([]);
+
+    const result = await getOverviewData('user-1', { month: 202603, day: 5 });
+
+    expect(result.hero.expense).toBe('100.00');
+    expect(result.hero.income).toBe('40.00');
+    expect(result.dayBars.find((d) => d.day === 5)?.expense).toBe(100);
+    // nothing to net, so the link table isn't read at all
+    expect(prismaMock.reimbursementLink.findMany).not.toHaveBeenCalled();
+  });
+
+  it('does not net reimbursements out of the credit card cycle spend', async () => {
     prismaMock.budget.findMany.mockResolvedValue([]);
     prismaMock.transaction.groupBy.mockResolvedValue([]);
     const statementDay = 1;
@@ -429,22 +483,14 @@ describe('getOverviewData', () => {
           date: new Date(),
           isTransfer: false,
         },
-      ]) // cycle-scoped query
-      .mockResolvedValueOnce([
-        {
-          id: 'exp-1',
-          accountId: 'card-1',
-          type: 'EXPENSE',
-          amount: 100,
-          date: new Date(),
-          isTransfer: false,
-        },
-      ]); // all-time query for balance
+      ]); // cycle-scoped query
     prismaMock.reimbursementLink.findMany.mockResolvedValue([
       {
         amount: 40,
         expenseTransactionId: 'exp-1',
-        expense: { categoryId: null, date: new Date() },
+        createdAt: new Date(),
+        income: { date: new Date() },
+        expense: { categoryId: null, date: new Date(), amount: 100 },
       },
     ]);
     prismaMock.categoryRule.findMany.mockResolvedValue([]);
@@ -452,7 +498,7 @@ describe('getOverviewData', () => {
     const result = await getOverviewData('user-1');
 
     expect(result.cycleCard?.cycleSpend).toBe('100.00');
-    expect(result.cycleCard?.balance).toBe('-100.00');
+    expect(result.cycleCard?.closesOn).toMatch(/^[A-Z][a-z]+ \d+$/);
   });
 
   it('exposes the category ids behind each budget ring and expense slice for drill-downs', async () => {
@@ -468,13 +514,12 @@ describe('getOverviewData', () => {
     prismaMock.transaction.groupBy.mockResolvedValue([]);
     prismaMock.account.findFirst.mockResolvedValue(null);
     // Eight named categories (80 down to 10) plus a small uncategorized spend:
-    // the top six get their own slice, the rest fold into "Other".
+    // the top six get their own slice, the rest fold into "Everything else".
     const expenses = Array.from({ length: 8 }, (_, i) => ({
       id: `t${i + 1}`,
       type: 'EXPENSE',
       amount: 80 - i * 10,
       date: new Date(Date.UTC(2026, 2, 5)),
-      isPayment: false,
       isTransfer: false,
       reimbursementIncomeLinks: [],
       payee: 'Store',
@@ -489,7 +534,6 @@ describe('getOverviewData', () => {
           type: 'EXPENSE',
           amount: 5,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           isTransfer: false,
           reimbursementIncomeLinks: [],
           payee: 'Unknown',
@@ -502,7 +546,7 @@ describe('getOverviewData', () => {
 
     const result = await getOverviewData('user-1', { month: 202603 });
 
-    expect(result.budgetRings[0].categoryId).toBe('cat-1');
+    expect(result.budgets[0].categoryId).toBe('cat-1');
     expect(result.expenseBreakdown.slice(0, 6).map((s) => s.categoryIds)).toEqual([
       ['cat-1'],
       ['cat-2'],
@@ -512,9 +556,9 @@ describe('getOverviewData', () => {
       ['cat-6'],
     ]);
     const other = result.expenseBreakdown[6];
-    expect(other.categoryName).toBe('Other');
+    expect(other.categoryName).toBe('Everything else');
     expect(other.amount).toBe('35.00');
-    // Uncategorized spend folded into Other can't be expressed as an id.
+    // Uncategorized spend folded into the remainder can't be expressed as an id.
     expect(other.categoryIds).toEqual(['cat-7', 'cat-8']);
   });
   it('counts spread expenses through their monthly shares, never on their own day', async () => {
@@ -526,7 +570,6 @@ describe('getOverviewData', () => {
       type: 'EXPENSE',
       amount: 1200,
       date: new Date(Date.UTC(2026, 2, 10)),
-      isPayment: false,
       isTransfer: false,
       reimbursementIncomeLinks: [],
       payee: 'Insurer',
@@ -542,7 +585,6 @@ describe('getOverviewData', () => {
           type: 'EXPENSE',
           amount: 100,
           date: new Date(Date.UTC(2026, 2, 5)),
-          isPayment: false,
           isTransfer: false,
           reimbursementIncomeLinks: [],
           payee: 'Store',
@@ -647,7 +689,6 @@ describe('getOverviewData', () => {
     const row = (id: string, overrides: Record<string, unknown>): Record<string, unknown> => ({
       id,
       type: 'EXPENSE',
-      isPayment: false,
       isTransfer: false,
       reimbursementIncomeLinks: [],
       payee: id,
@@ -689,5 +730,38 @@ describe('getOverviewData', () => {
     expect(result.dayBars[1].expense).toBe(0);
     expect(result.dayBars[2].expense).toBe(400);
     expect(result.selectedDay.spent).toBe('400.00');
+  });
+});
+
+describe('getOverviewData viewer timezone', () => {
+  it("defaults to the viewer's month and day, not UTC's, on the evening of the last day", async () => {
+    vi.useFakeTimers();
+    // 8pm EST on Nov 30 is Dec 1 in UTC
+    vi.setSystemTime(new Date('2026-12-01T01:00:00.000Z'));
+    try {
+      prismaMock.budget.findMany.mockResolvedValue([]);
+      prismaMock.transaction.groupBy.mockResolvedValue([]);
+      prismaMock.account.findFirst.mockResolvedValue({
+        id: 'card',
+        name: 'Visa',
+        statementDay: 30,
+      });
+      prismaMock.transaction.findMany.mockResolvedValue([]);
+      prismaMock.categoryRule.findMany.mockResolvedValue([]);
+
+      const result = await getOverviewData('user-1', { timeZone: 'America/Toronto' });
+
+      expect(result.month).toBe(202611);
+      expect(result.selectedDay.day).toBe(30);
+      expect(result.hero.timing).toEqual({
+        name: 'November',
+        phase: 'current',
+        daysInMonth: 30,
+        daysLeft: 0,
+      });
+      expect(result.cycleCard?.closesOn).toBe('November 30');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

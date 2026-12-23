@@ -7,6 +7,7 @@ import {
   parseTransactionFilters,
   transactionFiltersToSearchParams,
   transactionsHref,
+  transactionDetailHref,
   type TransactionFilters,
 } from '@/lib/transactions/transaction-filters';
 import type { FrontendTransaction } from '@/lib/services/transactions';
@@ -22,7 +23,6 @@ const tx = (overrides: Partial<FrontendTransaction> = {}): FrontendTransaction =
   date: '2026-06-15T00:00:00.000Z',
   payee: 'Whole Foods',
   note: null,
-  isPayment: false,
   importBatchId: null,
   importBatchFilename: null,
   isTransfer: false,
@@ -60,10 +60,9 @@ describe('countActiveFilterGroups', () => {
       countActiveFilterGroups({
         ...DEFAULT_TRANSACTION_FILTERS,
         hideTransfers: true,
-        hidePayments: true,
         uncategorizedOnly: true,
       }),
-    ).toBe(3);
+    ).toBe(2);
   });
 
   it('counts an amount range and type as one group each', () => {
@@ -108,7 +107,6 @@ describe('URL param round-trip', () => {
       amountMin: '10.50',
       amountMax: '100',
       hideTransfers: true,
-      hidePayments: true,
       uncategorizedOnly: true,
       pendingReimbursementsOnly: true,
     };
@@ -190,12 +188,6 @@ describe('matchesTransactionFilters', () => {
     const filters = { ...DEFAULT_TRANSACTION_FILTERS, hideTransfers: true };
     expect(matchesTransactionFilters(tx({ isTransfer: true }), filters)).toBe(false);
     expect(matchesTransactionFilters(tx({ isTransfer: false }), filters)).toBe(true);
-  });
-
-  it('hides card payments when hidePayments is set', () => {
-    const filters = { ...DEFAULT_TRANSACTION_FILTERS, hidePayments: true };
-    expect(matchesTransactionFilters(tx({ isPayment: true }), filters)).toBe(false);
-    expect(matchesTransactionFilters(tx({ isPayment: false }), filters)).toBe(true);
   });
 
   it('shows only uncategorized rows when uncategorizedOnly is set', () => {
@@ -287,6 +279,20 @@ describe('transactionsHref', () => {
       categoryIds: ['cat-1'],
       type: 'EXPENSE',
       hideTransfers: true,
+    });
+  });
+});
+
+describe('transactionDetailHref', () => {
+  it("scopes the list to the transaction's day and opens its drawer", () => {
+    const href = transactionDetailHref('2026-03-14T00:00:00.000Z', 'tx 1');
+    expect(href).toBe('/transactions?from=2026-03-14&to=2026-03-14&tx=tx%201');
+    const params = new URLSearchParams(href.split('?')[1]);
+    expect(params.get('tx')).toBe('tx 1');
+    expect(parseTransactionFilters(params)).toEqual({
+      ...DEFAULT_TRANSACTION_FILTERS,
+      from: '2026-03-14',
+      to: '2026-03-14',
     });
   });
 });

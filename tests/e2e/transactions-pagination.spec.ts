@@ -49,7 +49,7 @@ const login = async (p: Page): Promise<void> => {
   await p.goto('/login');
   await p.getByLabel('Email').fill(EMAIL);
   await p.getByLabel('Password').fill(PASSWORD);
-  await p.getByRole('button', { name: 'Continue', exact: true }).click();
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(p).toHaveURL(/\/dashboard/);
 };
 
@@ -68,12 +68,15 @@ const isPaginatedResponse = (url: string): boolean =>
 const rows = (): Locator => page.locator('.ledger-row');
 const row = (payee: string): Locator => rows().filter({ hasText: payee });
 const loadMore = (): Locator =>
-  page.getByTestId('transactions-list-desktop').getByRole('button', { name: 'Load more' });
+  page
+    .getByRole('main')
+    .getByTestId('transactions-list-desktop')
+    .getByRole('button', { name: 'Load more' });
 
 const visit = async (accountIds: string[], range?: { from: string; to: string }): Promise<void> => {
   const period = range ? `&from=${range.from}&to=${range.to}` : '';
   await page.goto(`/transactions?accountIds=${accountIds.join(',')}${period}`);
-  await expect(page.getByTestId('transactions-list-desktop')).toBeVisible();
+  await expect(page.getByRole('main').getByTestId('transactions-list-desktop')).toBeVisible();
 };
 
 /** The desktop totals card (the mobile one renders too, CSS-hidden). */
@@ -87,10 +90,12 @@ const pickRange = async (from: string, to: string): Promise<void> => {
     .filter({ visible: true })
     .first()
     .click();
+  const custom = page.getByRole('button', { name: 'Custom dates' });
+  if ((await custom.getAttribute('aria-expanded')) === 'false') await custom.click();
   await page.getByLabel('From', { exact: true }).filter({ visible: true }).fill(from);
   await page.getByLabel('To', { exact: true }).filter({ visible: true }).fill(to);
   const response = page.waitForResponse((r) => isPaginatedResponse(r.url()));
-  await page.getByRole('button', { name: 'Apply range' }).click();
+  await page.getByRole('button', { name: 'Apply dates' }).click();
   await response;
 };
 
@@ -131,8 +136,10 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
       statementDay: 15,
     })
   ).id;
+  // a liability, like a card the payment fixtures pay down; not CREDIT_CARD,
+  // so the page shows no statement-period UI for it
   ids.chips = (
-    await post<{ id: string }>('/api/accounts', { name: names.chips, type: 'CHECKING' })
+    await post<{ id: string }>('/api/accounts', { name: names.chips, type: 'LINE_OF_CREDIT' })
   ).id;
   ids.category = (await post<{ id: string }>('/api/categories', { name: names.category })).id;
 
@@ -185,7 +192,6 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
     amount: 300,
     date: days.monthPrevious,
     payee: `Mixed Card Payment ${stamp}`,
-    isPayment: true,
     categoryId: ids.category,
   });
   await createTx({
@@ -201,14 +207,9 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
   const chip = (data: Record<string, unknown>): Promise<{ id: string }> =>
     createTx({ accountId: ids.chips, date: '2026-01-20', ...data });
   await chip({ type: 'INCOME', amount: 100, payee: `Chips Salary ${stamp}` });
-  await chip({ type: 'INCOME', amount: 200, payee: `Chips Payment ${stamp}`, isPayment: true });
-  await chip({
-    type: 'INCOME',
-    amount: 30,
-    payee: `Chips Payment+Transfer ${stamp}`,
-    isPayment: true,
-    isTransfer: true,
-  });
+  // card payments are plain transfers
+  await chip({ type: 'INCOME', amount: 200, payee: `Chips Payment ${stamp}`, isTransfer: true });
+  await chip({ type: 'INCOME', amount: 30, payee: `Chips Payment 2 ${stamp}`, isTransfer: true });
   await chip({ amount: 50, payee: `Chips Transfer ${stamp}`, isTransfer: true });
   const expense = await chip({
     amount: 40,
@@ -246,7 +247,7 @@ test('1. initial load is bounded to one page (SSR, no client fetch)', async () =
 test('9 (first half). the day header shows the FULL day total before every row is loaded', async () => {
   const headers = page.getByTestId('transaction-day-desktop');
   await expect(headers).toHaveCount(1);
-  await expect(headers.getByTestId('transaction-day-total')).toHaveText('−1050.00');
+  await expect(headers.getByTestId('transaction-day-total')).toHaveText('-$1,050.00');
 });
 
 test('3. Load more shows a disabled loading state without changing its label', async () => {
@@ -256,9 +257,12 @@ test('3. Load more shows a disabled loading state without changing its label', a
   });
   const response = page.waitForResponse((r) => isPaginatedResponse(r.url()));
   await loadMore().click();
-  const button = page.getByTestId('transactions-list-desktop').getByRole('button', {
-    name: 'Load more',
-  });
+  const button = page
+    .getByRole('main')
+    .getByTestId('transactions-list-desktop')
+    .getByRole('button', {
+      name: 'Load more',
+    });
   await expect(button).toBeDisabled();
   await response;
   await page.unrouteAll({ behavior: 'wait' });
@@ -277,10 +281,10 @@ test('7. running balance stays continuous across the page boundary', async () =>
   const balances = page.getByTestId('running-balance');
   // newest first: the newest row carries the whole scope's total, the
   // oldest just its own -10; each older row is exactly 10 higher.
-  await expect(balances.nth(0)).toHaveText('-1050.00');
-  await expect(balances.nth(49)).toHaveText('-560.00'); // last row of page 1
-  await expect(balances.nth(50)).toHaveText('-550.00'); // first row of page 2
-  await expect(balances.nth(99)).toHaveText('-60.00');
+  await expect(balances.nth(0)).toHaveText('-$1,050.00');
+  await expect(balances.nth(49)).toHaveText('-$560.00'); // last row of page 1
+  await expect(balances.nth(50)).toHaveText('-$550.00'); // first row of page 2
+  await expect(balances.nth(99)).toHaveText('-$60.00');
 });
 
 test('10. a failed Load more is retryable and never drops loaded rows', async () => {
@@ -288,7 +292,7 @@ test('10. a failed Load more is retryable and never drops loaded rows', async ()
     route.fulfill({ status: 500, body: '{"error":"boom"}' }),
   );
   await loadMore().click();
-  const list = page.getByTestId('transactions-list-desktop');
+  const list = page.getByRole('main').getByTestId('transactions-list-desktop');
   await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(list.getByRole('alert')).toHaveText("Couldn't load more transactions. Try again.");
   await expect(rows()).toHaveCount(100);
@@ -301,7 +305,9 @@ test('10. a failed Load more is retryable and never drops loaded rows', async ()
 });
 
 test('2 + 13b. the last page removes the button and moves focus to the status line', async () => {
-  await expect(page.getByTestId('transactions-list-desktop').getByRole('button')).toHaveCount(0);
+  await expect(
+    page.getByRole('main').getByTestId('transactions-list-desktop').getByRole('button'),
+  ).toHaveCount(0);
   const status = page.getByTestId('transactions-load-status-desktop');
   await expect(status).toBeFocused();
   await expect(status).toHaveText('Loaded 5 more transactions. 105 of 105 shown.');
@@ -311,7 +317,7 @@ test('2 + 13b. the last page removes the button and moves focus to the status li
 test('9 (second half). the day total is unchanged and there is still one header', async () => {
   const headers = page.getByTestId('transaction-day-desktop');
   await expect(headers).toHaveCount(1);
-  await expect(headers.getByTestId('transaction-day-total')).toHaveText('−1050.00');
+  await expect(headers.getByTestId('transaction-day-total')).toHaveText('-$1,050.00');
   await expect(rows().filter({ hasText: `Bulk ${stamp} #` })).toHaveCount(105);
 });
 
@@ -342,7 +348,10 @@ test('11. the payee search is debounced: no request until typing pauses, then ex
     'data-pending',
     'true',
   );
-  await expect(page.getByTestId('transactions-list-desktop')).toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByRole('main').getByTestId('transactions-list-desktop')).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
   await response;
 
   await expect(rows()).toHaveCount(1);
@@ -431,13 +440,6 @@ test('4. every filter type narrows server-side, then widens again', async () => 
   await applyFilters((d) => d.getByLabel('Hide transfers').uncheck());
   await expect(transfer).toBeVisible();
 
-  // hidePayments
-  await applyFilters((d) => d.getByLabel('Hide card payments').check());
-  await expect(payment).toBeHidden();
-  await expect(transfer).toBeVisible();
-  await applyFilters((d) => d.getByLabel('Hide card payments').uncheck());
-  await expect(payment).toBeVisible();
-
   // uncategorizedOnly
   await applyFilters((d) => d.getByLabel('Uncategorized only').check());
   await expect(groceries).toBeVisible();
@@ -482,23 +484,44 @@ test('6. By statement places rows on each side of the close date correctly', asy
   await expect(inCurrent).toBeHidden();
 });
 
-test('8. totals card keeps bucket precedence and nets reimbursed spending', async () => {
+test('8. totals card keeps bucket precedence, counts reimbursements as credit and toggles transfers', async () => {
   await visit([ids.chips]);
   const bar = summary();
   await expect(bar).toContainText('6 transactions');
   const stat = (label: string): Locator =>
     bar.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
-  // the $40 payback is linked reimbursement income, so it is NOT credit
-  await expect(stat('Credit')).toContainText('100.00');
-  // the $40 lunch is fully reimbursed, so it nets out of Debit (like Overview's Out)
-  await expect(stat('Debit')).toContainText('0.00');
+  const toggle = (label: string): Locator => bar.getByRole('button', { name: label });
+  // both card payments (200 + 30) and the $50 transfer out
+  await expect(toggle('Payments')).toHaveCount(0);
+  await expect(toggle('Transfers')).toContainText('$280.00');
+  // the $40 payback is ordinary money in, so nothing is kept out
+  await expect(bar.getByText('Not in totals: Reimbursements')).toHaveCount(0);
+
+  // left out by default: the $40 payback is money in when it arrives, and the
+  // $40 lunch stays in full in Out, in the month it was incurred
+  await expect(toggle('Transfers')).toHaveAttribute('aria-pressed', 'false');
+  await expect(stat('In')).toContainText('140.00');
+  await expect(stat('Out')).toContainText('40.00');
   await expect(stat('Net')).toContainText('100.00');
-  const excluded = (label: string): Locator =>
-    bar.locator('span').filter({ hasText: label }).locator('span.font-money');
-  // payment AND transfer (30) counts toward payments only
-  await expect(excluded('Payments')).toHaveText('$230.00');
-  await expect(excluded('Transfers')).toHaveText('$50.00');
-  await expect(excluded('Reimbursements')).toHaveText('$40.00');
+
+  // counting them adds $230 of transfer income and the $50 transfer out
+  await toggle('Transfers').click();
+  await expect(toggle('Transfers')).toHaveAttribute('aria-pressed', 'true');
+  await expect(stat('In')).toContainText('370.00');
+  await expect(stat('Out')).toContainText('90.00');
+  await expect(stat('Net')).toContainText('280.00');
+});
+
+test('8c. rows carry Reimbursement, Transfer and Reimbursable badges', async () => {
+  await visit([ids.chips]);
+  const badges = (payee: string): Locator =>
+    row(`${payee} ${stamp}`).getByTestId('transaction-badge');
+  await expect(badges('Chips Payback')).toHaveText(['Reimbursement']);
+  await expect(badges('Chips Payment')).toHaveText(['Transfer']);
+  await expect(badges('Chips Payment 2')).toHaveText(['Transfer']);
+  await expect(badges('Chips Transfer')).toHaveText(['Transfer']);
+  await expect(badges('Chips Work Lunch')).toHaveText(['Reimbursed']);
+  await expect(badges('Chips Salary')).toHaveCount(0);
 });
 
 test('8b. the pending reimbursements filter narrows server-side', async () => {
@@ -507,7 +530,7 @@ test('8b. the pending reimbursements filter narrows server-side', async () => {
   await expect(lunch).toBeVisible();
   // fully linked, so not pending
   await page.goto(`/transactions?accountIds=${ids.chips}&pendingReimbursementsOnly=true`);
-  await expect(page.getByTestId('transactions-list-desktop')).toBeVisible();
+  await expect(page.getByRole('main').getByTestId('transactions-list-desktop')).toBeVisible();
   await expect(rows()).toHaveCount(0);
   await expect(summary()).toContainText('0 transactions');
 });
@@ -515,8 +538,8 @@ test('8b. the pending reimbursements filter narrows server-side', async () => {
 test('14. a transaction added from the page appears without a manual reload', async () => {
   await visit([ids.chips]);
   const payee = `Chips Added Live ${stamp}`;
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
   await drawer.locator('#accountId').selectOption({ label: names.chips });
   await drawer.getByLabel('Payee').fill(payee);
@@ -594,7 +617,7 @@ test('10 (AC 10). opening and closing the add overlay keeps the loaded pages', a
   await response;
   await expect(rows()).toHaveCount(100);
 
-  await page.getByRole('link', { name: 'Log a transaction' }).click();
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
   const overlay = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(overlay).toBeVisible();
   await page.keyboard.press('Escape');

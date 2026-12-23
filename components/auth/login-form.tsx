@@ -4,7 +4,7 @@ import { useActionState, useState } from 'react';
 import { LogIn } from 'lucide-react';
 import { signInAction } from '@/lib/auth/actions';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/field';
+import { FormError, Input, Label } from '@/components/ui/field';
 
 export const LoginForm = ({ next }: { next?: string }): React.ReactElement => {
   const [error, formAction, pending] = useActionState(signInAction, undefined);
@@ -22,7 +22,7 @@ export const LoginForm = ({ next }: { next?: string }): React.ReactElement => {
           required
           autoFocus
           autoComplete="email"
-          className="bg-paper-raised rounded-[10px]"
+          className="bg-paper-raised rounded-control"
           placeholder="you@example.com"
         />
       </div>
@@ -35,7 +35,7 @@ export const LoginForm = ({ next }: { next?: string }): React.ReactElement => {
             type={showPassword ? 'text' : 'password'}
             required
             autoComplete="current-password"
-            className="bg-paper-raised rounded-[10px] pr-14"
+            className="bg-paper-raised rounded-control pr-14"
           />
           <button
             type="button"
@@ -46,18 +46,9 @@ export const LoginForm = ({ next }: { next?: string }): React.ReactElement => {
           </button>
         </div>
       </div>
-      {error && (
-        <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-          {error}
-        </p>
-      )}
-      <Button
-        type="submit"
-        icon={LogIn}
-        loading={pending}
-        className="mt-2 w-full py-3.5 text-[15px]"
-      >
-        Continue
+      {error && <FormError>{error}</FormError>}
+      <Button type="submit" icon={LogIn} loading={pending} className="mt-2 w-full py-3.5 text-base">
+        Sign in
       </Button>
     </form>
   );

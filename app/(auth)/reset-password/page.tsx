@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { AuthAside } from '@/components/auth/auth-aside';
 import { ResetPasswordForm } from '@/components/auth/reset-password-form';
 import { getPasswordResetTokenStatus } from '@/lib/services/passwordReset';
+import { FormError } from '@/components/ui/field';
 
 // The token is in this page's URL; don't hand it to any other origin.
 export const metadata: Metadata = { referrer: 'no-referrer' };
@@ -22,30 +23,26 @@ const ResetPasswordPage = async ({
 
   return (
     <>
-      <AuthAside />
+      <AuthAside compact />
       <div className="flex flex-col px-6 py-8 lg:items-center lg:justify-center lg:p-14">
         <div className="w-full lg:max-w-[360px] lg:animate-[fade-up_0.3s_ease-out]">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em]">
-            Choose a new password
-          </h2>
-          <p className="text-ink-muted mt-2 mb-6.5 text-[13.5px]">
+          <h2 className="font-display text-2xl">Choose a new password</h2>
+          <p className="text-ink-muted mt-2 mb-6.5 text-sm">
             You&rsquo;ll sign in with it from now on.
           </p>
           {status === 'valid' && token ? (
             <ResetPasswordForm token={token} />
           ) : (
             <>
-              <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-                {STATUS_MESSAGES[status === 'expired' ? 'expired' : 'invalid']}
-              </p>
-              <p className="text-ink-muted mt-4 text-[13.5px]">
+              <FormError>{STATUS_MESSAGES[status === 'expired' ? 'expired' : 'invalid']}</FormError>
+              <p className="text-ink-muted mt-4 text-sm">
                 <Link href="/forgot-password" className="text-iris font-medium">
                   Request a new link
                 </Link>
               </p>
             </>
           )}
-          <p className="text-ink-muted mt-6 text-center text-[13.5px]">
+          <p className="text-ink-muted mt-6 text-center text-sm">
             <Link href="/login" className="text-iris font-medium">
               Back to sign in
             </Link>

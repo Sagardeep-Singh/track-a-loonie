@@ -1,6 +1,6 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { CheckCircle2 } from 'lucide-react';
+import { ButtonLink } from '@/components/ui/button';
 import { getServerAuthSession } from '@/lib/auth/session';
 import { getCheckoutResult } from '@/lib/services/billing';
 import { ServiceValidationError } from '@/lib/services/common';
@@ -31,19 +31,16 @@ const UpgradeCompletePage = async ({
   return (
     <div className="flex max-w-[520px] animate-[fade-up_0.3s_ease-out] flex-col items-start">
       <CheckCircle2 size={40} className="text-iris" aria-hidden />
-      <h1 className="font-display text-ink mt-4 text-[32px] font-semibold tracking-[-0.025em]">
+      <h1 className="font-display text-ink mt-4 text-[36px] leading-[45px] tracking-[-0.015em]">
         You&rsquo;re on Plus
       </h1>
       <p className="text-ink-muted mt-3 text-sm">
         Thanks for supporting Track a Loonie. Every account, all of your history and the Plus
         features are unlocked now. A receipt is on its way to your inbox.
       </p>
-      <Link
-        href="/dashboard"
-        className="bg-iris text-paper-raised mt-6 inline-flex items-center justify-center rounded-full px-4 py-2 text-sm font-medium hover:opacity-90"
-      >
+      <ButtonLink href="/dashboard" className="mt-6">
         Go to your dashboard
-      </Link>
+      </ButtonLink>
     </div>
   );
 };

@@ -369,7 +369,7 @@ The Free limits themselves are covered by unit tests (`plan-gates.test.ts`,
 `entitlements.test.ts`). Follow-up: a second Playwright project with billing on and a seeded
 `Subscription` row would let e2e cover the Free prompts too.
 
-Manual: Stripe CLI `stripe listen --forward-to localhost:3000/api/stripe/webhook` with a test
+Manual: Stripe CLI `stripe listen --all-snapshot --forward-to localhost:3000/api/stripe/webhook` with a test
 card through the full subscribe, switch, cancel flow.
 
 ## Checklist

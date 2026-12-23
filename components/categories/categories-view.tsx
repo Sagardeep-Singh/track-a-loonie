@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
+import { FormError, Input, Label } from '@/components/ui/field';
+import { EmptyState } from '@/components/ui/empty-state';
+import { RowAction } from '@/components/ui/row-action';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { deleteJSON, patchJSON, postJSON } from '@/lib/api-client';
 import type { FrontendCategory } from '@/lib/services/categories';
@@ -19,7 +21,7 @@ export const CategoriesView = ({
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<FrontendCategory | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
@@ -68,87 +70,87 @@ export const CategoriesView = ({
     setDeletePending(true);
     await deleteJSON(`/api/categories/${id}`);
     setDeletePending(false);
-    setConfirmDeleteId(null);
+    setConfirmDelete(null);
     router.refresh();
   };
 
   return (
     <div className="mt-6">
-      <form onSubmit={handleAdd} className="mb-4 flex gap-2">
-        <Input
-          className="bg-paper-raised"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="New category name"
-          required
-        />
-        <Button type="submit" icon={Plus} loading={pending}>
-          Add
-        </Button>
+      <form onSubmit={handleAdd} className="mb-4 max-w-xl">
+        <Label htmlFor="new-category">New category</Label>
+        <div className="flex gap-2">
+          <Input
+            id="new-category"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Groceries"
+            required
+          />
+          <Button type="submit" icon={Plus} loading={pending}>
+            Add
+          </Button>
+        </div>
       </form>
-      {error && <p className="text-rose mb-4 text-sm">{error}</p>}
+      {error && <FormError className="mb-4">{error}</FormError>}
 
       {initialCategories.length === 0 ? (
-        <div className="border-line bg-paper-raised flex flex-col items-center gap-1.5 rounded-2xl border border-dashed p-8 text-center">
-          <p className="text-ink-muted text-sm">No categories yet. Add one above to get started.</p>
-        </div>
+        <EmptyState
+          title="No categories yet"
+          description="Name the things you spend on, like Groceries or Rent. Budgets and charts are built from them."
+        />
       ) : (
         <Card className="p-0">
           {initialCategories.map((category) =>
             editingId === category.id ? (
-              <div key={category.id} className="ledger-row px-6 py-2.5">
+              <div key={category.id} className="ledger-row px-4 py-2.5 lg:px-6">
                 <div className="flex items-center justify-between gap-2">
                   <Input
-                    className="bg-paper-raised"
+                    aria-label={`New name for ${category.name}`}
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
                     autoFocus
                     required
                   />
-                  <button
+                  <Button
                     type="button"
+                    loading={editPending}
                     onClick={() => handleEditSave(category.id)}
-                    disabled={editPending}
-                    className="text-sky hover:text-ink inline-flex items-center p-1.5 disabled:opacity-50"
-                    aria-label="Save category name"
                   >
-                    <Check size={16} />
-                  </button>
-                  <button
+                    Save
+                  </Button>
+                  <Button
                     type="button"
-                    onClick={cancelEdit}
+                    variant="secondary"
                     disabled={editPending}
-                    className="text-ink-muted hover:text-ink inline-flex items-center p-1.5 disabled:opacity-50"
-                    aria-label="Cancel edit"
+                    onClick={cancelEdit}
                   >
-                    <X size={16} />
-                  </button>
+                    Cancel
+                  </Button>
                 </div>
-                {editError && <p className="text-rose mt-1.5 text-xs">{editError}</p>}
+                {editError && <FormError className="mt-2">{editError}</FormError>}
               </div>
             ) : (
               <div
                 key={category.id}
-                className="ledger-row flex items-center justify-between px-6 py-3"
+                className="ledger-row flex items-center justify-between px-4 py-1.5 lg:px-6"
               >
                 <span className="text-ink text-sm">{category.name}</span>
-                <span className="flex items-center gap-3">
-                  <button
-                    type="button"
+                <span className="flex items-center gap-1">
+                  <RowAction
+                    icon={Pencil}
+                    aria-label={`Edit ${category.name}`}
                     onClick={() => startEdit(category)}
-                    className="text-ink-muted hover:text-iris inline-flex items-center gap-1 text-xs"
                   >
-                    <Pencil size={14} />
                     Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteId(category.id)}
-                    className="text-ink-muted hover:text-rose inline-flex items-center gap-1 text-xs"
+                  </RowAction>
+                  <RowAction
+                    icon={Trash2}
+                    danger
+                    aria-label={`Delete ${category.name}`}
+                    onClick={() => setConfirmDelete(category)}
                   >
-                    <Trash2 size={14} />
                     Delete
-                  </button>
+                  </RowAction>
                 </span>
               </div>
             ),
@@ -156,12 +158,12 @@ export const CategoriesView = ({
         </Card>
       )}
       <ConfirmDialog
-        open={confirmDeleteId !== null}
-        title="Delete category"
+        open={confirmDelete !== null}
+        title={confirmDelete ? `Delete ${confirmDelete.name}` : 'Delete category'}
         description="Delete this category? Transactions using it become uncategorized."
         pending={deletePending}
-        onConfirm={() => confirmDeleteId && handleDelete(confirmDeleteId)}
-        onCancel={() => setConfirmDeleteId(null)}
+        onConfirm={() => confirmDelete && handleDelete(confirmDelete.id)}
+        onCancel={() => setConfirmDelete(null)}
       />
     </div>
   );

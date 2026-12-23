@@ -42,7 +42,7 @@ test('savings goal: create, contribute, spend from it, delete', async ({ page })
   ).json();
 
   await page.goto('/budgets');
-  await expect(page.getByText('No savings goals yet.')).toBeVisible();
+  await expect(page.getByText('No savings goals yet')).toBeVisible();
 
   // $1,200 over 12 months (this month plus 11) is $100 a month
   await expect(page.getByTestId('savings-goals-shortcut')).toContainText('Set a savings goal');
@@ -66,7 +66,7 @@ test('savings goal: create, contribute, spend from it, delete', async ({ page })
 
   const card = page.getByTestId('goal-Trip to Japan');
   await expect(card).toContainText('$100.00 to save');
-  await expect(card).toContainText('$0.00 of $1200.00');
+  await expect(card).toContainText('$0.00 of $1,200.00');
   await expect(card).toContainText('$0.00 put aside, 12 months left');
   await expect(page.getByText('All 1 goal')).toBeVisible();
 
@@ -87,17 +87,17 @@ test('savings goal: create, contribute, spend from it, delete', async ({ page })
   expect(contribution.ok()).toBe(true);
 
   await page.reload();
-  await expect(card).toContainText('$150.00 of $1200.00');
+  await expect(card).toContainText('$150.00 of $1,200.00');
   await expect(card).toContainText('$150.00 put aside');
   await expect(page.getByTestId('savings-goals-shortcut')).toContainText(
-    '1 savings goal · save $100.00 this month, $150.00 so far',
+    '1 savings goal, save $100.00 this month, $150.00 so far',
   );
 
   // editing happens in place on the card
   await card.getByRole('button', { name: 'Edit Trip to Japan goal' }).click();
   await card.getByLabel('Target amount').fill('2400');
   await card.getByRole('button', { name: 'Save goal' }).click();
-  await expect(card).toContainText('$150.00 of $2400.00');
+  await expect(card).toContainText('$150.00 of $2,400.00');
 
   // spending from the goal is covered by what was saved, not counted as spending
   const deposit = await page.request.post('/api/transactions', {
@@ -112,7 +112,7 @@ test('savings goal: create, contribute, spend from it, delete', async ({ page })
   });
   expect(deposit.ok()).toBe(true);
   await page.reload();
-  await expect(card).toContainText('spent $120.00');
+  await expect(card).toContainText('$120.00 spent');
 
   await page.goto('/dashboard');
   // the contribution counts as saved; the covered deposit isn't spending
@@ -124,7 +124,7 @@ test('savings goal: create, contribute, spend from it, delete', async ({ page })
   await page.goto('/budgets');
   await card.getByRole('button', { name: 'Remove Trip to Japan goal' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
-  await expect(page.getByText('No savings goals yet.')).toBeVisible();
+  await expect(page.getByText('No savings goals yet')).toBeVisible();
   const categories = await (await page.request.get('/api/categories')).json();
   expect(categories.some((c: { name: string }) => c.name === 'Trip to Japan')).toBe(true);
 });
@@ -204,5 +204,5 @@ test('savings goal in zero-based mode: the monthly need is the target', async ({
 
   // the zero-based Overview shows categories as rings, the goal among them
   await page.goto('/dashboard');
-  await expect(page.getByTestId('zbb-ring-Emergency fund')).toBeVisible();
+  await expect(page.getByTestId('zbb-health-Emergency fund')).toBeVisible();
 });

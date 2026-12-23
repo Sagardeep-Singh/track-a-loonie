@@ -9,11 +9,11 @@ const login = async (page: Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
-const cta = (page: Page) => page.getByRole('link', { name: /Log a spend/ });
+const cta = (page: Page) => page.getByRole('link', { name: /Log a transaction/ });
 const shell = (page: Page) => page.getByTestId('log-a-spend-mobile');
 
 /** Types an amount by tapping keypad keys, the only amount input this screen has. */
@@ -91,7 +91,10 @@ test('the Spending / Income pills write the same type filter the dialog shows', 
   await dialog.getByRole('button', { name: 'Income', exact: true }).click();
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(page).toHaveURL(/type=INCOME/);
-  await expect(pills.getByRole('button', { name: 'Income', exact: true })).toHaveClass(/bg-ink/);
+  await expect(pills.getByRole('button', { name: 'Income', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
   await pills.getByRole('button', { name: 'All', exact: true }).click();
   await expect(page).not.toHaveURL(/type=/);

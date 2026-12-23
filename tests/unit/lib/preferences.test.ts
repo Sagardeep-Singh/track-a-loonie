@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAppearance, isPalette } from '@/lib/preferences';
-
-describe('isPalette', () => {
-  it('accepts known palette values', () => {
-    expect(isPalette('clay')).toBe(true);
-    expect(isPalette('cobalt')).toBe(true);
-    expect(isPalette('iris')).toBe(true);
-  });
-
-  it('rejects unknown or missing values', () => {
-    expect(isPalette('teal')).toBe(false);
-    expect(isPalette(null)).toBe(false);
-  });
-});
+import { isAppearance } from '@/lib/preferences';
 
 describe('isAppearance', () => {
   it('accepts known appearance values', () => {

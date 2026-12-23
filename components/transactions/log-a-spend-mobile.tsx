@@ -3,12 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Select } from '@/components/ui/field';
+import { FormError, Input, Label, Select } from '@/components/ui/field';
+import { MoreOptions } from '@/components/transactions/more-options';
+import { InfoPopover } from '@/components/ui/info-popover';
+import { Switch } from '@/components/ui/switch';
 import { NumericKeypad } from '@/components/ui/numeric-keypad';
 import { isValidKeypadAmount } from '@/lib/ui/numeric-keypad';
 import { isDesktopViewport } from '@/lib/ui/viewport';
 import { useTransactionForm } from '@/lib/transactions/use-transaction-form';
-import { cn } from '@/lib/cn';
+import { choiceClass } from '@/lib/ui/choice';
 import { todayDateKey } from '@/lib/date';
 import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendCategory } from '@/lib/services/categories';
@@ -17,7 +20,7 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * The mobile "Log a spend" screen: a full-screen shell with a keypad-driven
+ * The mobile "Log a transaction" screen: a full-screen shell with a keypad-driven
  * amount, not a narrower `Drawer`. Built on plain `role="dialog"` rather
  * than `Modal`/`Drawer` (neither positions like this), so the focus
  * trap / Escape / scroll-lock behaviour every other overlay in the app has
@@ -52,11 +55,8 @@ export const LogASpendMobile = ({
     setType,
     accountId,
     setAccountId,
-    isPayment,
-    setIsPayment,
     isTransfer,
     setIsTransfer,
-    canBePayment,
     pending,
     error,
     suggestFor,
@@ -135,17 +135,17 @@ export const LogASpendMobile = ({
       data-testid="log-a-spend-mobile"
       className="bg-paper fixed inset-0 z-40 flex flex-col"
     >
-      <div className="border-line flex shrink-0 items-center justify-between border-b px-5 py-3.5">
+      <div className="border-line flex shrink-0 items-center justify-between border-b px-3 py-2">
         <button
           type="button"
           onClick={onDone}
           aria-label="Close"
-          className="text-ink-muted focus-visible:ring-iris flex size-9 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+          className="text-ink-muted focus-visible:ring-iris flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
         >
           <X size={20} />
         </button>
-        <span className="text-ink text-[15px] font-semibold">Log a transaction</span>
-        <span className="size-9" aria-hidden="true" />
+        <h2 className="font-display text-ink text-section">Log a transaction</h2>
+        <span className="size-11" aria-hidden="true" />
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 pt-5 pb-6">
@@ -164,22 +164,16 @@ export const LogASpendMobile = ({
           <button
             type="button"
             onClick={() => setType('EXPENSE')}
-            className={cn(
-              'rounded-full px-4 py-2 text-[13px] font-semibold',
-              type === 'EXPENSE'
-                ? 'bg-iris text-paper-raised'
-                : 'border-line text-ink-muted border',
-            )}
+            aria-pressed={type === 'EXPENSE'}
+            className={choiceClass(type === 'EXPENSE')}
           >
-            Spend
+            Spending
           </button>
           <button
             type="button"
             onClick={() => setType('INCOME')}
-            className={cn(
-              'rounded-full px-4 py-2 text-[13px] font-semibold',
-              type === 'INCOME' ? 'bg-iris text-paper-raised' : 'border-line text-ink-muted border',
-            )}
+            aria-pressed={type === 'INCOME'}
+            className={choiceClass(type === 'INCOME')}
           >
             Income
           </button>
@@ -198,6 +192,32 @@ export const LogASpendMobile = ({
                 suggestFor(e.target.value, '');
               }}
             />
+          </div>
+          <div>
+            <span id="mobile-category-label" className="text-ink mb-1.5 block text-sm font-medium">
+              Category{suggested && <span className="text-iris ml-1">(suggested)</span>}
+            </span>
+            {/* Same chip markup as the mobile Categorize card — one tap selects. */}
+            <div
+              role="group"
+              aria-labelledby="mobile-category-label"
+              className="flex flex-wrap gap-2"
+            >
+              {categories.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setCategoryId(c.id === categoryId ? '' : c.id);
+                    setSuggested(false);
+                  }}
+                  aria-pressed={c.id === categoryId}
+                  className={choiceClass(c.id === categoryId)}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
           </div>
           <div>
             <Label htmlFor="mobile-date">Date</Label>
@@ -225,7 +245,7 @@ export const LogASpendMobile = ({
             </Select>
           </div>
           <div>
-            <Label htmlFor="mobile-note">Memo</Label>
+            <Label htmlFor="mobile-note">Note</Label>
             <Input
               id="mobile-note"
               value={note}
@@ -235,57 +255,18 @@ export const LogASpendMobile = ({
               }}
             />
           </div>
-          {canBePayment && (
-            <label className="text-ink flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={isPayment}
-                onChange={(e) => setIsPayment(e.target.checked)}
-                className="accent-iris h-4 w-4"
-              />
-              This is a payment toward the card&apos;s balance
-            </label>
-          )}
-          <label className="text-ink flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={isTransfer}
-              onChange={(e) => setIsTransfer(e.target.checked)}
-              className="accent-iris h-4 w-4"
-            />
-            This is a transfer between my own accounts
-          </label>
-          <div>
-            <Label htmlFor="mobile-categoryId">
-              Category{suggested && <span className="text-iris ml-1">(suggested)</span>}
-            </Label>
-            {/* Same chip markup as the mobile Categorize card — one tap selects. */}
-            <div id="mobile-categoryId" className="flex flex-wrap gap-2">
-              {categories.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => {
-                    setCategoryId(c.id === categoryId ? '' : c.id);
-                    setSuggested(false);
-                  }}
-                  className={cn(
-                    'rounded-full border px-3.5 py-2 text-[13px] font-medium',
-                    c.id === categoryId
-                      ? 'border-iris bg-iris text-paper-raised'
-                      : 'border-line text-ink',
-                  )}
-                >
-                  {c.name}
-                </button>
-              ))}
+          <MoreOptions defaultOpen={false}>
+            <div className="flex items-center gap-1.5">
+              <Switch checked={isTransfer} onCheckedChange={setIsTransfer}>
+                Transfer
+              </Switch>
+              <InfoPopover label="About transfers">
+                Money moved between your own accounts, like paying a credit card. It&apos;s excluded
+                from income and spending.
+              </InfoPopover>
             </div>
-          </div>
-          {error && (
-            <p className="bg-rose-soft text-rose rounded-lg px-3 py-2 text-sm" role="alert">
-              {error}
-            </p>
-          )}
+          </MoreOptions>
+          {error && <FormError>{error}</FormError>}
         </div>
       </div>
 
@@ -293,13 +274,7 @@ export const LogASpendMobile = ({
         className="border-line bg-paper-raised flex shrink-0 gap-2 border-t px-5 pt-3"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
       >
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={onDone}
-          icon={X}
-          className="px-4.5 py-3 text-[15px]"
-        >
+        <Button type="button" variant="secondary" onClick={onDone} icon={X}>
           Cancel
         </Button>
         <Button
@@ -308,7 +283,7 @@ export const LogASpendMobile = ({
           icon={Check}
           loading={pending}
           disabled={!valid}
-          className="flex-1 py-3 text-[15px]"
+          className="flex-1"
         >
           Save transaction
         </Button>

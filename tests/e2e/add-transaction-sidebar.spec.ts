@@ -7,7 +7,7 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -16,7 +16,7 @@ test('global "Log a transaction" opens a right-side drawer, not a centered dialo
 }) => {
   await login(page);
 
-  await page.getByRole('link', { name: /Log a transaction/ }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Log a transaction' }).click();
   await expect(page).toHaveURL(/overlay=add/);
 
   const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
@@ -38,7 +38,8 @@ test('global "Log a transaction" opens a right-side drawer, not a centered dialo
 
   await expect(drawer).toBeHidden();
   await expect(page).not.toHaveURL(/overlay=add/);
-  await expect(page.getByText(payee)).toBeVisible();
+  // listed under today, and under "need a category"
+  await expect(page.getByText(payee).first()).toBeVisible();
 });
 
 test('Escape closes the global add-transaction drawer without creating a transaction', async ({
@@ -46,7 +47,7 @@ test('Escape closes the global add-transaction drawer without creating a transac
 }) => {
   await login(page);
 
-  await page.getByRole('link', { name: /Log a transaction/ }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Log a transaction' }).click();
   const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
 
@@ -55,14 +56,14 @@ test('Escape closes the global add-transaction drawer without creating a transac
   await expect(page).not.toHaveURL(/overlay=add/);
 });
 
-test('Transactions screen "Add transaction" button opens the same drawer pattern', async ({
+test('Transactions screen "Log a transaction" button opens the same drawer pattern', async ({
   page,
 }) => {
   await login(page);
   await page.goto('/transactions');
 
-  await page.getByRole('button', { name: 'Add transaction' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+  await page.getByRole('button', { name: 'Log a transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
   await expect(drawer).toBeVisible();
 
   const payee = `E2E Page Add ${Date.now()}`;

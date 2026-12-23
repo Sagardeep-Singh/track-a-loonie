@@ -11,7 +11,7 @@ const login = async (page: Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -34,12 +34,12 @@ test.describe('drawer', () => {
   test('animates out before unmounting, then restores focus to its trigger', async ({ page }) => {
     await login(page);
     await page.goto('/transactions');
-    const trigger = page.getByRole('button', { name: 'Add transaction' });
+    const trigger = page.getByRole('button', { name: 'Log a transaction' });
     await trigger.click();
-    const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+    const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
     await expect(drawer).toBeVisible();
 
-    expect(await closeAndCheckStillMounted(page, 'Add transaction')).toBe(true);
+    expect(await closeAndCheckStillMounted(page, 'Log a transaction')).toBe(true);
     await expect(drawer).toHaveCount(0);
     await expect(trigger).toBeFocused();
   });
@@ -47,8 +47,8 @@ test.describe('drawer', () => {
   test('still closes on Escape', async ({ page }) => {
     await login(page);
     await page.goto('/transactions');
-    await page.getByRole('button', { name: 'Add transaction' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+    await page.getByRole('button', { name: 'Log a transaction' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
     await expect(drawer).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
@@ -60,10 +60,7 @@ test.describe('bottom sheet', () => {
 
   const openSheet = async (page: Page): Promise<ReturnType<Page['getByRole']>> => {
     await login(page);
-    await page
-      .getByRole('button', { name: /\w+ \d{4}$/ })
-      .first()
-      .click();
+    await page.getByRole('button', { name: 'Change month' }).click();
     const sheet = page.getByRole('dialog', { name: 'Pick a period' });
     await expect(sheet).toBeVisible();
     // Let the slide-up settle so the handle's position is final.
@@ -93,7 +90,7 @@ test.describe('bottom sheet', () => {
     await dragHandle(page, 30);
     await page.waitForTimeout(600);
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'This month' })).toBeInViewport();
+    await expect(sheet.getByRole('button', { name: 'Jan', exact: true })).toBeInViewport();
   });
 
   test('backdrop click still closes it', async ({ page }) => {
@@ -110,8 +107,8 @@ test.describe('categorize list', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/transactions');
-    await page.getByRole('button', { name: 'Add transaction' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+    await page.getByRole('button', { name: 'Log a transaction' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
     await drawer.getByLabel('Payee').fill(payee);
     await drawer.locator('#amount').fill('4.20');
     await drawer.getByRole('button', { name: 'Save transaction' }).click();
@@ -120,15 +117,10 @@ test.describe('categorize list', () => {
     await page.goto('/categorize');
     const card = page.getByTestId('payee-group-card').filter({ hasText: payee });
     await expect(card).toBeVisible();
-    await card
-      .getByRole('button')
-      .filter({ hasNotText: /More|Split|Categorize all|Suggest/ })
-      .first()
-      .click();
-    await card.getByRole('button', { name: /Categorize all 1/ }).click();
+    await card.locator('select').selectOption({ index: 1 });
 
     await expect(card).toHaveCount(0);
-    const toast = page.getByText('Categorized 1 transaction');
+    const toast = page.getByText(/^Put 1 transaction in /);
     await expect(toast).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(toast).toHaveCount(0);
@@ -142,20 +134,20 @@ test.describe('reduced motion', () => {
   test('the drawer still opens and fully unmounts on close', async ({ page }) => {
     await login(page);
     await page.goto('/transactions');
-    await page.getByRole('button', { name: 'Add transaction' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Add transaction' });
+    await page.getByRole('button', { name: 'Log a transaction' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
     await expect(drawer).toBeVisible();
     await drawer.getByRole('button', { name: 'Close' }).click();
     await expect(drawer).toHaveCount(0);
   });
 
-  test('the Settings palette pill still switches', async ({ page }) => {
+  test('the Settings appearance choice still switches', async ({ page }) => {
     await login(page);
     await page.goto('/settings');
-    const cobalt = page.getByRole('button', { name: 'Cobalt', exact: true });
-    await cobalt.click();
-    await expect(page.locator('html')).toHaveAttribute('data-pal', 'cobalt');
-    await page.getByRole('button', { name: 'Clay', exact: true }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-pal', 'clay');
+    const dark = page.getByRole('button', { name: 'Dark', exact: true });
+    await dark.click();
+    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'System', exact: true }).click();
+    await expect(dark).toHaveAttribute('aria-pressed', 'false');
   });
 });

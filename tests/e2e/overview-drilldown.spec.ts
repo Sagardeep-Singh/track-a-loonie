@@ -7,7 +7,7 @@ const login = async (page: Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -60,4 +60,44 @@ test('a day panel row opens that transaction’s drawer on Transactions', async 
   await drawer.getByRole('button', { name: /close/i }).first().click();
   await expect(page).not.toHaveURL(/tx=/);
   expect(new URL(page.url()).searchParams.get('from')).toBe('2026-02-10');
+});
+
+test('a suggested category is saved from the Overview with one tap, and can be undone', async ({
+  page,
+}) => {
+  await login(page);
+  const stamp = `E2E Queue ${Date.now()}`;
+  const category = await page.request.post('/api/categories', { data: { name: stamp } });
+  expect(category.ok()).toBe(true);
+  const { id: categoryId } = await category.json();
+  const accounts: Array<{ id: string }> = await (await page.request.get('/api/accounts')).json();
+  // dated ahead of everything other specs leave behind, so it's first in the shared queue
+  const created = await page.request.post('/api/transactions', {
+    data: {
+      accountId: accounts[0].id,
+      type: 'EXPENSE',
+      amount: 12.34,
+      date: '2099-12-31',
+      payee: `${stamp} Shop`,
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const { id: transactionId } = await created.json();
+  // no rule matched while it was being added, so it's waiting in the queue
+  const rule = await page.request.post('/api/rules', {
+    data: { matchText: stamp, categoryId, priority: 0 },
+  });
+  expect(rule.ok()).toBe(true);
+
+  await page.goto('/dashboard');
+  const suggestion = page
+    .getByTestId('category-queue')
+    .getByRole('button', { name: `Put ${stamp} Shop in ${stamp}` });
+  await suggestion.click();
+  await expect(page.getByText(`Put ${stamp} Shop in ${stamp}`)).toBeVisible();
+  await expect(suggestion).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(suggestion).toBeVisible();
+  await page.request.delete(`/api/transactions/${transactionId}`);
 });

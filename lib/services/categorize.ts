@@ -1,7 +1,8 @@
-import { monthRange, toDateKey } from '@/lib/date';
+import { monthRange } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
+import { formatDay } from '@/lib/format';
 import { rangeToDates, type DateRange } from '@/lib/period-selection';
-import { clampRangeToHistory, getHistoryFloor } from '@/lib/services/entitlements';
+import { clampRangeToHistory } from '@/lib/services/entitlements';
 
 export type CategoryRuleMatcher = { categoryId: string; matchText: string; priority: number };
 
@@ -48,6 +49,7 @@ export type CategorizeQueueRow = {
   payee: string;
   meta: string;
   amount: string;
+  type: 'INCOME' | 'EXPENSE';
   suggestedCategoryId: string | null;
   suggestedCategoryName: string | null;
   why: string | null;
@@ -66,14 +68,13 @@ export const getCategorizeQueue = async (
     orderBy: { priority: 'asc' },
   });
   const transactions = await prisma.transaction.findMany({
-    // a transfer leg or a card payment isn't spending or income — it never
+    // a transfer leg isn't spending or income — it never
     // needs a category, so keep it out of the triage queue entirely
     where: {
       userId,
       categoryId: null,
       skippedAt: null,
       isTransfer: false,
-      isPayment: false,
       ...(date.gte || date.lt ? { date } : {}),
     },
     include: { account: { select: { name: true } } },
@@ -88,46 +89,14 @@ export const getCategorizeQueue = async (
     return {
       id: tx.id,
       payee: tx.payee || tx.note || 'Transaction',
-      meta: `${tx.account.name} · ${toDateKey(tx.date)}`,
+      meta: `${tx.account.name}, ${formatDay(tx.date)}`,
       amount: Number(tx.amount).toFixed(2),
+      type: tx.type,
       suggestedCategoryId: rule?.categoryId ?? null,
       suggestedCategoryName: rule?.category.name ?? null,
       why: rule ? `A rule matches "${rule.matchText}" in this transaction.` : null,
     };
   });
-};
-
-export type CategorizeQueueStats = { total: number; matched: number };
-
-export const getCategorizeQueueStats = async (userId: string): Promise<CategorizeQueueStats> => {
-  const floor = await getHistoryFloor(userId);
-  const [rules, uncategorized] = await Promise.all([
-    prisma.categoryRule.findMany({
-      where: { userId },
-      select: { categoryId: true, matchText: true, priority: true },
-    }),
-    prisma.transaction.findMany({
-      // a transfer leg or a card payment isn't spending or income — it never
-      // needs a category, so keep it out of the triage queue entirely
-      where: {
-        userId,
-        categoryId: null,
-        skippedAt: null,
-        isTransfer: false,
-        isPayment: false,
-        ...(floor ? { date: { gte: floor } } : {}),
-      },
-      select: { payee: true, note: true },
-    }),
-  ]);
-
-  const matchers = compileMatchers(rules);
-  const matched = uncategorized.filter((tx) => {
-    const haystack = `${tx.payee ?? ''} ${tx.note ?? ''}`;
-    return matchers.some((m) => m.matcher.test(haystack));
-  }).length;
-
-  return { total: uncategorized.length, matched };
 };
 
 export type UncategorizedMonthSummary = { count: number; amount: string };
@@ -160,12 +129,28 @@ export const getUncategorizedMonthSummary = async (
 
 export type CategorizeProgress = { categorizedCount: number; totalCount: number };
 
-/** "N of M categorized" for the progress bar — M is every transaction ever
- * logged (skipped ones included, since they still count as "handled"). */
+/** "N of M categorized" for the progress bar. M is every transaction that can
+ * take a category (skipped ones included, since they still count as "handled"). */
 export const getCategorizeProgress = async (userId: string): Promise<CategorizeProgress> => {
   const [totalCount, uncategorizedUnskipped] = await Promise.all([
-    prisma.transaction.count({ where: { userId } }),
-    prisma.transaction.count({ where: { userId, categoryId: null, skippedAt: null } }),
+    prisma.transaction.count({ where: { userId, isTransfer: false } }),
+    prisma.transaction.count({
+      where: { userId, categoryId: null, skippedAt: null, isTransfer: false },
+    }),
   ]);
   return { categorizedCount: totalCount - uncategorizedUnskipped, totalCount };
+};
+
+const QUICK_PICK_COUNT = 4;
+
+/** The categories this user puts transactions in most, for the one-tap buttons. */
+export const getFrequentCategoryIds = async (userId: string): Promise<string[]> => {
+  const groups = await prisma.transaction.groupBy({
+    by: ['categoryId'],
+    where: { userId, categoryId: { not: null } },
+    _count: { categoryId: true },
+    orderBy: { _count: { categoryId: 'desc' } },
+    take: QUICK_PICK_COUNT,
+  });
+  return groups.map((g) => g.categoryId).filter((id) => id !== null);
 };

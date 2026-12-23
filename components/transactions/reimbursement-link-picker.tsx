@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/field';
+import { FormError, Input, Label } from '@/components/ui/field';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Money } from '@/components/ui/money';
 import { formatDate } from '@/lib/format';
@@ -103,14 +103,14 @@ export const ReimbursementLinkPicker = ({
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{candidate.payee || 'Transaction'}</div>
             <div className="text-ink-muted text-xs">
-              {formatDate(candidate.date)} · {candidate.accountName}
-              {candidate.categoryName ? ` · ${candidate.categoryName}` : ''}
+              {formatDate(candidate.date)}, {candidate.accountName}
+              {candidate.categoryName ? `, ${candidate.categoryName}` : ''}
             </div>
             <div className="mt-1 flex flex-wrap gap-1">
               {candidate.reasons.map((reason) => (
                 <span
                   key={reason}
-                  className="border-line text-ink-muted rounded-full border px-2 py-0.5 text-[11px]"
+                  className="border-line text-ink-muted rounded-full border px-2 py-0.5 text-xs"
                 >
                   {reason}
                 </span>
@@ -119,7 +119,7 @@ export const ReimbursementLinkPicker = ({
           </div>
           <div className="shrink-0 text-right">
             <Money value={candidate.amount} tone="income" />
-            <div className="text-ink-muted font-mono text-[11px]">
+            <div className="text-ink-muted font-mono text-xs">
               available {candidate.availableAmount}
             </div>
           </div>
@@ -168,9 +168,7 @@ export const ReimbursementLinkPicker = ({
       <div className="mt-3 flex max-h-80 flex-col gap-3 overflow-y-auto">
         {loadError && (
           <>
-            <p className="text-rose text-sm" role="alert">
-              {loadError}
-            </p>
+            <FormError>{loadError}</FormError>
             <Button type="button" variant="ghost" onClick={() => load(search)}>
               Retry
             </Button>
@@ -199,15 +197,13 @@ export const ReimbursementLinkPicker = ({
         )}
         {!loadError && suggested.length > 0 && (
           <div className="flex flex-col gap-2">
-            <span className="text-ink-muted text-[11px] font-semibold tracking-[0.1em] uppercase">
-              Suggested
-            </span>
+            <span className="text-ink-muted text-xs font-semibold tracking-[0.1em]">Suggested</span>
             {suggested.map(renderCandidate)}
           </div>
         )}
         {!loadError && more.length > 0 && (
           <div className="flex flex-col gap-2">
-            <span className="text-ink-muted text-[11px] font-semibold tracking-[0.1em] uppercase">
+            <span className="text-ink-muted text-xs font-semibold tracking-[0.1em]">
               More matches
             </span>
             {more.map(renderCandidate)}

@@ -7,11 +7,11 @@ const { prismaMock, spreadFindMany, goalFindMany } = vi.hoisted(() => ({
     savingsGoal: { findMany: vi.fn() },
     userBudgetSettings: { findUnique: vi.fn() },
     transaction: { findMany: vi.fn() },
-    reimbursementLink: { findMany: vi.fn() },
+    reimbursementLink: { findMany: vi.fn(), groupBy: vi.fn() },
   },
 }));
 
-// the manually-completed-reimbursement lookup in listReimbursedAmountsByExpenseDate
+// the manually-completed-reimbursement lookup in listReimbursedAmounts
 // also calls transaction.findMany; route it away so each test's own
 // transaction.findMany mocks (and their call order) stay about the ledger rows
 vi.mock('@/lib/db/prisma', () => ({
@@ -44,6 +44,7 @@ const { getSpendingTrends } = await import('@/lib/services/trends');
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.reimbursementLink.findMany.mockResolvedValue([]);
+  prismaMock.reimbursementLink.groupBy.mockResolvedValue([]);
   spreadFindMany.mockResolvedValue([]);
   prismaMock.savingsGoal.findMany.mockResolvedValue([]);
   prismaMock.userBudgetSettings.findUnique.mockResolvedValue(null);
@@ -57,7 +58,6 @@ describe('getSpendingTrends', () => {
       type: 'EXPENSE',
       amount: 1200,
       date: new Date(Date.UTC(2026, 1, 10)),
-      isPayment: false,
       reimbursementIncomeLinks: [],
       isTransfer: false,
       payee: 'City',
@@ -92,7 +92,6 @@ describe('getSpendingTrends', () => {
         type: 'EXPENSE',
         amount: 100,
         date: new Date(Date.UTC(2026, 0, 10)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: false,
         category: { id: 'cat-1', name: 'Groceries' },
@@ -102,7 +101,6 @@ describe('getSpendingTrends', () => {
         type: 'EXPENSE',
         amount: 150,
         date: new Date(Date.UTC(2026, 1, 10)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: false,
         category: { id: 'cat-1', name: 'Groceries' },
@@ -111,7 +109,6 @@ describe('getSpendingTrends', () => {
         type: 'INCOME',
         amount: 500,
         date: new Date(Date.UTC(2026, 1, 12)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: false,
         category: null,
@@ -136,7 +133,6 @@ describe('getSpendingTrends', () => {
         type: 'EXPENSE',
         amount: 60,
         date: new Date(Date.UTC(2026, 1, 5)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: false,
         category: { id: 'cat-1', name: 'Dining' },
@@ -145,7 +141,6 @@ describe('getSpendingTrends', () => {
         type: 'EXPENSE',
         amount: 400,
         date: new Date(Date.UTC(2026, 1, 5)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: true,
         category: null,
@@ -154,7 +149,6 @@ describe('getSpendingTrends', () => {
         type: 'INCOME',
         amount: 400,
         date: new Date(Date.UTC(2026, 1, 6)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: true,
         category: null,
@@ -168,7 +162,7 @@ describe('getSpendingTrends', () => {
     expect(feb.income).toBe(0);
   });
 
-  it('folds categories past the 6-slot cap into "Other" with a stable color set', async () => {
+  it('folds categories past the 6-slot cap into "Everything else" with a stable color set', async () => {
     const feb = (day: number) => new Date(Date.UTC(2026, 1, day));
     const categories = Array.from({ length: 8 }, (_, i) => ({ id: `cat-${i}`, name: `Cat ${i}` }));
     prismaMock.transaction.findMany.mockResolvedValue(
@@ -177,7 +171,6 @@ describe('getSpendingTrends', () => {
         // descending amounts so ranking is deterministic
         amount: 100 - i,
         date: feb(1),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: false,
         category,
@@ -187,7 +180,7 @@ describe('getSpendingTrends', () => {
     const result = await getSpendingTrends('user-1', { month: 202602, range: 3 });
 
     expect(result.categories).toHaveLength(7);
-    expect(result.categories[6].categoryName).toBe('Other');
+    expect(result.categories[6].categoryName).toBe('Everything else');
     expect(result.categories.slice(0, 6).map((c) => c.categoryName)).toEqual([
       'Cat 0',
       'Cat 1',
@@ -210,7 +203,6 @@ describe('getSpendingTrends', () => {
         type: 'EXPENSE',
         amount: 50,
         date: new Date(Date.UTC(2025, 8, 10)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: false,
         category: { id: 'cat-dining', name: 'Dining' },
@@ -220,7 +212,6 @@ describe('getSpendingTrends', () => {
         type: 'EXPENSE',
         amount: 170,
         date: new Date(Date.UTC(2026, 1, 10)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: false,
         category: { id: 'cat-dining', name: 'Dining' },
@@ -229,7 +220,6 @@ describe('getSpendingTrends', () => {
         type: 'EXPENSE',
         amount: 40,
         date: new Date(Date.UTC(2025, 8, 15)),
-        isPayment: false,
         reimbursementIncomeLinks: [],
         isTransfer: false,
         category: { id: 'cat-groceries', name: 'Groceries' },
@@ -258,13 +248,15 @@ describe('getSpendingTrends', () => {
   });
 
   it('excludes an income transaction with an active reimbursement link from income totals', async () => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+      reimbursementsInExpenseMonth: true,
+    });
     prismaMock.transaction.findMany.mockResolvedValue([
       {
         id: 'inc-1',
         type: 'INCOME',
         amount: 500,
         date: new Date(Date.UTC(2026, 1, 10)),
-        isPayment: false,
         isTransfer: false,
         reimbursementIncomeLinks: [{ amount: 500 }],
         category: null,
@@ -278,13 +270,15 @@ describe('getSpendingTrends', () => {
   });
 
   it('only excludes the linked part of an income used as a reimbursement', async () => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+      reimbursementsInExpenseMonth: true,
+    });
     prismaMock.transaction.findMany.mockResolvedValue([
       {
         id: 'inc-1',
         type: 'INCOME',
         amount: 500,
         date: new Date(Date.UTC(2026, 1, 10)),
-        isPayment: false,
         isTransfer: false,
         reimbursementIncomeLinks: [{ amount: 120 }],
         category: null,
@@ -298,13 +292,15 @@ describe('getSpendingTrends', () => {
   });
 
   it('nets a reimbursed expense out of the month total and category breakdown', async () => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+      reimbursementsInExpenseMonth: true,
+    });
     prismaMock.transaction.findMany.mockResolvedValue([
       {
         id: 'exp-1',
         type: 'EXPENSE',
         amount: 100,
         date: new Date(Date.UTC(2026, 1, 10)),
-        isPayment: false,
         isTransfer: false,
         reimbursementIncomeLinks: [],
         category: { id: 'cat-1', name: 'Work' },
@@ -314,7 +310,9 @@ describe('getSpendingTrends', () => {
       {
         amount: 30,
         expenseTransactionId: 'exp-1',
-        expense: { categoryId: 'cat-1', date: new Date(Date.UTC(2026, 1, 10)) },
+        createdAt: new Date(Date.UTC(2026, 1, 12)),
+        income: { date: new Date(Date.UTC(2026, 1, 12)) },
+        expense: { categoryId: 'cat-1', date: new Date(Date.UTC(2026, 1, 10)), amount: 100 },
       },
     ]);
 
@@ -325,7 +323,39 @@ describe('getSpendingTrends', () => {
     expect(result.headline.currentTotal).toBe('70.00');
   });
 
+  it('by default keeps a reimbursed expense in full in its month and counts the payback as income', async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([
+      {
+        id: 'exp-jan',
+        type: 'EXPENSE',
+        amount: 100,
+        date: new Date(Date.UTC(2026, 0, 10)),
+        isTransfer: false,
+        reimbursementIncomeLinks: [],
+        category: { id: 'cat-1', name: 'Work' },
+      },
+      {
+        id: 'inc-feb',
+        type: 'INCOME',
+        amount: 60,
+        date: new Date(Date.UTC(2026, 1, 20)),
+        isTransfer: false,
+        reimbursementIncomeLinks: [{ amount: 60 }],
+        category: null,
+      },
+    ]);
+
+    const result = await getSpendingTrends('user-1', { month: 202602, range: 3 });
+
+    expect(result.months.find((m) => m.month === 202601)!.expense).toBe(100);
+    expect(result.months.find((m) => m.month === 202602)!.income).toBe(60);
+    expect(prismaMock.reimbursementLink.findMany).not.toHaveBeenCalled();
+  });
+
   it('ranks movers using net (post-reimbursement) amounts, not gross', async () => {
+    prismaMock.userBudgetSettings.findUnique.mockResolvedValue({
+      reimbursementsInExpenseMonth: true,
+    });
     prismaMock.transaction.findMany.mockResolvedValue([
       // prior: Dining 50, no reimbursement
       {
@@ -333,7 +363,6 @@ describe('getSpendingTrends', () => {
         type: 'EXPENSE',
         amount: 50,
         date: new Date(Date.UTC(2025, 8, 10)),
-        isPayment: false,
         isTransfer: false,
         reimbursementIncomeLinks: [],
         category: { id: 'cat-dining', name: 'Dining' },
@@ -346,7 +375,6 @@ describe('getSpendingTrends', () => {
         type: 'EXPENSE',
         amount: 170,
         date: new Date(Date.UTC(2026, 1, 10)),
-        isPayment: false,
         isTransfer: false,
         reimbursementIncomeLinks: [],
         category: { id: 'cat-dining', name: 'Dining' },
@@ -356,7 +384,9 @@ describe('getSpendingTrends', () => {
       {
         amount: 130,
         expenseTransactionId: 'exp-current',
-        expense: { categoryId: 'cat-dining', date: new Date(Date.UTC(2026, 1, 10)) },
+        createdAt: new Date(Date.UTC(2026, 1, 12)),
+        income: { date: new Date(Date.UTC(2026, 1, 12)) },
+        expense: { categoryId: 'cat-dining', date: new Date(Date.UTC(2026, 1, 10)), amount: 170 },
       },
     ]);
 
@@ -397,7 +427,7 @@ describe('getSpendingTrends', () => {
             },
           ],
     );
-    const base = { isPayment: false, reimbursementIncomeLinks: [], spreadMonths: null };
+    const base = { reimbursementIncomeLinks: [], spreadMonths: null };
     prismaMock.transaction.findMany.mockResolvedValue([
       {
         ...base,
