@@ -76,7 +76,7 @@ export const SettingsView = ({
 
       <div className="border-line bg-paper-raised rounded-2xl border p-5">
         <h2 className="font-display text-base font-semibold">Preferences</h2>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 py-3.5">
+        <div className="flex flex-col items-start gap-2.5 py-3.5 sm:flex-row sm:items-center sm:gap-5">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium">Appearance</div>
             <div className="text-ink-muted mt-0.5 text-xs">Light, dark, or match your device</div>

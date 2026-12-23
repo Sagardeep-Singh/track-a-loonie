@@ -10,7 +10,7 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -22,7 +22,7 @@ test('the bottom nav stays clickable on Transactions while the CTA is present', 
 
   const bottomNav = page.locator('nav[aria-label="Primary"]').nth(1);
   await expect(bottomNav).toBeVisible();
-  await expect(page.getByRole('link', { name: /Log a spend/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Add transaction/ })).toBeVisible();
 
   const budgets = bottomNav.getByRole('link', { name: 'Budgets' });
   await expect(budgets).toBeInViewport();

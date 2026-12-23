@@ -290,7 +290,11 @@ export const ZeroBasedView = ({
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <Coin level={1 - spentFraction(c)} over={overspent} size={36} />
+                    <Coin
+                      level={Number(c.available) > 0 ? 1 - spentFraction(c) : 0}
+                      over={overspent}
+                      size={36}
+                    />
                     <div className="min-w-0">
                       <div className="font-display truncate text-base font-semibold">
                         {c.categoryName}

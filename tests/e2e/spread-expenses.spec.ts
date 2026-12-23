@@ -39,6 +39,7 @@ const openAddDrawer = async (page: Page): Promise<import('@playwright/test').Loc
   await page.getByRole('button', { name: 'Add transaction' }).click();
   const drawer = page.getByRole('dialog', { name: 'Add transaction' });
   await expect(drawer).toBeVisible();
+  await drawer.getByText('More options').click();
   return drawer;
 };
 
@@ -71,13 +72,13 @@ test('spreads an annual payment across its months in budgets and the overview', 
   // the ledger keeps the real payment, with a chip
   await page.goto('/transactions?from=2026-06-01&to=2026-06-30');
   await expect(page.getByText('City property tax').first()).toBeVisible();
-  await expect(page.getByTestId('spread-chip').first()).toContainText('Spread · 12 mo');
+  await expect(page.getByTestId('spread-chip').first()).toContainText('Spread over 12 months');
 
   // March never saw the payment, yet carries its share; June carries only its share
   await page.goto('/budgets?month=202603');
-  await expect(budgetCard(page)).toContainText('$300.00 of $400.00');
+  await expect(budgetCard(page)).toContainText('$300.00 spent of $400.00');
   await page.goto('/budgets?month=202606');
-  await expect(budgetCard(page)).toContainText('$300.00 of $400.00');
+  await expect(budgetCard(page)).toContainText('$300.00 spent of $400.00');
 
   // the overview explains the share and links back to the June payment
   await page.goto('/dashboard?month=202603');
@@ -99,7 +100,7 @@ test('turning a spread off puts the full amount back in its payment month', asyn
   await expect(drawer).toBeHidden();
 
   await page.goto('/budgets?month=202606');
-  await expect(budgetCard(page)).toContainText('$100.00 of $400.00');
+  await expect(budgetCard(page)).toContainText('$100.00 spent of $400.00');
 
   await page.goto('/transactions?from=2026-06-01&to=2026-06-30');
   await page.getByText('Spread then unspread').first().click();
@@ -110,9 +111,9 @@ test('turning a spread off puts the full amount back in its payment month', asyn
   await expect(edit).toBeHidden();
 
   await page.goto('/budgets?month=202606');
-  await expect(page.getByText(/Over by \$800\.00/).first()).toBeVisible();
+  await expect(page.getByText('$800.00 over').first()).toBeVisible();
   await page.goto('/budgets?month=202607');
-  await expect(budgetCard(page)).toContainText('$0.00 of $400.00');
+  await expect(budgetCard(page)).toContainText('$0.00 spent of $400.00');
 });
 
 test('reimbursable and spread cannot both be on', async ({ page }) => {

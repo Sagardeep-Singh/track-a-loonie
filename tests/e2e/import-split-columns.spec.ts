@@ -7,7 +7,7 @@ const login = async (page: Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -46,6 +46,6 @@ test('a CSV with separate credit and debit columns imports credits as income and
   await page.goto('/transactions?from=2026-03-01&to=2026-03-31');
   const grocer = page.locator('.ledger-row').filter({ hasText: `E2E Split Grocer ${stamp}` });
   const payroll = page.locator('.ledger-row').filter({ hasText: `E2E Split Payroll ${stamp}` });
-  await expect(grocer).toContainText('−1025.40');
-  await expect(payroll).toContainText('+2000.00');
+  await expect(grocer).toContainText('-$1,025.40');
+  await expect(payroll).toContainText('+$2,000.00');
 });

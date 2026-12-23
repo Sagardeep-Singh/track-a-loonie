@@ -297,7 +297,7 @@ export const AiCategorizationSection = ({
       </p>
 
       {/* Provider selector — pill group, same idiom as Preferences' palette row */}
-      <div className="ledger-row flex items-center gap-5 py-3.5">
+      <div className="ledger-row flex flex-col items-start gap-2.5 py-3.5 sm:flex-row sm:items-center sm:gap-5">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">Provider</div>
           <div className="text-ink-muted mt-0.5 text-xs">

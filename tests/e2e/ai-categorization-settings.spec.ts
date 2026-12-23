@@ -156,11 +156,11 @@ test('a provider outage on save persists the key unverified, with an information
   await disclosureDialog(page).getByRole('button', { name: 'Looks good, continue' }).click();
 
   // role="status", not role="alert" — a provider outage is not the user's error.
-  await expect(page.getByRole('status').filter({ hasText: 'not yet verified' })).toBeVisible();
-  await expect(page.getByRole('alert').filter({ hasText: 'not yet verified' })).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'not verified yet' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'not verified yet' })).toHaveCount(0);
 
   await page.reload();
-  await expect(page.getByText(/key saved — not yet verified/)).toBeVisible();
+  await expect(page.getByText(/key saved but not verified yet/)).toBeVisible();
 });
 
 test('removing the key takes the Suggest affordance away app-wide', async ({ page }) => {

@@ -96,7 +96,7 @@ export const AccountsView = ({
           <div className="min-w-0">
             <Link
               href={`/accounts/${account.id}`}
-              className="font-display text-base font-semibold hover:underline"
+              className="font-display -my-3 inline-block py-3 text-base font-semibold hover:underline"
             >
               {account.name}
             </Link>

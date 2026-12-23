@@ -14,6 +14,6 @@ export const TAB_TRACK = 'bg-paper-sunk flex gap-1 rounded-xl p-1';
 
 export const tabClass = (active: boolean): string =>
   cn(
-    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] px-3.5 text-sm font-semibold transition-colors lg:min-h-8',
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] px-3.5 text-sm font-semibold whitespace-nowrap transition-colors lg:min-h-8',
     active ? 'bg-paper-raised text-ink shadow-sm' : 'text-ink-muted hover:text-ink',
   );

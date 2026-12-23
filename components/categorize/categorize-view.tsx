@@ -391,7 +391,7 @@ export const CategorizeView = ({
                       </button>
                     ))
                   )}
-                  <div className="w-full sm:w-52">
+                  <div className="min-w-40 flex-1 sm:w-52 sm:flex-none">
                     <Select
                       aria-label={`Category for ${group.payee}`}
                       disabled={pending}

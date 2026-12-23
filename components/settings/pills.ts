@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
  * options inside `PillGroup`, each with a `PillHighlight` and its label in a
  * `relative` span so it paints above the highlight.
  */
-export const pillGroup = 'flex flex-wrap justify-end gap-1.5';
+export const pillGroup = 'flex flex-wrap gap-1.5 sm:justify-end';
 
 export const pillOption = (active: boolean, disabled = false): string =>
   cn(

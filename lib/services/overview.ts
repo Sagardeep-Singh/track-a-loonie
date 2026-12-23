@@ -329,7 +329,7 @@ export const getOverviewData = async (
 
     cycleCard = {
       accountName: cardAccount.name,
-      cycleLabel: `${DATE_FORMATTER.format(period.start)} – ${DATE_FORMATTER.format(
+      cycleLabel: `${DATE_FORMATTER.format(period.start)} to ${DATE_FORMATTER.format(
         new Date(period.end.getTime() - 86_400_000),
       )}`,
       cycleSpend: cycleSpend.toFixed(2),

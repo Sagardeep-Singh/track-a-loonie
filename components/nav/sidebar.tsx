@@ -34,7 +34,9 @@ export const Sidebar = ({
 
       <div className="border-lake-line mt-auto shrink-0 border-t pt-6">
         <div className="px-1">
-          <div className="text-ink-muted text-xs font-semibold">Accounts</div>
+          {accounts.length > 0 && (
+            <div className="text-lake-muted text-xs font-semibold">Accounts</div>
+          )}
           {accounts.slice(0, 3).map((account, i) => (
             <div
               key={account.id}

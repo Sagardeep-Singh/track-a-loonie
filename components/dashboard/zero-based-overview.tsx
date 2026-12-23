@@ -91,9 +91,9 @@ export const ZbbHeroCard = ({
           className="mx-auto sm:mx-0"
         />
         <div className="min-w-0 flex-1">
-          <p className="font-display text-3xl font-bold tracking-[-0.02em] text-balance lg:text-[40px] lg:leading-[1.1]">
+          <h2 className="font-display text-3xl font-bold tracking-[-0.02em] text-balance lg:text-[40px] lg:leading-[1.1]">
             {headline}
-          </p>
+          </h2>
           <p className="text-lake-muted mt-2 text-base">
             {detail}
             {overspent > 0 && ` ${formatMoney(overspent)} is overspent.`}
@@ -234,7 +234,10 @@ export const ZbbHealthCard = ({
     <div className={card} data-testid="zbb-health">
       <div className="mb-3.5 flex items-baseline justify-between gap-2.5">
         <h2 className="font-display text-base font-semibold">Categories</h2>
-        <Link href={`/budgets?month=${data.month}`} className="text-iris text-xs font-medium">
+        <Link
+          href={`/budgets?month=${data.month}`}
+          className="text-iris -my-3 py-3 text-sm font-semibold"
+        >
           {data.health.length > HEALTH_ROWS ? `See all ${data.health.length}` : 'Open budget'}
         </Link>
       </div>

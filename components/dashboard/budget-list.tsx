@@ -23,7 +23,10 @@ export const BudgetList = ({
     <section className="border-line bg-paper-raised rounded-2xl border p-5.5">
       <div className="mb-2 flex items-baseline justify-between gap-2.5">
         <h2 className="font-display text-base font-semibold">Budgets</h2>
-        <Link href={`/budgets?month=${month}`} className="text-iris text-sm font-semibold">
+        <Link
+          href={`/budgets?month=${month}`}
+          className="text-iris -my-3 py-3 text-sm font-semibold"
+        >
           {budgets.length > shown.length ? `See all ${budgets.length}` : 'See budgets'}
         </Link>
       </div>

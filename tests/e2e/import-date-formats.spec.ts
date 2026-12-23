@@ -7,7 +7,7 @@ const login = async (page: Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -38,7 +38,7 @@ test('a day-first CSV is detected, and re-importing it in ISO format flags every
   );
   await expect(page.locator('#dateFormat')).toHaveValue('DMY');
   await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByText('2 rows parsed · 0 possible duplicates')).toBeVisible();
+  await expect(page.getByText('2 rows read, 0 possible duplicates')).toBeVisible();
   await page.getByRole('button', { name: /^Import 2 rows$/ }).click();
   await expect(page.getByText(/Imported 2 transaction/)).toBeVisible();
 
@@ -50,7 +50,7 @@ test('a day-first CSV is detected, and re-importing it in ISO format flags every
   );
   await expect(page.locator('#dateFormat')).toHaveValue('YMD');
   await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByText('2 rows parsed · 2 possible duplicates')).toBeVisible();
+  await expect(page.getByText('2 rows read, 2 possible duplicates')).toBeVisible();
 });
 
 test('dates that read both ways need a format pick before preview', async ({ page }) => {
@@ -70,8 +70,8 @@ test('dates that read both ways need a format pick before preview', async ({ pag
   await page.locator('#dateFormat').selectOption('DMY');
   await page.getByRole('button', { name: 'Preview' }).click();
   await expect(page.getByRole('button', { name: /^Import 1 rows$/ })).toBeVisible();
-  // 3 April, not March 4 (dates render as M/D/YYYY)
-  await expect(page.locator('.ledger-row').filter({ hasText: '4/3/2025' })).toBeVisible();
+  // 3 April, not March 4
+  await expect(page.locator('.ledger-row').filter({ hasText: 'Apr 3, 2025' })).toBeVisible();
 });
 
 test('rows with an unreadable date are skipped and called out', async ({ page }) => {

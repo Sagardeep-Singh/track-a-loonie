@@ -7,19 +7,23 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
-test('global "Log a transaction" opens a right-side drawer, not a centered dialog, and creates a transaction', async ({
+test('global "Add transaction" opens a right-side drawer, not a centered dialog, and creates a transaction', async ({
   page,
 }) => {
   await login(page);
 
-  await page.getByRole('link', { name: /Log a transaction/ }).click();
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .first()
+    .getByRole('link', { name: 'Add transaction' })
+    .click();
   await expect(page).toHaveURL(/overlay=add/);
 
-  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
+  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
   await expect(drawer).toBeVisible();
 
   const box = await drawer.boundingBox();
@@ -46,8 +50,12 @@ test('Escape closes the global add-transaction drawer without creating a transac
 }) => {
   await login(page);
 
-  await page.getByRole('link', { name: /Log a transaction/ }).click();
-  const drawer = page.getByRole('dialog', { name: 'Log a transaction' });
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .first()
+    .getByRole('link', { name: 'Add transaction' })
+    .click();
+  const drawer = page.getByRole('dialog', { name: 'Add transaction' });
   await expect(drawer).toBeVisible();
 
   await page.keyboard.press('Escape');

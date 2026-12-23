@@ -29,6 +29,7 @@ const openAddDrawer = async (page: Page): Promise<Locator> => {
   await page.getByRole('button', { name: 'Add transaction' }).click();
   const drawer = page.getByRole('dialog', { name: 'Add transaction' });
   await expect(drawer).toBeVisible();
+  await drawer.getByText('More options').click();
   return drawer;
 };
 

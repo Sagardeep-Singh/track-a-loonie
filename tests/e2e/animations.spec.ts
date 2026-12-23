@@ -11,7 +11,7 @@ const login = async (page: Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -120,15 +120,10 @@ test.describe('categorize list', () => {
     await page.goto('/categorize');
     const card = page.getByTestId('payee-group-card').filter({ hasText: payee });
     await expect(card).toBeVisible();
-    await card
-      .getByRole('button')
-      .filter({ hasNotText: /More|Split|Categorize all|Suggest/ })
-      .first()
-      .click();
-    await card.getByRole('button', { name: /Categorize all 1/ }).click();
+    await card.locator('select').selectOption({ index: 1 });
 
     await expect(card).toHaveCount(0);
-    const toast = page.getByText('Categorized 1 transaction');
+    const toast = page.getByText(/^Put 1 transaction in /);
     await expect(toast).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(toast).toHaveCount(0);
@@ -149,13 +144,13 @@ test.describe('reduced motion', () => {
     await expect(drawer).toHaveCount(0);
   });
 
-  test('the Settings palette pill still switches', async ({ page }) => {
+  test('the Settings appearance choice still switches', async ({ page }) => {
     await login(page);
     await page.goto('/settings');
-    const cobalt = page.getByRole('button', { name: 'Cobalt', exact: true });
-    await cobalt.click();
-    await expect(page.locator('html')).toHaveAttribute('data-pal', 'cobalt');
-    await page.getByRole('button', { name: 'Clay', exact: true }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-pal', 'clay');
+    const dark = page.getByRole('button', { name: 'Dark', exact: true });
+    await dark.click();
+    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'System', exact: true }).click();
+    await expect(dark).toHaveAttribute('aria-pressed', 'false');
   });
 });

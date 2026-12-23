@@ -258,7 +258,10 @@ const DashboardPage = async ({
                       <h2 className="font-display text-base font-semibold">
                         {triage.total} need{triage.total === 1 ? 's' : ''} a category
                       </h2>
-                      <Link href="/categorize" className="text-iris text-sm font-semibold">
+                      <Link
+                        href="/categorize"
+                        className="text-iris -my-3 py-3 text-sm font-semibold"
+                      >
                         Categorize
                       </Link>
                     </div>
@@ -289,7 +292,7 @@ const DashboardPage = async ({
                       <span className="text-ink font-mono">
                         {formatMoney(cycleCard.cycleSpend)}
                       </span>{' '}
-                      this cycle
+                      so far
                     </div>
                     <div className="bg-paper-sunk mt-3.5 h-1.5 overflow-hidden rounded-full">
                       <div

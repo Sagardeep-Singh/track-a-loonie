@@ -64,9 +64,9 @@ export const MonthHero = ({
         />
         <div className="min-w-0 flex-1">
           <div aria-live="polite">
-            <p className="font-display text-3xl font-bold tracking-[-0.02em] text-balance lg:text-[40px] lg:leading-[1.1]">
+            <h2 className="font-display text-3xl font-bold tracking-[-0.02em] text-balance lg:text-[40px] lg:leading-[1.1]">
               {headline}
-            </p>
+            </h2>
             <p className="text-lake-muted mt-2 text-base">{detail}</p>
           </div>
           {!hero.hasBudget && (
@@ -91,7 +91,7 @@ export const MonthHero = ({
                 value={tryAmount}
                 aria-valuetext={formatAmount(tryAmount)}
                 onChange={(e) => setTryAmount(Number(e.target.value))}
-                className="accent-gold mt-1 h-8 w-full cursor-pointer"
+                className="spend-range mt-1 h-8 w-full cursor-pointer"
               />
             </div>
           )}

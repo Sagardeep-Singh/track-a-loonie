@@ -98,10 +98,9 @@ test('zero-based budgeting: enable, assign, cover an overspend, switch back', as
   // the Overview swaps the limits hero for zero-based cards
   await page.goto('/dashboard');
   const hero = page.getByTestId('zbb-hero').filter({ visible: true });
-  await expect(hero).toContainText('All assigned');
+  await expect(hero).toContainText('Every dollar has a job');
   await expect(page.getByTestId('zbb-suggestion-all-good').filter({ visible: true })).toBeVisible();
-  // desktop shows categories as rings (mobile keeps the bar list)
-  await expect(page.getByTestId('zbb-ring-Groceries')).toContainText('On track');
+  await expect(page.getByTestId('zbb-health-Groceries')).toContainText('On track');
   await page.goto('/budgets');
 
   // assigning more than exists shows the error state instead of being refused
@@ -132,7 +131,7 @@ test('zero-based budgeting: enable, assign, cover an overspend, switch back', as
     'target $5,000.00',
   );
   await page.getByRole('button', { name: 'Assign to targets' }).click();
-  await expect(page.getByText('needs $3400.00 but only $0.00 is ready to assign')).toBeVisible();
+  await expect(page.getByText('needs $3,400.00 but only $0.00 is ready to assign')).toBeVisible();
 
   // lowering the target to what's already there needs nothing more
   await page.getByRole('button', { name: 'Edit target for Groceries' }).click();

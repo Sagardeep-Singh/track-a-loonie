@@ -34,7 +34,7 @@ export const SpreadNote = ({
               className="hover:bg-paper flex items-center gap-2 rounded-md py-1 text-xs"
             >
               <span className="min-w-0 flex-1 truncate">
-                {s.payee} <span className="text-ink-muted">· {s.categoryName}</span>
+                {s.payee} <span className="text-ink-muted">in {s.categoryName}</span>
               </span>
               <Money value={s.amount} tone="neutral" className="shrink-0 text-xs" />
             </Link>

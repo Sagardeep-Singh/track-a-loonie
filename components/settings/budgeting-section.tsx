@@ -105,7 +105,7 @@ export const BudgetingSection = ({
   return (
     <div className="border-line bg-paper-raised rounded-2xl border p-5">
       <h2 className="font-display text-base font-semibold">Budgeting</h2>
-      <div className="flex items-center gap-5 py-3.5">
+      <div className="flex flex-col items-start gap-2.5 py-3.5 sm:flex-row sm:items-center sm:gap-5">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">Style</div>
           <div className="text-ink-muted mt-0.5 text-xs">
@@ -131,7 +131,7 @@ export const BudgetingSection = ({
         </PillGroup>
       </div>
 
-      <div className="border-line flex items-center gap-5 border-t py-3.5">
+      <div className="border-line flex flex-col items-start gap-2.5 border-t py-3.5 sm:flex-row sm:items-center sm:gap-5">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">Reimbursements</div>
           <div className="text-ink-muted mt-0.5 text-xs">

@@ -13,7 +13,7 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -105,19 +105,19 @@ test('prev/next step through days and clamp at both ends of the month', async ({
   await expect(dayPanel(page)).toBeVisible();
 });
 
-test('the sticky "Log a spend" CTA is still reachable from the Day screen', async ({ page }) => {
+test('the sticky "Add transaction" CTA is still reachable from the Day screen', async ({
+  page,
+}) => {
   await login(page);
 
   await page.goto(`/dashboard?month=${QUIET_MONTH}&day=12`);
-  const cta = page.getByRole('link', { name: /Log a spend/ });
+  const cta = page.getByRole('link', { name: /Add transaction/ });
   await expect(cta).toBeVisible();
 
   await cta.click();
   await expect(page.getByTestId('log-a-spend-mobile')).toBeVisible();
-  // Pre-existing Phase 1 CTA behaviour: href="?overlay=add" replaces the whole
-  // query string, so month/day are dropped and closing lands on the collapsed
-  // Overview rather than back on the Day screen.
-  await expect(page).toHaveURL(/\/dashboard\?overlay=add$/);
+  // Closing the form lands back on the same day.
+  await expect(page).toHaveURL(/month=202001&day=12&overlay=add$/);
 });
 
 test('at desktop width ?day= leaves the Overview in place', async ({ page }) => {

@@ -7,7 +7,7 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 };
 
@@ -51,22 +51,15 @@ test.describe('mobile width', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('Overview shows the mobile hero ring, not the desktop one', async ({ page }) => {
+  test('the month coin sits above its numbers', async ({ page }) => {
     await login(page);
+    await page.goto('/dashboard');
+    const hero = page.getByTestId('month-hero');
+    test.skip((await hero.count()) === 0, 'this user has no account yet');
 
-    // Both sizes are in the DOM; only the mobile geometry may be displayed.
-    // (:not([role]) excludes the expense pie, which is also 152px wide.)
-    await expect(page.locator('svg[width="152"]:not([role])')).toBeHidden();
-    await expect(page.locator('svg[width="132"]:not([role])')).toBeVisible();
-  });
-
-  test('Overview shows the mobile budget bars, not the desktop rings', async ({ page }) => {
-    await login(page);
-
-    const desktopCategoryRings = page.locator('svg[width="88"]');
-    test.skip((await desktopCategoryRings.count()) === 0, 'no budgets seeded for this user');
-    await expect(desktopCategoryRings.first()).toBeHidden();
-    await expect(page.getByRole('link', { name: 'See all' })).toBeVisible();
+    const coin = await hero.getByTestId('coin').boundingBox();
+    const heading = await hero.getByRole('heading').first().boundingBox();
+    expect(coin!.y + coin!.height).toBeLessThanOrEqual(heading!.y);
   });
 
   test('sidebar and bottom-nav Categorize badge state agree', async ({ page }) => {
@@ -96,23 +89,22 @@ test.describe('desktop width (regression)', () => {
 
     await expect(sidebar(page)).toBeVisible();
     await expect(bottomNav(page)).toBeHidden();
-    await expect(page.getByRole('link', { name: /Log a transaction/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Log a spend/ })).toBeHidden();
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Primary' })
+        .first()
+        .getByRole('link', { name: 'Add transaction' }),
+    ).toBeVisible();
   });
 
-  test('Overview keeps the desktop hero ring', async ({ page }) => {
+  test('the month coin sits beside its numbers', async ({ page }) => {
     await login(page);
+    await page.goto('/dashboard');
+    const hero = page.getByTestId('month-hero');
+    test.skip((await hero.count()) === 0, 'this user has no account yet');
 
-    await expect(page.locator('svg[width="152"]:not([role])')).toBeVisible();
-    await expect(page.locator('svg[width="132"]:not([role])')).toBeHidden();
-  });
-
-  test('Overview keeps the desktop category rings', async ({ page }) => {
-    await login(page);
-
-    const desktopCategoryRings = page.locator('svg[width="88"]');
-    test.skip((await desktopCategoryRings.count()) === 0, 'no budgets seeded for this user');
-    await expect(desktopCategoryRings.first()).toBeVisible();
-    await expect(page.locator('svg[width="66"]').first()).toBeHidden();
+    const coin = await hero.getByTestId('coin').boundingBox();
+    const heading = await hero.getByRole('heading').first().boundingBox();
+    expect(coin!.x + coin!.width).toBeLessThanOrEqual(heading!.x);
   });
 });
