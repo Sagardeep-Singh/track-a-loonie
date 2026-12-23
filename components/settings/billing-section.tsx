@@ -65,8 +65,8 @@ export const BillingSection = ({ billing }: { billing: BillingSummary }): React.
   return (
     <div className="bg-paper-raised rounded-card p-5">
       <h2 className="font-display text-section">Plan</h2>
-      <div className="flex flex-wrap items-center gap-5 py-3.5">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 py-3.5">
+        <div className="min-w-0 flex-1 basis-52">
           <div className="text-sm font-medium" data-testid="current-plan">
             {billing.planName}
           </div>
