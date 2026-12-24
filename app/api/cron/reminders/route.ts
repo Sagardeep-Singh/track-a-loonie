@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { sendDueReminders } from '@/lib/services/reminders';
+import { sendDueRenewalNotices } from '@/lib/services/renewalNotices';
 
 /**
  * Constant-time compare with no length-revealing shortcut. Both sides are hashed
@@ -18,6 +19,9 @@ const secretMatches = (provided: string, expected: string): boolean =>
  * `Authorization: Bearer $CRON_SECRET`. There is no session here, so the secret is
  * the only gate — an unset secret fails closed with a 500 rather than leaving an
  * unauthenticated endpoint that can spam every user's devices.
+ *
+ * Push reminders and renewal notices share the one daily run, but a failure in
+ * either must not stop the other.
  */
 export const GET = async (request: Request): Promise<NextResponse> => {
   const expected = process.env.CRON_SECRET;
@@ -31,6 +35,22 @@ export const GET = async (request: Request): Promise<NextResponse> => {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const summary = await sendDueReminders(new Date());
-  return NextResponse.json(summary);
+  const now = new Date();
+  const [reminders, renewalNotices] = await Promise.allSettled([
+    sendDueReminders(now),
+    sendDueRenewalNotices(now),
+  ]);
+  const failures = [reminders, renewalNotices].filter((job) => job.status === 'rejected');
+  for (const { reason } of failures) console.error('[cron] job failed', reason);
+
+  // a missed renewal notice is a legal problem, so an unsent one fails the run visibly
+  const unsentNotices = renewalNotices.status === 'fulfilled' && renewalNotices.value.failed > 0;
+
+  return NextResponse.json(
+    {
+      reminders: reminders.status === 'fulfilled' ? reminders.value : null,
+      renewalNotices: renewalNotices.status === 'fulfilled' ? renewalNotices.value : null,
+    },
+    { status: failures.length > 0 || unsentNotices ? 500 : 200 },
+  );
 };

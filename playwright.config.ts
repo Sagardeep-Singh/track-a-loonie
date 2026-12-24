@@ -65,6 +65,8 @@ export default defineConfig({
         BREVO_BASE_URL: BREVO_FIXTURE_URL,
         BREVO_API_KEY: 'e2e-fixture-key',
         BREVO_SENDER_EMAIL: 'noreply@e2e-fixture.test',
+        TERMS_URL: 'https://legal.e2e-fixture.test/terms',
+        PRIVACY_URL: 'https://legal.e2e-fixture.test/privacy',
         // The suite logs in as the same dev user across many specs — far more
         // attempts per run than the login/signup rate limiter (lib/auth/) is
         // meant to catch. Without this, a full run trips the limiter partway
