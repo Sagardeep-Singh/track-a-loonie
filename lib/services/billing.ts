@@ -451,6 +451,14 @@ export const previewYearlySwitch = async (userId: string): Promise<YearlySwitchP
   return { amountDue: invoice.amount_due, currency: invoice.currency };
 };
 
+/** What Stripe will charge when the subscription next renews. */
+export const previewRenewal = async (
+  stripeSubscriptionId: string,
+): Promise<{ amountDue: number; currency: string }> => {
+  const invoice = await getStripe().invoices.createPreview({ subscription: stripeSubscriptionId });
+  return { amountDue: invoice.amount_due, currency: invoice.currency };
+};
+
 /**
  * Starts the yearly period today and charges for it right away, less the
  * unused part of the month. A failed payment leaves the monthly plan as it was.

@@ -53,6 +53,8 @@ export const sendEmail = async (params: {
   try {
     response = await fetch(`${BASE_URL}/v3/smtp/email`, {
       method: 'POST',
+      // one hung request must not hold up the rest of a cron run
+      signal: AbortSignal.timeout(10_000),
       headers: {
         'api-key': key,
         'content-type': 'application/json',

@@ -4,6 +4,7 @@ import { LoginForm } from '@/components/auth/login-form';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { isPasswordResetConfigured } from '@/lib/services/passwordReset';
 import { AuthAside } from '@/components/auth/auth-aside';
+import { LegalAgreement } from '@/components/legal/legal-agreement';
 import { nextQuery } from '@/lib/auth/return-to';
 
 const googleConfigured = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
@@ -114,6 +115,7 @@ const LoginPage = async ({
                 <span className="bg-line h-px flex-1" />
               </div>
               <GoogleSignInButton label="Continue with Google" next={next} />
+              <LegalAgreement action="continuing with Google" className="mt-3 text-center" />
             </>
           )}
           <p className="text-ink-muted mt-6 text-center text-sm">

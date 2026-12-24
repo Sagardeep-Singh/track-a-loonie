@@ -53,6 +53,11 @@ billed through Stripe):
 4. Turn on the Customer Portal (Settings → Billing → Customer portal) so users can
    update their card and cancel. Monthly to yearly happens in the app, so "Switch plan" can stay off.
 5. Run `npm run stripe:sync-plans` once to pull the existing products and prices in.
+6. If you sell a yearly price, set the `BREVO_*` variables and `CRON_SECRET` so the daily
+   `/api/cron/reminders` run can email subscribers before each renewal. It starts 45 days ahead and
+   offers a refund of the unused part of the year to anyone who cancels after renewing, which you
+   handle by hand in Stripe. Turn off Stripe's own renewal emails so people don't get two.
+7. Set `TERMS_URL`, `PRIVACY_URL` and `SUPPORT_EMAIL` to your own pages and address.
 
 "Upgrade to Plus" links, including the one on the marketing pricing page, should point at
 `<origin>/upgrade` (`?interval=year` opens it on the yearly price). A signed-out visitor is sent through sign-in and brought back there.

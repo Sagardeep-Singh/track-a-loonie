@@ -33,6 +33,7 @@ const {
   getCheckoutResult,
   handleStripeEvent,
   listPlans,
+  previewRenewal,
   previewYearlySwitch,
   setCancelAtPeriodEnd,
   switchToYearly,
@@ -634,5 +635,13 @@ describe('cancelSubscriptionForDeletion', () => {
     vi.stubEnv('STRIPE_SECRET_KEY', '');
     await cancelSubscriptionForDeletion('user-1');
     expect(prismaMock.subscription.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('previewRenewal', () => {
+  it("returns the amount on Stripe's upcoming invoice", async () => {
+    stripeMock.invoices.createPreview.mockResolvedValue({ amount_due: 4999, currency: 'cad' });
+    expect(await previewRenewal('sub_1')).toEqual({ amountDue: 4999, currency: 'cad' });
+    expect(stripeMock.invoices.createPreview).toHaveBeenCalledWith({ subscription: 'sub_1' });
   });
 });
