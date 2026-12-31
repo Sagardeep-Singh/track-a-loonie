@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   startTransition,
   useCallback,
@@ -15,7 +16,8 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
-import { shiftMonth } from '@/lib/date';
+import { usePlan } from '@/components/billing/plan-provider';
+import { monthRange, shiftMonth, toDateKey } from '@/lib/date';
 import { currentMonthNumber } from '@/lib/format';
 import { choiceClass } from '@/lib/ui/choice';
 import {
@@ -45,9 +47,12 @@ const viewerMonth = (): number => {
 const StepArrows = ({
   unit,
   onStep,
+  previousDisabled,
   className,
 }: {
   unit: 'month' | 'year';
+  /** nothing older to step to on this plan */
+  previousDisabled: boolean;
   onStep: (delta: -1 | 1) => void;
   className: string;
 }): React.ReactElement => (
@@ -57,9 +62,10 @@ const StepArrows = ({
         key={delta}
         type="button"
         onClick={() => onStep(delta)}
+        disabled={delta < 0 && previousDisabled}
         aria-label={`${delta < 0 ? 'Previous' : 'Next'} ${unit}`}
         className={cn(
-          'text-ink hover:bg-paper-sunk flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors lg:size-10',
+          'text-ink hover:bg-paper-sunk flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-35 lg:size-10',
           className,
         )}
       >
@@ -80,6 +86,7 @@ const PeriodPickerBody = ({
   allowCustom,
   customDraft,
   onCustomDraftChange,
+  floorMonth,
 }: {
   selection: PeriodSelection;
   now: number;
@@ -89,12 +96,16 @@ const PeriodPickerBody = ({
   allowCustom: boolean;
   customDraft: { from: string; to: string };
   onCustomDraftChange: (draft: { from: string; to: string }) => void;
+  /** oldest month the plan can browse; null = all history */
+  floorMonth: number | null;
 }): React.ReactElement => {
   // The body renders twice (anchored popover + the hidden mobile sheet), so
   // input ids must be per instance for each label to find its own input.
   const idPrefix = useId();
   const selectedMonth = selection.kind === 'month' ? selection.month : null;
   const [customOpen, setCustomOpen] = useState(selection.kind === 'custom');
+  const beforeFloor = (m: number): boolean => floorMonth !== null && m < floorMonth;
+  const floorDate = floorMonth === null ? undefined : toDateKey(monthRange(floorMonth).start);
   const customInvalid =
     (!customDraft.from && !customDraft.to) ||
     (!!customDraft.from && !!customDraft.to && customDraft.from > customDraft.to);
@@ -102,7 +113,12 @@ const PeriodPickerBody = ({
     <>
       <div className="flex items-center gap-2">
         <span className="font-display mr-auto text-2xl">{viewYear}</span>
-        <StepArrows unit="year" onStep={onYearStep} className="bg-paper" />
+        <StepArrows
+          unit="year"
+          onStep={onYearStep}
+          previousDisabled={beforeFloor((viewYear - 1) * 100 + 12)}
+          className="bg-paper"
+        />
       </div>
       <div className="mt-2.5 grid grid-cols-3 gap-1.5">
         {Array.from({ length: 12 }, (_, i) => viewYear * 100 + i + 1).map((m) => (
@@ -110,10 +126,11 @@ const PeriodPickerBody = ({
             key={m}
             type="button"
             onClick={() => onSelect({ kind: 'month', month: m })}
+            disabled={beforeFloor(m)}
             aria-pressed={m === selectedMonth}
             aria-current={m === now ? 'date' : undefined}
             className={cn(
-              'rounded-control relative min-h-13 cursor-pointer text-sm font-medium lg:min-h-10',
+              'rounded-control relative min-h-13 cursor-pointer text-sm font-medium disabled:cursor-not-allowed disabled:opacity-35 lg:min-h-10',
               m === selectedMonth ? 'bg-ink text-on-ink' : 'text-ink hover:bg-paper',
             )}
           >
@@ -127,6 +144,14 @@ const PeriodPickerBody = ({
           </button>
         ))}
       </div>
+      {floorMonth !== null && (
+        <p className="text-ink-muted mt-3 text-xs">
+          Older months are part of Plus.{' '}
+          <Link href="/upgrade" className="text-iris font-medium">
+            Upgrade
+          </Link>
+        </p>
+      )}
       {allowCustom && (
         <div className="mt-3.5 flex gap-2">
           <button
@@ -171,6 +196,7 @@ const PeriodPickerBody = ({
               id={`${idPrefix}-from`}
               aria-label="From"
               type="date"
+              min={floorDate}
               value={customDraft.from}
               onChange={(e) => onCustomDraftChange({ ...customDraft, from: e.target.value })}
               className="w-full min-w-0"
@@ -182,6 +208,7 @@ const PeriodPickerBody = ({
               id={`${idPrefix}-to`}
               aria-label="To"
               type="date"
+              min={floorDate}
               value={customDraft.to}
               onChange={(e) => onCustomDraftChange({ ...customDraft, to: e.target.value })}
               className="w-full min-w-0"
@@ -227,6 +254,7 @@ export const PeriodSelector = ({
   const [shown, setShown] = useOptimistic(selection);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const { historyFloorMonth } = usePlan();
   const [now, setNow] = useState(() => currentMonthNumber());
   const anchorMonth =
     shown.kind === 'month'
@@ -278,6 +306,7 @@ export const PeriodSelector = ({
       allowCustom={allowCustom}
       customDraft={customDraft}
       onCustomDraftChange={setCustomDraft}
+      floorMonth={historyFloorMonth}
     />
   );
 
@@ -345,6 +374,7 @@ export const PeriodSelector = ({
           <StepArrows
             unit="month"
             onStep={(delta) => select({ kind: 'month', month: shiftMonth(shown.month, delta) })}
+            previousDisabled={historyFloorMonth !== null && shown.month <= historyFloorMonth}
             className="bg-paper-raised"
           />
         </div>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutDashboard, LogOut, MoreHorizontal, Receipt, Tag } from 'lucide-react';
+import { PlanBadge } from '@/components/billing/plan-badge';
 import { Modal } from '@/components/ui/modal';
 import { SidebarNav } from '@/components/nav/sidebar-nav';
 import { signOutAction } from '@/lib/auth/actions';
@@ -122,15 +123,18 @@ export const BottomNav = ({ counts }: { counts: NavCounts }): React.ReactElement
 
       <Modal key={`more-${dialogKey}`} open={moreOpen} onClose={closeMore} title="More">
         <SidebarNav items={buildMoreItems()} tone="sheet" onNavigate={closeMore} />
-        <form action={signOutAction} className="border-line mt-4 border-t pt-4">
-          <button
-            type="submit"
-            className="text-ink-muted hover:text-ink focus-visible:outline-iris inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <LogOut size={14} />
-            Sign out
-          </button>
-        </form>
+        <div className="border-line mt-4 flex items-center justify-between gap-3 border-t pt-4">
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="text-ink-muted hover:text-ink focus-visible:outline-iris inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <LogOut size={14} />
+              Sign out
+            </button>
+          </form>
+          <PlanBadge onNavigate={closeMore} />
+        </div>
       </Modal>
     </>
   );
