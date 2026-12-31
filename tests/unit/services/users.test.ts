@@ -27,6 +27,9 @@ const { prismaMock } = vi.hoisted(() => ({
     session: {
       deleteMany: vi.fn(),
     },
+    oauthAccessToken: { deleteMany: vi.fn() },
+    oauthRefreshToken: { deleteMany: vi.fn() },
+    oauthConsent: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -132,14 +135,21 @@ describe('getPasswordHash', () => {
 });
 
 describe('replacePasswordHash', () => {
-  it("updates the credential row and deletes every one of the user's sessions", async () => {
+  it("updates the credential row, deletes the user's sessions and disconnects their apps", async () => {
     await replacePasswordHash(prismaMock as never, 'user-1', 'new-hash');
 
     expect(prismaMock.authAccount.update).toHaveBeenCalledWith({
       where: { providerId_accountId: { providerId: 'credential', accountId: 'user-1' } },
       data: { password: 'new-hash' },
     });
-    expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+    for (const model of [
+      prismaMock.session,
+      prismaMock.oauthAccessToken,
+      prismaMock.oauthRefreshToken,
+      prismaMock.oauthConsent,
+    ]) {
+      expect(model.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+    }
   });
 });
 

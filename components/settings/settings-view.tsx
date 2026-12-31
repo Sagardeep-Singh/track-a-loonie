@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { ChangePasswordForm } from '@/components/settings/change-password-form';
 import { RemindersSection } from '@/components/settings/reminders-section';
 import { AiCategorizationSection } from '@/components/settings/ai-categorization-section';
+import { ConnectedAppsSection } from '@/components/settings/connected-apps-section';
 import { BudgetingSection } from '@/components/settings/budgeting-section';
 import { ExportDataCard } from '@/components/settings/export-data-card';
 import { ImportDataCard } from '@/components/settings/import-data-card';
@@ -18,6 +19,7 @@ import { PillGroup, PillHighlight } from '@/components/settings/pill-group';
 import type { FrontendReminderPreference } from '@/lib/services/reminders';
 import type { FrontendPushSubscription } from '@/lib/services/pushSubscriptions';
 import type { AiModelsResult, FrontendAiSettings } from '@/lib/services/aiSettings';
+import type { FrontendConnectedApp } from '@/lib/services/connectedApps';
 import type { FrontendAccount } from '@/lib/services/accounts';
 import type { FrontendBudgetSettings } from '@/lib/services/zeroBased';
 import {
@@ -47,6 +49,8 @@ export const SettingsView = ({
   budgetSettings,
   accounts,
   billing,
+  connectorUrl,
+  connectedApps,
 }: {
   email: string;
   hasPassword: boolean;
@@ -59,6 +63,8 @@ export const SettingsView = ({
   budgetSettings: FrontendBudgetSettings;
   accounts: FrontendAccount[];
   billing: BillingSummary;
+  connectorUrl: string;
+  connectedApps: FrontendConnectedApp[];
 }): React.ReactElement => {
   const { entitlements } = usePlan();
   const appearance = useSyncExternalStore(
@@ -148,7 +154,16 @@ export const SettingsView = ({
           )}
         </>
       }
-      ai={<AiCategorizationSection settings={aiSettings} models={aiModels} />}
+      ai={
+        <>
+          <AiCategorizationSection settings={aiSettings} models={aiModels} />
+          <ConnectedAppsSection
+            available={entitlements.features.aiConnector}
+            connectorUrl={connectorUrl}
+            apps={connectedApps}
+          />
+        </>
+      }
       data={
         <>
           <ExportDataCard />

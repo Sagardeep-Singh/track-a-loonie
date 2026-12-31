@@ -26,6 +26,10 @@ const E2E_SECRET_ENCRYPTION_KEY =
 const BREVO_FIXTURE_PORT = Number(process.env.BREVO_FIXTURE_PORT ?? 4598);
 const BREVO_FIXTURE_URL = `http://127.0.0.1:${BREVO_FIXTURE_PORT}`;
 
+/** Stands in for Claude: serves its client metadata and receives the sign-in redirect. */
+const CLAUDE_FIXTURE_PORT = Number(process.env.CLAUDE_FIXTURE_PORT ?? 4597);
+const CLAUDE_FIXTURE_URL = `http://localhost:${CLAUDE_FIXTURE_PORT}`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -55,6 +59,12 @@ export default defineConfig({
       env: { BREVO_FIXTURE_PORT: String(BREVO_FIXTURE_PORT) },
     },
     {
+      command: 'npx tsx tests/e2e/fixtures/claude-client-server.ts',
+      url: `${CLAUDE_FIXTURE_URL}/__control/health`,
+      reuseExistingServer: !process.env.CI,
+      env: { CLAUDE_FIXTURE_PORT: String(CLAUDE_FIXTURE_PORT) },
+    },
+    {
       command: 'npm run dev',
       url: 'http://localhost:3000',
       reuseExistingServer: !process.env.CI,
@@ -62,6 +72,7 @@ export default defineConfig({
         AI_ANTHROPIC_BASE_URL: AI_FIXTURE_URL,
         AI_OPENAI_BASE_URL: AI_FIXTURE_URL,
         SECRET_ENCRYPTION_KEY: E2E_SECRET_ENCRYPTION_KEY,
+        E2E_CLIENT_METADATA_URL: `${CLAUDE_FIXTURE_URL}/client.json`,
         BREVO_BASE_URL: BREVO_FIXTURE_URL,
         BREVO_API_KEY: 'e2e-fixture-key',
         BREVO_SENDER_EMAIL: 'noreply@e2e-fixture.test',

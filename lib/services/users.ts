@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db/prisma';
 import { Prisma } from '@prisma/client';
+import { revokeAllApps } from '@/lib/services/connectedApps';
 import type { SignUpInput } from '@/lib/validators/signup';
 
 const BCRYPT_ROUNDS = 12;
@@ -79,7 +80,8 @@ export const userHasPassword = async (userId: string): Promise<boolean> =>
   (await getPasswordHash(userId)) !== null;
 
 /**
- * Replaces the password and signs the user out everywhere, so a leaked old
+ * Replaces the password, signs the user out everywhere and disconnects their
+ * connected apps, so a leaked old
  * password or a stolen session doesn't outlive the change. Only for users
  * who already have a credential row: setting a first password on a
  * Google-only account isn't supported.
@@ -94,4 +96,5 @@ export const replacePasswordHash = async (
     data: { password: passwordHash },
   });
   await tx.session.deleteMany({ where: { userId } });
+  await revokeAllApps(tx, userId);
 };

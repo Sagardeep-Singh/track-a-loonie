@@ -3,8 +3,8 @@
 Let a Plus user connect Claude to their Track a Loonie account. Claude can then import a CSV,
 categorize it, point out anomalies, answer questions about spending and write reports.
 
-Status: spec, not started. Build starts after the Stripe plans PR (#104) merges, and every
-reference below to entitlements or `safeReturnTo` is to code from that PR.
+Status: step 1 is built, on top of the Stripe plans PR (#104), which has to merge first. Connecting
+the real Claude app to a preview is still to do.
 
 ## Decisions
 
@@ -26,6 +26,9 @@ Proposed here. They stand unless the owner objects:
   message and work again on upgrade. Same idea as "read-only over limit" in #104.
 - **Changing or resetting a password disconnects every app**, as it already signs out every device.
 - **Notes are included** in what Claude can read. The consent page says so.
+- **Read access only until there is something to write.** `budget:write`, the consent switch and the
+  write scope check ship with the first write tools in step 3, so nobody approves changes Claude can't
+  make yet. Claude then asks for the extra access.
 
 ## Non-goals
 
@@ -91,24 +94,24 @@ The endpoint is one more kind of route handler, so the usual rule holds: no busi
 
 ### New and changed files
 
-| File                                                             | Change                                                                            |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `lib/auth/auth.ts`                                               | Add `jwt()`, `mcp()` and `cimd()` before `nextCookies()`. Extend `DISABLED_PATHS` |
-| `lib/auth/connector.ts`                                          | Resource URL, scopes, allowed client hosts                                        |
-| `lib/auth/return-to.ts`                                          | Allow a return to our own authorize URL                                           |
-| `app/.well-known/oauth-protected-resource/[[...path]]/route.ts`  | Passes the request to `auth.handler`                                              |
-| `app/.well-known/oauth-authorization-server/api/auth/route.ts`   | Passes the request to `auth.handler`                                              |
-| `app/api/mcp/route.ts`                                           | The endpoint. `POST` only, `maxDuration = 60`                                     |
-| `app/connect/page.tsx`, `components/connect/consent-form.tsx`    | Consent page, laid out like `/upgrade`                                            |
-| `lib/mcp/server.ts`, `lib/mcp/run-tool.ts`, `lib/mcp/tools/*.ts` | Tool registration and the shared wrapper                                          |
-| `lib/services/connectedApps.ts`                                  | List, disconnect, revoke all, active check                                        |
-| `components/settings/connected-apps-section.tsx`                 | On the AI tab in Settings                                                         |
-| `lib/csv-import-rows.ts`                                         | CSV to import rows, moved out of `import-view.tsx`                                |
-| `lib/services/importDrafts.ts`                                   | Preview and commit for the connector                                              |
-| `lib/services/spendingLines.ts`                                  | Netting rules, moved out of `trends.ts`                                           |
-| `lib/services/spendingSummary.ts`                                | Grouped totals                                                                    |
-| `lib/services/anomalies.ts`                                      | Anomaly rules                                                                     |
-| `lib/services/categorize.ts`                                     | Add `categorizeTransactions` (bulk)                                               |
+| File                                                                | Change                                                                            |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `lib/auth/auth.ts`                                                  | Add `jwt()`, `mcp()` and `cimd()` before `nextCookies()`. Extend `DISABLED_PATHS` |
+| `lib/auth/connector.ts`                                             | Resource URL, scopes, allowed client hosts                                        |
+| `lib/auth/return-to.ts`                                             | Allow a return to our own authorize URL                                           |
+| `app/.well-known/oauth-protected-resource/[[...path]]/route.ts`     | Passes the request to `auth.handler`                                              |
+| `app/.well-known/oauth-authorization-server/api/auth/route.ts`      | Passes the request to `auth.handler`                                              |
+| `app/api/mcp/route.ts`                                              | The endpoint. `POST` only, `maxDuration = 60`                                     |
+| `app/connect/page.tsx`, `components/connect/consent-form.tsx`       | Consent page, laid out like `/upgrade`                                            |
+| `lib/mcp/server.ts`, `lib/mcp/run-tool.ts`, `lib/mcp/read-tools.ts` | Tool registration and the shared wrapper                                          |
+| `lib/services/connectedApps.ts`                                     | List, disconnect, revoke all, active check                                        |
+| `components/settings/connected-apps-section.tsx`                    | On the AI tab in Settings                                                         |
+| `lib/csv-import-rows.ts`                                            | CSV to import rows, moved out of `import-view.tsx`                                |
+| `lib/services/importDrafts.ts`                                      | Preview and commit for the connector                                              |
+| `lib/services/spendingLines.ts`                                     | Netting rules, moved out of `trends.ts`                                           |
+| `lib/services/spendingSummary.ts`                                   | Grouped totals                                                                    |
+| `lib/services/anomalies.ts`                                         | Anomaly rules                                                                     |
+| `lib/services/categorize.ts`                                        | Add `categorizeTransactions` (bulk)                                               |
 
 ## Sign-in and consent
 
@@ -120,7 +123,8 @@ The endpoint is one more kind of route handler, so the usual rule holds: no busi
     address we publish has to be the canonical domain, with no redirect in front of it.
   - `resources`: one entry for that identifier, with `name` and an explicit `allowedScopes` (trap 3).
   - `loginPage: '/login'` and `consentPage: '/connect'`.
-  - `scopes`: `offline_access`, `budget:read`, `budget:write`.
+  - `scopes`: `offline_access`, `budget:read`, and `budget:write` from step 3.
+  - `resourceSeedMode: 'merge'`, so the saved resource row picks up the new scope in step 3.
   - `accessTokenExpiresIn: 900`. Refresh tokens keep the 30-day default and rotate on use.
 - `cimd({ ... })` with:
   - `metadataProfile: 'mcp-2026-07-28'`.
@@ -156,7 +160,7 @@ The endpoint is one more kind of route handler, so the usual rule holds: no busi
   add: "Only continue if you just started this from your own computer."
 - "Claude will be able to": read accounts, transactions (payees, amounts and notes), categories,
   budgets and trends.
-- A switch, on by default: "Let Claude make changes: import transactions, set categories, add rules, and
+- From step 3, a switch, on by default: "Let Claude make changes: import transactions, set categories, add rules, and
   undo imports." Off means only `budget:read` is granted.
 - "Your data is sent to Anthropic when Claude uses it. You can disconnect any time in Settings."
 - Buttons: **Connect** and **Cancel**. Cancel returns `access_denied` to Claude.
@@ -418,13 +422,14 @@ End to end (`tests/e2e/claude-connector.spec.ts`), with a local fixture serving 
 
 - Signed out → login → consent → code → token → list tools → call a tool.
 - The same path through sign-in from a second account shows only that account's data.
-- Read-only consent: a write tool answers `403`.
-- Free user sees the upgrade prompt and gets no token.
+- Step 3: read-only consent, where a write tool answers `403`.
 - Disconnect in Settings: the next call fails even though the access token hasn't expired.
 - Preview, commit, see the rows in Transactions and Trends, undo.
 
-The fixture needs a test-only way past the host allowlist and the private-address guard. Read it from env
-at module load, as `AI_ANTHROPIC_BASE_URL` does, and ignore it when `VERCEL_ENV` is `production`.
+The fixture needs a test-only way past the private-address guard. `E2E_CLIENT_METADATA_URL` is read at
+module load, as `AI_ANTHROPIC_BASE_URL` is, and ignored when `VERCEL_ENV` is `production`. The host
+allowlist still applies, since the client id stays a `claude.ai` URL. Billing is off in e2e, so the
+no-Plus cases are unit tests.
 
 Manual, on a Vercel preview at the end of each step: connect from Claude on the web and on a phone, and
 from Claude Code, which returns to `localhost` on a changing port.
@@ -435,15 +440,15 @@ One PR per step. Each is usable on its own.
 
 ### Step 1: connect and read
 
-- [ ] Upgrade Better Auth and confirm existing sign-in, sign-up and reset tests still pass
-- [ ] Migration `add_oauth_provider`
-- [ ] Plugins, disabled paths, discovery routes
-- [ ] Login return path for email and Google
-- [ ] `aiConnector` entitlement with a safe default
-- [ ] Consent page
-- [ ] `connectedApps` service, Settings section, revoke on password change
-- [ ] `/api/mcp`, `runTool`, and the seven read tools marked step 1
-- [ ] Unit and e2e tests
+- [x] Upgrade Better Auth and confirm existing sign-in, sign-up and reset tests still pass
+- [x] Migration `add_oauth_provider`
+- [x] Plugins, disabled paths, discovery routes
+- [x] Login return path for email and Google
+- [x] `aiConnector` entitlement with a safe default
+- [x] Consent page
+- [x] `connectedApps` service, Settings section, revoke on password change
+- [x] `/api/mcp`, `runTool`, and the seven read tools marked step 1
+- [x] Unit and e2e tests
 - [ ] Connect the real Claude app to the preview. Confirm which host serves Claude's client metadata
 
 ### Step 2: totals and reports
@@ -456,6 +461,7 @@ One PR per step. Each is usable on its own.
 - [ ] Move CSV row building into `lib/csv-import-rows.ts` with no change to the Import page
 - [ ] Migration `add_import_draft`, `importDrafts` service
 - [ ] `categorizeTransactions`
+- [ ] `budget:write`, the consent switch and the write scope check
 - [ ] The import, categorize and rule tools
 
 ### Step 4: anomalies

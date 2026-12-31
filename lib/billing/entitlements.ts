@@ -14,6 +14,7 @@ export const FEATURE_KEYS = [
   'reimbursements',
   'statementCycles',
   'pushReminders',
+  'aiConnector',
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
@@ -33,6 +34,7 @@ export const FREE_ENTITLEMENTS: Entitlements = {
     reimbursements: false,
     statementCycles: false,
     pushReminders: false,
+    aiConnector: false,
   },
 };
 
@@ -45,6 +47,7 @@ export const UNLIMITED_ENTITLEMENTS: Entitlements = {
     reimbursements: true,
     statementCycles: true,
     pushReminders: true,
+    aiConnector: true,
   },
 };
 
@@ -53,6 +56,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   reimbursements: 'Reimbursable expenses',
   statementCycles: 'Credit card statement cycles',
   pushReminders: 'Push reminders',
+  aiConnector: 'Claude connector',
 };
 
 /** Stripe metadata key for each limit and feature. */
@@ -62,6 +66,7 @@ const FEATURE_METADATA: Record<FeatureKey, string> = {
   reimbursements: 'feature_reimbursements',
   statementCycles: 'feature_statement_cycles',
   pushReminders: 'feature_push_reminders',
+  aiConnector: 'feature_ai_connector',
 };
 const HISTORY_METADATA = 'history_months';
 
@@ -109,6 +114,9 @@ const entitlementsSchema = z.object({
     reimbursements: z.boolean(),
     statementCycles: z.boolean(),
     pushReminders: z.boolean(),
+    // Plans saved before this feature existed lack the key. Without a default
+    // they would fail to parse and drop every subscriber to Free.
+    aiConnector: z.boolean().default(false),
   }),
 });
 
