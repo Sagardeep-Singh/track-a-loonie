@@ -2,6 +2,7 @@ import { LogOut } from 'lucide-react';
 import { signOutAction } from '@/lib/auth/actions';
 import { SidebarNav } from '@/components/nav/sidebar-nav';
 import { LogoMark } from '@/components/ui/logo-mark';
+import { PlanBadge } from '@/components/billing/plan-badge';
 import { SidebarLogLink } from '@/components/nav/sidebar-log-link';
 import { formatMoney } from '@/lib/format';
 import { buildSidebarItems } from '@/lib/nav/items';
@@ -41,8 +42,8 @@ export const Sidebar = ({
             <span className="font-mono">{formatMoney(account.balance)}</span>
           </div>
         ))}
-        <div className="px-3">
-          <form action={signOutAction} className="pt-3.5">
+        <div className="flex items-center justify-between gap-3 px-3 pt-3.5">
+          <form action={signOutAction}>
             <button
               type="submit"
               className="text-ink-muted hover:text-ink inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded text-[14px] transition-colors duration-150"
@@ -51,6 +52,7 @@ export const Sidebar = ({
               Sign out
             </button>
           </form>
+          <PlanBadge />
         </div>
       </div>
     </nav>

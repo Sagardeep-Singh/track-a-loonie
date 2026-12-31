@@ -17,6 +17,10 @@ export const parseHistoryRange = (value: unknown): HistoryRange => {
   return HISTORY_RANGES.includes(n as HistoryRange) ? (n as HistoryRange) : DEFAULT_HISTORY_RANGE;
 };
 
+/** The ranges a plan's history window covers; null = all history. */
+export const allowedHistoryRanges = (maxMonths: number | null): HistoryRange[] =>
+  HISTORY_RANGES.filter((r) => maxMonths === null || r <= maxMonths);
+
 /** `range` consecutive YYYYMM months ending at (and including) `endMonth`. */
 export const historyMonths = (endMonth: number, range: number): number[] =>
   Array.from({ length: range }, (_, i) => shiftMonth(endMonth, i - range + 1));

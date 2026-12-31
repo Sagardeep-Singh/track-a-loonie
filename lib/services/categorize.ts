@@ -2,6 +2,7 @@ import { monthRange } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { formatDay } from '@/lib/format';
 import { rangeToDates, type DateRange } from '@/lib/period-selection';
+import { clampRangeToHistory } from '@/lib/services/entitlements';
 
 export type CategoryRuleMatcher = { categoryId: string; matchText: string; priority: number };
 
@@ -60,7 +61,7 @@ export const getCategorizeQueue = async (
   userId: string,
   range: DateRange = { from: null, to: null },
 ): Promise<CategorizeQueueRow[]> => {
-  const date = rangeToDates(range);
+  const date = rangeToDates(await clampRangeToHistory(userId, range));
   const rules = await prisma.categoryRule.findMany({
     where: { userId },
     include: { category: { select: { name: true } } },

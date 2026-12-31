@@ -10,6 +10,8 @@ import { RowAction } from '@/components/ui/row-action';
 import { Modal } from '@/components/ui/modal';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AccountForm } from '@/components/accounts/account-form';
+import { UpgradePrompt } from '@/components/billing/upgrade-prompt';
+import { usePlan } from '@/components/billing/plan-provider';
 import { BalanceChange } from '@/components/accounts/balance-change';
 import { BalanceLineChart } from '@/components/accounts/balance-line-chart';
 import { BalanceUpdateForm } from '@/components/accounts/balance-update-form';
@@ -42,6 +44,7 @@ export const AccountsView = ({
   zeroBased?: boolean;
 }): React.ReactElement => {
   const router = useRouter();
+  const accountLimit = usePlan().entitlements.limits.accounts;
   const [dialogKey, setDialogKey] = useState(0);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<FrontendAccount | undefined>(undefined);
@@ -248,6 +251,11 @@ export const AccountsView = ({
           title="No accounts yet"
           description="Add the account your money moves through, like chequing or a credit card. You can add the rest any time."
           action={addButton}
+        />
+      ) : accountLimit !== null && initialAccounts.length >= accountLimit ? (
+        <UpgradePrompt
+          title={`Free includes ${accountLimit} accounts`}
+          description="Plus tracks every account you have, with all of your history."
         />
       ) : (
         addButton
