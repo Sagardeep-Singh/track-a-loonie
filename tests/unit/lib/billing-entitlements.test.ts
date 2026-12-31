@@ -20,6 +20,7 @@ describe('parseEntitlementsMetadata', () => {
         feature_reimbursements: 'true',
         feature_statement_cycles: 'true',
         feature_push_reminders: 'TRUE',
+        feature_ai_connector: 'true',
       }),
     ).toEqual(UNLIMITED_ENTITLEMENTS);
   });
@@ -47,6 +48,14 @@ describe('parseEntitlementsMetadata', () => {
 describe('readStoredEntitlements', () => {
   it('returns a valid stored shape unchanged', () => {
     expect(readStoredEntitlements(UNLIMITED_ENTITLEMENTS)).toEqual(UNLIMITED_ENTITLEMENTS);
+  });
+
+  it('keeps every other Plus feature for a plan saved before the Claude connector existed', () => {
+    const { aiConnector: _added, ...features } = UNLIMITED_ENTITLEMENTS.features;
+    expect(readStoredEntitlements({ ...UNLIMITED_ENTITLEMENTS, features })).toEqual({
+      ...UNLIMITED_ENTITLEMENTS,
+      features: { ...features, aiConnector: false },
+    });
   });
 
   it('falls back to Free for an unreadable value', () => {

@@ -4,7 +4,7 @@ import { LoginForm } from '@/components/auth/login-form';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { isPasswordResetConfigured } from '@/lib/services/passwordReset';
 import { AuthAside } from '@/components/auth/auth-aside';
-import { nextQuery } from '@/lib/auth/return-to';
+import { authorizeReturnTo, nextQuery, type SearchParams } from '@/lib/auth/return-to';
 
 const googleConfigured = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
 
@@ -38,25 +38,21 @@ const SIGNUP_MESSAGES: Record<string, string> = {
 const LoginPage = async ({
   searchParams,
 }: {
-  searchParams: Promise<{
-    passwordChanged?: string;
-    passwordReset?: string;
-    verify?: string;
-    signup?: string;
-    next?: string;
-    error?: string;
-  }>;
+  searchParams: Promise<
+    SearchParams & {
+      passwordChanged?: string;
+      passwordReset?: string;
+      verify?: string;
+      signup?: string;
+      next?: string;
+      error?: string;
+    }
+  >;
 }): Promise<React.ReactElement> => {
-  const {
-    passwordChanged,
-    passwordReset,
-    verify,
-    signup,
-    next: rawNext,
-    error,
-  } = await searchParams;
+  const params = await searchParams;
+  const { passwordChanged, passwordReset, verify, signup, next: rawNext, error } = params;
   // only an allowlisted path survives (see safeReturnTo)
-  const next = nextQuery(rawNext) ? rawNext : undefined;
+  const next = nextQuery(rawNext) ? rawNext : authorizeReturnTo(params);
   const googleError = error ? (GOOGLE_ERROR_MESSAGES[error] ?? GOOGLE_ERROR_FALLBACK) : undefined;
   const verifyMessage = verify ? VERIFY_MESSAGES[verify] : undefined;
   const signupMessage = signup ? SIGNUP_MESSAGES[signup] : undefined;

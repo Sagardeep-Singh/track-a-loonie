@@ -46,6 +46,10 @@ describe('authOptions', () => {
     '/reset-password',
     '/change-password',
     '/delete-user',
+    '/oauth2/consent',
+    '/oauth2/create-client',
+    '/admin/oauth2/create-client',
+    '/token',
   ])('closes %s over HTTP so callers cannot skip the server actions', (path) => {
     expect(DISABLED_PATHS).toContain(path);
   });
@@ -54,5 +58,15 @@ describe('authOptions', () => {
     expect(DISABLED_PATHS).not.toContain('/callback/google');
     expect(DISABLED_PATHS).not.toContain('/get-session');
     expect(DISABLED_PATHS).not.toContain('/sign-out');
+  });
+
+  it('leaves the endpoints Claude signs in through reachable', () => {
+    for (const path of ['/oauth2/authorize', '/oauth2/token', '/oauth2/revoke', '/jwks']) {
+      expect(DISABLED_PATHS).not.toContain(path);
+    }
+  });
+
+  it('keeps nextCookies last, so server actions can set the session cookie', () => {
+    expect(authOptions.plugins.at(-1)?.id).toBe('next-cookies');
   });
 });

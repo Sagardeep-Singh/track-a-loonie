@@ -43,7 +43,8 @@ billed through Stripe):
 
 1. In Stripe, create a Product per paid plan with a monthly Price and, if you want, a yearly one on
    the same Product, and give the Product this metadata: `plan=true`, `limit_accounts=unlimited`, `history_months=all`, `feature_trends=true`,
-   `feature_reimbursements=true`, `feature_statement_cycles=true`, `feature_push_reminders=true`.
+   `feature_reimbursements=true`, `feature_statement_cycles=true`, `feature_push_reminders=true`,
+   `feature_ai_connector=true`.
    A missing or malformed key falls back to the Free value (2 accounts, 12 months, no Plus
    features), which lives in `lib/billing/entitlements.ts`.
 2. Set `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and `STRIPE_WEBHOOK_SECRET`.

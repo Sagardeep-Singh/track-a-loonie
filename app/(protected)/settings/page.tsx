@@ -9,6 +9,8 @@ import { getAiSettings, listAiModels } from '@/lib/services/aiSettings';
 import { getBudgetSettings } from '@/lib/services/zeroBased';
 import { listAccounts } from '@/lib/services/accounts';
 import { getBillingSummary } from '@/lib/services/billing';
+import { listConnectedApps } from '@/lib/services/connectedApps';
+import { connectorResource } from '@/lib/auth/connector';
 
 const SettingsPage = async (): Promise<React.ReactElement> => {
   const session = await getServerAuthSession();
@@ -21,6 +23,7 @@ const SettingsPage = async (): Promise<React.ReactElement> => {
     budgetSettings,
     accounts,
     billing,
+    connectedApps,
   ] = await Promise.all([
     userHasPassword(session!.user.id),
     getReminderPreference(session!.user.id),
@@ -34,6 +37,7 @@ const SettingsPage = async (): Promise<React.ReactElement> => {
     getBudgetSettings(session!.user.id),
     listAccounts(session!.user.id),
     getBillingSummary(session!.user.id),
+    listConnectedApps(session!.user.id),
   ]);
 
   return (
@@ -54,6 +58,8 @@ const SettingsPage = async (): Promise<React.ReactElement> => {
         // balance-tracked accounts are always off-budget
         accounts={accounts.filter((a) => !a.tracksBalance)}
         billing={billing}
+        connectorUrl={connectorResource()}
+        connectedApps={connectedApps}
       />
       <SourceLink className="mt-12 text-center" />
     </div>
