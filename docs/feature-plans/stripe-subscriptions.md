@@ -253,7 +253,8 @@ Free limits live in code (`FREE_ENTITLEMENTS`), not in a row or in Stripe.
 **Manage**
 
 - `POST /api/billing/portal` → `createPortalSession(userId)` returns the Customer Portal URL.
-  Card updates happen there; it can cancel too.
+  Card updates happen there; it can cancel too. It opens in a new tab, so the app stays open
+  behind it, and the Plan card refreshes when the user comes back.
 - `PATCH /api/billing/subscription { cancelAtPeriodEnd }` → `setCancelAtPeriodEnd(userId, cancel)`
   cancels at period end or resumes, from the Plan card in Settings.
 - `GET /api/billing/yearly` → `previewYearlySwitch(userId)` returns what Stripe would charge now;
