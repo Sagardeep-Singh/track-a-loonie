@@ -629,6 +629,8 @@ model Subscription {
   status               SubscriptionStatus
   currentPeriodEnd     DateTime
   cancelAtPeriodEnd    Boolean            @default(false)
+  /// the currentPeriodEnd the last renewal notice was sent for
+  renewalNoticeFor     DateTime?
   updatedAt            DateTime           @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

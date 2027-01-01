@@ -164,9 +164,10 @@ test('savings goal: a category takes a goal or a spending limit, not both', asyn
   });
   expect(limit.status()).toBe(400);
 
-  // a target month in the past is refused with a readable message
+  // a target month in the past is refused with a readable message. A year ago, since
+  // month - 1 isn't a real month in January.
   const past = await page.request.post('/api/savings-goals', {
-    data: { newCategoryName: 'Car', targetAmount: 100, targetMonth: month - 1 },
+    data: { newCategoryName: 'Car', targetAmount: 100, targetMonth: month - 100 },
   });
   expect(past.status()).toBe(400);
   expect((await past.json()).error).toContain('this month or later');

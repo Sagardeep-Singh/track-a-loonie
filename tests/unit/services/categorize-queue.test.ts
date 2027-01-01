@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
@@ -17,6 +17,14 @@ beforeEach(() => {
 });
 
 describe('getCategorizeQueue', () => {
+  // Date labels drop the year only for the current one, so pin it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-15T12:00:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('attaches the lowest-priority matching rule as a suggestion, and leaves unmatched rows without one', async () => {
     prismaMock.categoryRule.findMany.mockResolvedValue([
       {

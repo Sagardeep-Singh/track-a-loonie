@@ -25,6 +25,18 @@ const submitSignup = async (
   await page.getByRole('button', { name: 'Create account' }).click();
 };
 
+test('sign-up links to the terms and privacy pages in a new tab', async ({ page }) => {
+  await page.goto('/signup');
+  for (const [name, path] of [
+    ['Terms', 'terms'],
+    ['Privacy page', 'privacy'],
+  ]) {
+    const link = page.getByRole('link', { name, exact: true });
+    await expect(link).toHaveAttribute('href', `https://legal.e2e-fixture.test/${path}`);
+    await expect(link).toHaveAttribute('target', '_blank');
+  }
+});
+
 test('signs up with name/email/password, signs in, and lands on an empty dashboard', async ({
   page,
 }) => {

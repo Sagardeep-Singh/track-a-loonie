@@ -7,6 +7,7 @@ import { formatPlanPrice, intervalLabel, yearlySaving } from '@/lib/billing/form
 import { getBillingSummary, listPlans } from '@/lib/services/billing';
 import { EmbeddedCheckoutForm } from '@/components/billing/embedded-checkout-form';
 import { PlanFeatures } from '@/components/billing/plan-features';
+import { LegalAgreement } from '@/components/legal/legal-agreement';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { TAB_TRACK, tabClass } from '@/lib/ui/choice';
@@ -139,6 +140,7 @@ const UpgradePage = async ({
           </p>
         </Card>
         <div className="min-w-0">
+          <LegalAgreement action="subscribing" className="mb-4" />
           <EmbeddedCheckoutForm publishableKey={publishableKey} priceId={price.id} />
         </div>
       </div>

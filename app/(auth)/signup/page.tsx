@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { SignUpForm } from '@/components/auth/signup-form';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { AuthAside } from '@/components/auth/auth-aside';
+import { LegalAgreement } from '@/components/legal/legal-agreement';
 import { nextQuery } from '@/lib/auth/return-to';
 
 // Forced dynamic so `googleConfigured` is read per-request, not baked into a
@@ -36,6 +37,7 @@ const SignUpPage = async ({
               <GoogleSignInButton label="Continue with Google" next={next} />
             </>
           )}
+          <LegalAgreement action="creating an account" className="mt-4 text-center" />
           <p className="text-ink-muted mt-6 text-center text-sm">
             Already have an account?{' '}
             <Link href={`/login${nextQuery(next)}`} className="text-iris font-medium">
