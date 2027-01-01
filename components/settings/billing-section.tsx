@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CreditCard } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { getJSON, patchJSON, postJSON } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -36,6 +36,7 @@ const statusLine = (billing: BillingSummary): string => {
 export const BillingSection = ({ billing }: { billing: BillingSummary }): React.ReactElement => {
   const router = useRouter();
   const [opening, setOpening] = useState(false);
+  const [portalOpened, setPortalOpened] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [loadingYearly, setLoadingYearly] = useState(false);
   const [yearlySwitch, setYearlySwitch] = useState<YearlySwitchPreview | null>(null);
@@ -43,16 +44,42 @@ export const BillingSection = ({ billing }: { billing: BillingSummary }): React.
   const [refreshing, startRefresh] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  // The card or plan may have changed in the portal's tab, so refresh on the way back.
+  useEffect(() => {
+    if (!portalOpened) return;
+    const refreshOnReturn = (): void => {
+      if (document.visibilityState !== 'visible') return;
+      setPortalOpened(false);
+      startRefresh(() => router.refresh());
+    };
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    return () => document.removeEventListener('visibilitychange', refreshOnReturn);
+  }, [portalOpened, router]);
+
+  /** Opens Stripe's portal in its own tab, so the app stays open behind it. */
   const openPortal = async (): Promise<void> => {
+    // opened before the request: browsers block a tab that opens after an await
+    const tab = window.open('', '_blank');
+    if (tab) {
+      tab.opener = null;
+      tab.document.title = 'Opening billing…';
+    }
     setOpening(true);
     setError(null);
     const result = await postJSON<{ url: string }>('/api/billing/portal');
+    setOpening(false);
     if (!result.ok) {
-      setOpening(false);
+      tab?.close();
       setError(result.error ?? "Couldn't open billing. Try again in a moment.");
       return;
     }
-    window.location.assign(result.data.url);
+    if (!tab) {
+      // new tabs are blocked: open it here, Stripe's page links back to Settings
+      window.location.assign(result.data.url);
+      return;
+    }
+    setPortalOpened(true);
+    tab.location.replace(result.data.url);
   };
 
   const setCancel = async (cancelAtPeriodEnd: boolean): Promise<void> => {
@@ -125,8 +152,8 @@ export const BillingSection = ({ billing }: { billing: BillingSummary }): React.
                   Cancel {billing.planName}
                 </Button>
               ))}
-            <Button variant="secondary" icon={CreditCard} loading={opening} onClick={openPortal}>
-              Manage billing
+            <Button variant="secondary" icon={ExternalLink} loading={opening} onClick={openPortal}>
+              Manage billing <span className="sr-only">(opens in a new tab)</span>
             </Button>
           </div>
         ) : (
