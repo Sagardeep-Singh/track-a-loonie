@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { shiftMonth } from '../../lib/date';
 import { signUpThenSignIn } from './fixtures/auth';
 
 /**
@@ -166,7 +167,7 @@ test('savings goal: a category takes a goal or a spending limit, not both', asyn
 
   // a target month in the past is refused with a readable message
   const past = await page.request.post('/api/savings-goals', {
-    data: { newCategoryName: 'Car', targetAmount: 100, targetMonth: month - 1 },
+    data: { newCategoryName: 'Car', targetAmount: 100, targetMonth: shiftMonth(month, -1) },
   });
   expect(past.status()).toBe(400);
   expect((await past.json()).error).toContain('this month or later');
