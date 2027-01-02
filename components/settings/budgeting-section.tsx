@@ -137,7 +137,7 @@ export const BudgetingSection = ({
           <div className="text-ink-muted mt-0.5 text-xs">
             {inExpenseMonth
               ? 'Taken off the expense they pay back, in that month. Past months can change.'
-              : 'Count as income when the money arrives. Expenses stay in full in the month you spent.'}
+              : 'Count as income when the money arrives. Budgets leave out what was paid back in the same month.'}
           </div>
         </div>
         <PillGroup>

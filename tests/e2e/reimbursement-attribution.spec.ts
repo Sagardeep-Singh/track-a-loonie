@@ -82,3 +82,61 @@ test('a reimbursable expense stays in full in its month unless the user picks th
   await page.goto('/budgets?month=202601');
   await expect(budgetCard(page)).toContainText('$100.00 spent of $400.00');
 });
+
+test('money paid back in the same month comes off the budget, and Transactions says why', async ({
+  page,
+}) => {
+  await setUp(page);
+  const post = async (url: string, data: Record<string, unknown>): Promise<{ id: string }> => {
+    const res = await page.request.post(url, { data });
+    expect(res.ok(), url).toBe(true);
+    return (await res.json()) as { id: string };
+  };
+  const [account] = await (await page.request.get('/api/accounts')).json();
+  const categories: { id: string; name: string }[] = await (
+    await page.request.get('/api/categories')
+  ).json();
+  const categoryId = categories.find((c) => c.name === 'Work meals')!.id;
+  const tx = (data: Record<string, unknown>): Promise<{ id: string }> =>
+    post('/api/transactions', { accountId: account.id, ...data });
+  const taxi = await tx({
+    type: 'EXPENSE',
+    amount: 50,
+    date: '2026-03-06',
+    payee: 'Client taxi',
+    categoryId,
+    isReimbursable: true,
+    reimbursementExpectedAmount: 50,
+  });
+  const payback = await tx({
+    type: 'INCOME',
+    amount: 50,
+    date: '2026-03-20',
+    payee: 'Taxi payback',
+  });
+  await post('/api/reimbursement-links', {
+    expenseTransactionId: taxi.id,
+    incomeTransactionId: payback.id,
+    amount: 50,
+  });
+
+  await page.goto('/budgets?month=202603');
+  await expect(budgetCard(page)).toContainText('$90.00 spent of $400.00');
+  await page.getByRole('link', { name: 'Work meals' }).click();
+
+  const totals = page.getByTestId('transactions-summary');
+  await expect(totals).toContainText('$140.00');
+  await expect(totals.getByTestId('budget-comparison')).toContainText(
+    'Budgets counts $90.00 as spent here',
+  );
+  await expect(totals.getByTestId('budget-comparison')).toContainText(
+    '$50.00 was paid back this month',
+  );
+
+  // January matches the ledger (its payback came later), so there's no note
+  await page.goto(
+    `/transactions?from=2026-01-01&to=2026-01-31&categoryIds=${categoryId}&type=EXPENSE`,
+  );
+  await expect(totals).toContainText('$100.00');
+  await expect(totals.getByTestId('budget-comparison')).toHaveCount(0);
+});

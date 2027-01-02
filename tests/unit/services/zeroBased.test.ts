@@ -290,7 +290,42 @@ describe('getZbbMonth', () => {
       {
         amount: 20,
         expenseTransactionId: 'lunch',
-        expense: { categoryId: 'food', date: new Date('2026-10-04') },
+        expense: { categoryId: 'food', date: new Date('2026-10-04'), amount: 60 },
+      },
+    ]);
+
+    const result = await getZbbMonth('user-1', 202610);
+
+    expect(result.categories.find((c) => c.categoryId === 'food')?.activity).toBe('40.00');
+  });
+
+  it('by default returns only money paid back in the same month', async () => {
+    zeroBased();
+    mockTransactions({
+      expenses: [
+        {
+          id: 'lunch',
+          categoryId: 'food',
+          amount: 60,
+          date: new Date('2026-10-04'),
+          isTransfer: false,
+          transferMatchId: null,
+        },
+      ],
+    });
+    const expense = { categoryId: 'food', date: new Date('2026-10-04'), amount: 60 };
+    prismaMock.reimbursementLink.findMany.mockResolvedValue([
+      {
+        amount: 20,
+        expenseTransactionId: 'lunch',
+        expense,
+        income: { date: new Date('2026-10-20') },
+      },
+      {
+        amount: 30,
+        expenseTransactionId: 'lunch',
+        expense,
+        income: { date: new Date('2026-11-02') },
       },
     ]);
 
@@ -317,7 +352,6 @@ describe('getZbbMonth', () => {
     const result = await getZbbMonth('user-1', 202610);
 
     expect(result.categories.find((c) => c.categoryId === 'food')?.activity).toBe('60.00');
-    expect(prismaMock.reimbursementLink.findMany).not.toHaveBeenCalled();
   });
 
   it('counts a spread expense through its monthly shares, keeping Ready to Assign whole', async () => {

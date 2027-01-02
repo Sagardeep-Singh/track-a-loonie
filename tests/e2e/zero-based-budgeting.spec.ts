@@ -76,6 +76,10 @@ test('zero-based budgeting: enable, assign, cover an overspend, switch back', as
   expect(spent.ok()).toBe(true);
   await page.reload();
   await expect(row(page, 'Groceries').getByTestId('zbb-available')).toHaveText('-$100.00');
+  // the category opens the transactions behind what it spent
+  await expect(
+    row(page, 'Groceries').getByRole('link', { name: 'Groceries', exact: true }),
+  ).toHaveAttribute('href', new RegExp(`/transactions\\?.*categoryIds=${groceries.id}`));
   // spending already assigned money leaves Ready to Assign at zero
   await expect(ready).toContainText('$0.00');
 

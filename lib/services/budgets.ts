@@ -1,7 +1,7 @@
 import { monthRange } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { ServiceValidationError } from '@/lib/services/common';
-import { listReimbursedAmounts } from '@/lib/services/reimbursements';
+import { listBudgetReimbursedAmounts } from '@/lib/services/reimbursements';
 import { categoryHasGoal } from '@/lib/services/savingsGoals';
 import { listSpreadSharesInRange } from '@/lib/services/spreadExpenses';
 import type { CreateBudgetInput, UpdateBudgetInput } from '@/lib/validators/budgets';
@@ -50,9 +50,9 @@ export const listBudgets = async (userId: string, month: number): Promise<Fronte
       },
       _sum: { amount: true },
     }),
-    // with the expense-month setting, reimbursements net out of the expense's
-    // month; by default spend stays in full (see listReimbursedAmounts)
-    listReimbursedAmounts(userId, start, end),
+    // money paid back in the expense's own month isn't spending; a later
+    // reimbursement only counts with the expense-month setting
+    listBudgetReimbursedAmounts(userId, start, end),
     listSpreadSharesInRange(userId, month, month),
   ]);
 

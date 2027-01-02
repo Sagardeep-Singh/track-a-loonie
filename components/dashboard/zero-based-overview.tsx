@@ -3,9 +3,9 @@ import { ArrowRight } from 'lucide-react';
 import { Ring } from '@/components/ui/ring';
 import { Section } from '@/components/ui/section';
 import {
-  overviewCategoryHref,
   overviewExpenseHref,
   overviewIncomeHref,
+  zeroBasedCategoryHref,
 } from '@/lib/dashboard/drilldown';
 import { MonthPanel } from '@/components/dashboard/month-hero';
 import type { MonthTiming } from '@/lib/dashboard/month-summary';
@@ -37,7 +37,7 @@ const READY_COLOR = 'var(--line)';
 
 const actionHref = (action: NonNullable<Suggestion['action']>, month: number): string => {
   if (action.kind === 'categorize') return '/categorize';
-  if (action.kind === 'category') return overviewCategoryHref(month, [action.categoryId]);
+  if (action.kind === 'category') return zeroBasedCategoryHref(month, action.categoryId);
   return `/budgets?month=${action.month}`;
 };
 
@@ -237,7 +237,7 @@ export const ZbbHealthCard = ({
                 data-testid={`zbb-health-${h.categoryName}`}
               >
                 <Link
-                  href={overviewCategoryHref(data.month, [h.categoryId])}
+                  href={zeroBasedCategoryHref(data.month, h.categoryId)}
                   className="hover:bg-paper-raised flex items-center gap-4 py-2.5"
                 >
                   <Ring

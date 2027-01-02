@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { shiftMonth } from '../../lib/date';
 import { signUpThenSignIn } from './fixtures/auth';
 
 /**
@@ -166,7 +167,7 @@ test('savings goal: a category takes a goal or a spending limit, not both', asyn
 
   // a target month in the past is refused with a readable message
   const past = await page.request.post('/api/savings-goals', {
-    data: { newCategoryName: 'Car', targetAmount: 100, targetMonth: month - 1 },
+    data: { newCategoryName: 'Car', targetAmount: 100, targetMonth: shiftMonth(month, -1) },
   });
   expect(past.status()).toBe(400);
   expect((await past.json()).error).toContain('this month or later');
@@ -200,7 +201,7 @@ test('savings goal in zero-based mode: the monthly need is the target', async ({
   await expect(page.getByTestId('goal-Emergency fund')).toContainText('$100.00 of $600.00');
 
   // the goal is a table row here, not a card as well
-  await expect(page.getByRole('link', { name: 'Emergency fund' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Emergency fund', exact: true })).toHaveCount(1);
 
   // the zero-based Overview shows categories as rings, the goal among them
   await page.goto('/dashboard');

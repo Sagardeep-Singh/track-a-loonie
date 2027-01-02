@@ -33,6 +33,11 @@ export const overviewCategoryHref = (month: number, categoryIds: string[]): stri
     ...(categoryIds.length > 0 ? { categoryIds } : { uncategorizedOnly: true }),
   });
 
+/** A zero-based category's activity. Transfers stay listed: one that moves
+ * money out of the budget, like to savings, counts as spending there. */
+export const zeroBasedCategoryHref = (month: number, categoryId: string): string =>
+  transactionsHref({ ...monthToRange(month), type: 'EXPENSE', categoryIds: [categoryId] });
+
 /** One day of `month`, optionally opening a transaction's detail drawer. */
 export const overviewDayHref = (month: number, day: number, transactionId?: string): string => {
   const date = `${Math.floor(month / 100)}-${pad2(month % 100)}-${pad2(day)}`;

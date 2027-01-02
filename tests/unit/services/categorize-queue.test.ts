@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
@@ -14,6 +14,12 @@ const { getCategorizeProgress, getCategorizeQueue, getFrequentCategoryIds } =
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // day labels add the year once it isn't the current one
+  vi.useFakeTimers({ now: new Date('2026-03-10T12:00:00Z'), toFake: ['Date'] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('getCategorizeQueue', () => {

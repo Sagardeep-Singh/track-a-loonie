@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRightLeft, Check, Goal, Target } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import { cn } from '@/lib/cn';
 import { CLOSE_AT } from '@/lib/ui/budget-status';
 import { monthLabel } from '@/lib/period-selection';
 import type { FrontendZbbCategory, FrontendZbbMonth } from '@/lib/services/zeroBased';
+import { zeroBasedCategoryHref } from '@/lib/dashboard/drilldown';
 import { formatMoney } from '@/lib/format';
 
 const withoutKey = (record: Record<string, string>, key: string): Record<string, string> => {
@@ -293,7 +295,12 @@ export const ZeroBasedView = ({
                       status={overspent ? 'over' : spentFraction(c) >= CLOSE_AT ? 'close' : 'fine'}
                     />
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold">{c.categoryName}</div>
+                      <Link
+                        href={zeroBasedCategoryHref(month, c.categoryId)}
+                        className="block truncate text-sm font-semibold underline-offset-2 hover:underline"
+                      >
+                        {c.categoryName}
+                      </Link>
                       <div className="text-ink-muted flex flex-wrap items-center gap-x-1.5 font-mono text-xs tabular-nums">
                         {Number(c.carriedIn) !== 0 && (
                           <span>{formatMoney(c.carriedIn)} carried in,</span>
@@ -345,8 +352,14 @@ export const ZeroBasedView = ({
                       flattens this wrapper so each lands in its own column. */}
                   <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:contents">
                     <div className="text-ink-muted font-mono text-sm tabular-nums sm:text-right">
-                      <span className="sm:hidden">Spent </span>
-                      {formatMoney(c.activity)}
+                      <Link
+                        href={zeroBasedCategoryHref(month, c.categoryId)}
+                        aria-label={`Spent ${formatMoney(c.activity)}, view ${c.categoryName} transactions`}
+                        className="hover:text-iris relative underline underline-offset-3 after:absolute after:-inset-3 lg:after:-inset-1"
+                      >
+                        <span className="sm:hidden">Spent </span>
+                        {formatMoney(c.activity)}
+                      </Link>
                     </div>
                     <div className="ml-auto flex items-center justify-end gap-2 sm:contents">
                       {/* no column headers on mobile, and Left matches Assigned

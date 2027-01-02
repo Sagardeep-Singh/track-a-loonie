@@ -438,7 +438,8 @@ export const TransactionsView = ({
     });
   };
 
-  const { summary, mobileSummary, desktopCount, totalCount, uncategorizedCount } = pages[0];
+  const { summary, mobileSummary, desktopCount, totalCount, uncategorizedCount, budgetComparison } =
+    pages[0];
 
   // Only depends on `pages`, so typing doesn't rebuild it.
   const { rows, dayTotals, runningBalance, days } = useMemo(() => {
@@ -628,6 +629,7 @@ export const TransactionsView = ({
           summary={includeInTotals(toTotals(summary, desktopCount), inclusion)}
           inclusion={inclusion}
           onInclusionChange={setInclusion}
+          budgetComparison={budgetComparison}
         />
       </div>
 
@@ -817,6 +819,8 @@ export const TransactionsView = ({
           summary={includeInTotals(toTotals(mobileSummary, totalCount), inclusion)}
           inclusion={inclusion}
           onInclusionChange={setInclusion}
+          // search narrows the mobile totals, so they no longer compare
+          budgetComparison={mobileSearch.trim() === '' ? budgetComparison : null}
           className={cn('mt-3.5 transition-opacity', pending && 'opacity-60')}
         />
 

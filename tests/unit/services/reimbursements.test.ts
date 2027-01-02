@@ -860,7 +860,7 @@ describe('listReimbursedAmounts (expense-month setting)', () => {
       {
         amount: 25,
         expenseTransactionId: 'exp-1',
-        expense: { categoryId: 'cat-1', date: new Date('2026-01-15') },
+        expense: { categoryId: 'cat-1', date: new Date('2026-01-15'), amount: 80 },
       },
     ]);
     prismaMock.transaction.findMany.mockResolvedValue([]);
@@ -895,7 +895,7 @@ describe('listReimbursedAmounts (expense-month setting)', () => {
       {
         amount: 10,
         expenseTransactionId: 'exp-1',
-        expense: { categoryId: 'cat-1', date: new Date('2026-01-15') },
+        expense: { categoryId: 'cat-1', date: new Date('2026-01-15'), amount: 80 },
       },
     ]);
     prismaMock.transaction.findMany.mockResolvedValue([
