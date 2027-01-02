@@ -16,7 +16,7 @@ import { currentMonthNumber, formatMoney } from '@/lib/format';
 import { getEffectiveLimits } from '@/lib/services/budgets';
 import { ServiceValidationError } from '@/lib/services/common';
 import { getGoalEffects, getGoalTargets } from '@/lib/services/savingsGoals';
-import { fromCents, listReimbursedAmounts, toCents } from '@/lib/services/reimbursements';
+import { fromCents, listBudgetReimbursedAmounts, toCents } from '@/lib/services/reimbursements';
 import { allocateSpread } from '@/lib/spread';
 import type {
   BudgetModeInput,
@@ -170,9 +170,28 @@ const onBudgetBalanceCents = async (userId: string, accountIds: string[]): Promi
 };
 
 /**
+ * Match ids of the given transfer legs whose other side sits outside the
+ * budget: that money left the budget, so it counts as spending.
+ */
+export const listTransfersLeavingBudget = async (
+  userId: string,
+  accountIds: string[],
+  legs: { isTransfer: boolean; transferMatchId: string | null }[],
+): Promise<Set<string | null>> => {
+  const matchIds = [
+    ...new Set(legs.flatMap((t) => (t.isTransfer && t.transferMatchId ? [t.transferMatchId] : []))),
+  ];
+  if (matchIds.length === 0) return new Set();
+  const counterparts = await prisma.transaction.findMany({
+    where: { userId, transferMatchId: { in: matchIds }, accountId: { notIn: accountIds } },
+    select: { transferMatchId: true },
+  });
+  return new Set(counterparts.map((t) => t.transferMatchId));
+};
+
+/**
  * Category activity from the start month on: categorized EXPENSEs on on-budget
- * accounts, net of reimbursements (only with the expense-month
- * setting, as in `listBudgets`). A transfer leg counts only when its counterpart sits on an
+ * accounts, net of reimbursements the same way as `listBudgets`. A transfer leg counts only when its counterpart sits on an
  * off-budget account — money leaving the budget for savings is spending from
  * the budget's point of view; a card payment between two on-budget accounts
  * isn't. A spread expense counts through its monthly shares, like everywhere
@@ -208,21 +227,10 @@ const categoryActivity = async (
     },
   });
 
-  const matchIds = [
-    ...new Set(
-      expenses.flatMap((t) => (t.isTransfer && t.transferMatchId ? [t.transferMatchId] : [])),
-    ),
-  ];
-  const [leavingBudget, reimbursed] = await Promise.all([
-    matchIds.length > 0
-      ? prisma.transaction.findMany({
-          where: { userId, transferMatchId: { in: matchIds }, accountId: { notIn: accountIds } },
-          select: { transferMatchId: true },
-        })
-      : Promise.resolve([]),
-    listReimbursedAmounts(userId, start, OPEN_END),
+  const [leavingIds, reimbursed] = await Promise.all([
+    listTransfersLeavingBudget(userId, accountIds, expenses),
+    listBudgetReimbursedAmounts(userId, start, OPEN_END),
   ]);
-  const leavingIds = new Set(leavingBudget.map((t) => t.transferMatchId));
 
   const cells: ZbbCell[] = [];
   const onBudgetExpenseIds = new Set<string>();

@@ -215,7 +215,7 @@ describe('listBudgets reimbursement net-out (expense-month setting)', () => {
       {
         amount: 40,
         expenseTransactionId: 'tx-1',
-        expense: { categoryId: 'cat-1', date: new Date('2026-03-05') },
+        expense: { categoryId: 'cat-1', date: new Date('2026-03-05'), amount: 100 },
       },
     ]);
 
@@ -241,7 +241,7 @@ describe('listBudgets reimbursement net-out (expense-month setting)', () => {
       {
         amount: 50,
         expenseTransactionId: 'tx-1',
-        expense: { categoryId: 'cat-1', date: new Date('2026-03-05') },
+        expense: { categoryId: 'cat-1', date: new Date('2026-03-05'), amount: 100 },
       },
     ]);
 
@@ -270,7 +270,7 @@ describe('listBudgets reimbursement net-out (expense-month setting)', () => {
       {
         amount: 20,
         expenseTransactionId: 'tx-1',
-        expense: { categoryId: 'cat-1', date: new Date('2026-01-10') },
+        expense: { categoryId: 'cat-1', date: new Date('2026-01-10'), amount: 100 },
       },
     ]);
 
@@ -325,7 +325,24 @@ describe('createBudget', () => {
 });
 
 describe('listBudgets reimbursement net-out (default)', () => {
-  it('keeps spend in full: reimbursements are income, not negative spend', async () => {
+  const link = (amount: number, arrived: string): Record<string, unknown> => ({
+    amount,
+    expenseTransactionId: 'tx-1',
+    expense: { categoryId: 'cat-1', date: new Date('2026-03-05'), amount: 90 },
+    income: { date: new Date(arrived) },
+  });
+
+  it.each([
+    ['takes off a full reimbursement from the same month', [link(90, '2026-03-31')], '60.00'],
+    ['takes off only the part paid back', [link(40, '2026-03-20')], '110.00'],
+    ['keeps spend in full when the money arrives later', [link(90, '2026-04-01')], '150.00'],
+    [
+      'only takes off the part that arrived in the month',
+      [link(40, '2026-03-20'), link(50, '2026-04-02')],
+      '110.00',
+    ],
+    ['never lets an overpayment hide other spending', [link(120, '2026-03-20')], '60.00'],
+  ])('%s', async (_name, links, spent) => {
     prismaMock.budget.findMany.mockResolvedValue([
       {
         id: 'b1',
@@ -335,13 +352,14 @@ describe('listBudgets reimbursement net-out (default)', () => {
         category: { name: 'Groceries' },
       },
     ]);
+    // the $90 reimbursable expense plus $60 of other spending
     prismaMock.transaction.groupBy.mockResolvedValue([
-      { categoryId: 'cat-1', _sum: { amount: 90 } },
+      { categoryId: 'cat-1', _sum: { amount: 150 } },
     ]);
+    prismaMock.reimbursementLink.findMany.mockResolvedValue(links);
 
     const result = await listBudgets('user-1', 202603);
 
-    expect(result[0].spent).toBe('90.00');
-    expect(prismaMock.reimbursementLink.findMany).not.toHaveBeenCalled();
+    expect(result[0].spent).toBe(spent);
   });
 });

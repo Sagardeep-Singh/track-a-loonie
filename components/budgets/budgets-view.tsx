@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { FormError, Label, Select } from '@/components/ui/field';
 import { MoneyInput } from '@/components/ui/money-input';
@@ -229,7 +229,7 @@ export const BudgetsView = ({
                   <div
                     key={budget.id}
                     style={{ '--i': index } as React.CSSProperties}
-                    className="stagger-item bg-paper-raised rounded-card relative flex items-center gap-4 p-4.5 transition-colors sm:gap-5.5 sm:p-5.5"
+                    className="group stagger-item bg-paper-raised rounded-card relative flex items-center gap-4 p-4.5 transition-colors sm:gap-5.5 sm:p-5.5"
                   >
                     <Ring
                       share={limit > 0 ? spent / limit : spent > 0 ? 1 : 0}
@@ -267,6 +267,14 @@ export const BudgetsView = ({
                       <div className="text-ink-muted mt-0.5 text-sm">
                         {formatMoney(spent)} spent of {formatMoney(limit)}
                       </div>
+                      {/* visible cue for the stretched link above */}
+                      <span
+                        aria-hidden="true"
+                        className="text-iris mt-1 flex items-center gap-1 text-sm font-semibold group-hover:underline"
+                      >
+                        View transactions
+                        <ArrowRight size={14} />
+                      </span>
                       {editingId === budget.id ? (
                         <div className="relative z-10 mt-2.5">
                           <form

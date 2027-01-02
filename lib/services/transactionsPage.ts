@@ -2,6 +2,11 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { needsCategory } from '@/lib/transactions/transaction-filters';
 import { ServiceValidationError } from '@/lib/services/common';
+import {
+  comparableBudget,
+  getBudgetComparison,
+  type BudgetComparison,
+} from '@/lib/services/budgetComparison';
 import { clampRangeToHistory } from '@/lib/services/entitlements';
 import {
   fromCents,
@@ -69,6 +74,8 @@ export type TransactionsPageResult = {
   mobileSummary: TransactionSummary;
   /** full-day totals for each day this page touches */
   dayTotals: DayTotal[];
+  /** set on the first page when the scope is one category over one month */
+  budgetComparison: BudgetComparison | null;
 };
 
 const ORDER_BY: Prisma.TransactionOrderByWithRelationInput[] = [{ date: 'desc' }, { id: 'desc' }];
@@ -283,6 +290,8 @@ const pageDayWindow = (rows: { date: Date }[]): { start: Date; end: Date } => {
   return { start, end };
 };
 
+type PageWithoutComparison = Omit<TransactionsPageResult, 'budgetComparison'>;
+
 type PageAggregates = Pick<
   TransactionsPageResult,
   'totalCount' | 'desktopCount' | 'uncategorizedCount' | 'summary' | 'mobileSummary'
@@ -292,7 +301,7 @@ const toPageResult = (
   rows: Parameters<typeof toFrontend>[0][],
   page: { hasMore: boolean; runningBalanceCents: number; byDay: Map<string, number> },
   aggregates: PageAggregates,
-): TransactionsPageResult => {
+): PageWithoutComparison => {
   const oldest = rows[rows.length - 1];
   return {
     rows: rows.map(toFrontend),
@@ -314,7 +323,7 @@ const getPageModeA = async (
   cursor: TransactionCursor | null,
   pendingReimbursementIds: string[] | undefined,
   inExpenseMonth: boolean,
-): Promise<TransactionsPageResult> => {
+): Promise<PageWithoutComparison> => {
   const where = buildTransactionWhere(userId, request, {
     mobile: true,
     pendingReimbursementIds,
@@ -400,7 +409,7 @@ const getPageModeB = async (
   cursor: TransactionCursor | null,
   pendingReimbursementIds: string[] | undefined,
   inExpenseMonth: boolean,
-): Promise<TransactionsPageResult> => {
+): Promise<PageWithoutComparison> => {
   // Pill filters are skipped here so the same scan counts the badge; applied in JS below.
   const scan = (await prisma.transaction.findMany({
     where: buildTransactionWhere(userId, withoutPillFilters(request), {
@@ -482,13 +491,18 @@ export const getTransactionsPage = async (
     cursor = decodeTransactionCursor(request.cursor);
     if (!cursor) throw new ServiceValidationError('Invalid cursor');
   }
-  const [pendingReimbursementIds, inExpenseMonth] = await Promise.all([
+  const comparable = cursor ? null : comparableBudget(request.filters);
+  const [pendingReimbursementIds, inExpenseMonth, budgetComparison] = await Promise.all([
     request.filters.pendingReimbursementsOnly
       ? listPendingReimbursementExpenseIds(userId)
       : Promise.resolve(undefined),
     getReimbursementsInExpenseMonth(userId),
+    comparable
+      ? getBudgetComparison(userId, comparable.categoryId, comparable.month)
+      : Promise.resolve(null),
   ]);
-  return needsModeB(request)
+  const page = await (needsModeB(request)
     ? getPageModeB(userId, request, cursor, pendingReimbursementIds, inExpenseMonth)
-    : getPageModeA(userId, request, cursor, pendingReimbursementIds, inExpenseMonth);
+    : getPageModeA(userId, request, cursor, pendingReimbursementIds, inExpenseMonth));
+  return { ...page, budgetComparison };
 };

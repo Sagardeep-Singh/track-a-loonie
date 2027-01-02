@@ -1,6 +1,10 @@
+import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { Money } from '@/components/ui/money';
 import { cn } from '@/lib/cn';
+import { formatMoney } from '@/lib/format';
+import type { BudgetComparison } from '@/lib/services/budgetComparison';
+import { transactionDetailHref } from '@/lib/transactions/transaction-filters';
 import type { TotalsInclusion, TransactionSummary } from '@/lib/transactions/transaction-summary';
 
 const Stat = ({
@@ -23,6 +27,58 @@ const Stat = ({
   </div>
 );
 
+/** Why Budgets shows a different number for this category and month. */
+const BudgetNote = ({
+  comparison,
+  showIncome,
+}: {
+  comparison: BudgetComparison;
+  showIncome: boolean;
+}): React.ReactElement => (
+  <div
+    data-testid="budget-comparison"
+    className="border-line text-ink-muted mt-3 border-t pt-2.5 text-xs leading-normal"
+  >
+    <p className="text-ink font-semibold">
+      Budgets counts {formatMoney(comparison.spent)} as spent here
+    </p>
+    <ul className="mt-1 flex flex-col gap-1">
+      {comparison.spreadPayments.map((p) => (
+        <li key={p.transactionId}>
+          <Link
+            href={transactionDetailHref(p.date, p.transactionId)}
+            className="text-iris font-semibold hover:underline"
+          >
+            {p.payee ?? 'A payment'}
+          </Link>{' '}
+          is spread over {p.months} months, so {formatMoney(p.counted)} of {formatMoney(p.amount)}{' '}
+          counts this month.
+        </li>
+      ))}
+      {Number(comparison.transfersCounted) > 0 && (
+        <li>
+          {formatMoney(comparison.transfersCounted)} moved to accounts outside your budget counts as
+          spending.
+        </li>
+      )}
+      {Number(comparison.outsideBudget) > 0 && (
+        <li>
+          {formatMoney(comparison.outsideBudget)} paid from accounts outside your budget isn&apos;t
+          counted.
+        </li>
+      )}
+      {Number(comparison.reimbursed) > 0 && (
+        <li>
+          {formatMoney(comparison.reimbursed)} was paid back this month, so it isn&apos;t counted.
+        </li>
+      )}
+      {showIncome && (
+        <li>{formatMoney(comparison.otherIncome)} coming in doesn&apos;t lower what you spent.</li>
+      )}
+    </ul>
+  </div>
+);
+
 /** Period totals for the transactions list. In/Out/Net sit in their own
  * columns so they read at a glance. Transfers get a toggle to
  * include/exclude them. Reimbursement income is ordinary income by default;
@@ -32,16 +88,21 @@ export const TransactionTotals = ({
   summary,
   inclusion,
   onInclusionChange,
+  budgetComparison = null,
   className,
 }: {
   summary: TransactionSummary;
   inclusion: TotalsInclusion;
   onInclusionChange: (inclusion: TotalsInclusion) => void;
+  /** shown only when it differs from the totals above */
+  budgetComparison?: BudgetComparison | null;
   className?: string;
 }): React.ReactElement => {
   const toggles = (
     [{ key: 'transfers', label: 'Transfers', value: summary.transfers }] as const
   ).filter((item) => item.value > 0);
+  // a filter on Out hides the income, so there's nothing to explain
+  const showIncome = summary.credit > 0 && Number(budgetComparison?.otherIncome ?? 0) > 0;
   const excluded = summary.reimbursementIncome > 0;
 
   return (
@@ -117,6 +178,10 @@ export const TransactionTotals = ({
           )}
         </div>
       )}
+      {budgetComparison &&
+        (Number(budgetComparison.spent).toFixed(2) !== summary.debit.toFixed(2) || showIncome) && (
+          <BudgetNote comparison={budgetComparison} showIncome={showIncome} />
+        )}
     </section>
   );
 };

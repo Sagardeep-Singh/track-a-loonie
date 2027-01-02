@@ -457,8 +457,6 @@ describe('getOverviewData', () => {
     expect(result.hero.expense).toBe('100.00');
     expect(result.hero.income).toBe('40.00');
     expect(result.dayBars.find((d) => d.day === 5)?.expense).toBe(100);
-    // nothing to net, so the link table isn't read at all
-    expect(prismaMock.reimbursementLink.findMany).not.toHaveBeenCalled();
   });
 
   it('does not net reimbursements out of the credit card cycle spend', async () => {

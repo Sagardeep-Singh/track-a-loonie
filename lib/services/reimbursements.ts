@@ -1,3 +1,4 @@
+import { monthOfDate } from '@/lib/date';
 import { prisma } from '@/lib/db/prisma';
 import { ServiceValidationError, ReimbursementConflictError } from '@/lib/services/common';
 import { compileRuleMatcher } from '@/lib/services/categorize';
@@ -619,13 +620,40 @@ export const getReimbursementsInExpenseMonth = async (userId: string): Promise<b
   return row?.reimbursementsInExpenseMonth ?? false;
 };
 
+type ReimbursementLinkRow = {
+  amount: unknown;
+  expenseTransactionId: string;
+  expense: { categoryId: string | null; date: Date; amount: unknown };
+};
+
+/** One row per link, capped so an expense never nets out below zero. */
+const toCappedLinkRows = (links: ReimbursementLinkRow[]): ReimbursedExpenseRow[] => {
+  const uncoveredCents = new Map<string, number>();
+  return links.flatMap((link) => {
+    const uncovered = uncoveredCents.get(link.expenseTransactionId) ?? toCents(link.expense.amount);
+    const cents = Math.min(toCents(link.amount), uncovered);
+    uncoveredCents.set(link.expenseTransactionId, uncovered - cents);
+    if (cents <= 0) return [];
+    return [
+      {
+        expenseTransactionId: link.expenseTransactionId,
+        categoryId: link.expense.categoryId,
+        expenseDate: link.expense.date.toISOString(),
+        amount: fromCents(cents),
+      },
+    ];
+  });
+};
+
 /** reimbursed amounts to net out of EXPENSES falling in [start, end) — the
- * net-out source for budgets/overview/trends/zero-based. Empty by default:
+ * net-out source for overview/trends. Empty by default:
  * an expense counts in full in the month it was incurred and its
  * reimbursement is income in the month it arrives. With the expense-month
  * setting it's one row per link, plus a top-up row for an expense the user
  * manually marked fully reimbursed, covering whatever of its expected amount
- * isn't linked. Callers that already read the setting pass it in. */
+ * isn't linked. Links past the expense's own amount are capped, so being paid
+ * back too much on one expense never hides spending on another. Callers that
+ * already read the setting pass it in. */
 export const listReimbursedAmounts = async (
   userId: string,
   start: Date,
@@ -642,7 +670,7 @@ export const listReimbursedAmounts = async (
       select: {
         amount: true,
         expenseTransactionId: true,
-        expense: { select: { categoryId: true, date: true } },
+        expense: { select: { categoryId: true, date: true, amount: true } },
       },
     }),
     prisma.transaction.findMany({
@@ -663,12 +691,7 @@ export const listReimbursedAmounts = async (
       },
     }),
   ]);
-  const linkRows = rows.map((r) => ({
-    expenseTransactionId: r.expenseTransactionId,
-    categoryId: r.expense.categoryId,
-    expenseDate: r.expense.date.toISOString(),
-    amount: fromCents(toCents(r.amount)),
-  }));
+  const linkRows = toCappedLinkRows(rows);
   const topUpRows = manuallyCompleted.flatMap((t) => {
     const linkedCents = t.reimbursementExpenseLinks.reduce((sum, l) => sum + toCents(l.amount), 0);
     const remainingCents = toCents(t.reimbursementExpectedAmount) - linkedCents;
@@ -684,4 +707,33 @@ export const listReimbursedAmounts = async (
       : [];
   });
   return [...linkRows, ...topUpRows];
+};
+
+/** reimbursed amounts that lower a budget's spending, for expenses in
+ * [start, end). With the expense-month setting, the same rows as
+ * `listReimbursedAmounts`. By default only money that arrived in the expense's
+ * own month: a later reimbursement must not reopen a past month's budget. */
+export const listBudgetReimbursedAmounts = async (
+  userId: string,
+  start: Date,
+  end: Date,
+): Promise<ReimbursedExpenseRow[]> => {
+  if (await getReimbursementsInExpenseMonth(userId)) {
+    return listReimbursedAmounts(userId, start, end, true);
+  }
+  const links = await prisma.reimbursementLink.findMany({
+    where: {
+      userId,
+      expense: { type: 'EXPENSE', isTransfer: false, date: { gte: start, lt: end } },
+    },
+    select: {
+      amount: true,
+      expenseTransactionId: true,
+      expense: { select: { categoryId: true, date: true, amount: true } },
+      income: { select: { date: true } },
+    },
+  });
+  return toCappedLinkRows(
+    links.filter((l) => monthOfDate(l.income.date) === monthOfDate(l.expense.date)),
+  );
 };

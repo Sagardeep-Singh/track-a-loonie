@@ -200,7 +200,7 @@ test('savings goal in zero-based mode: the monthly need is the target', async ({
   await expect(page.getByTestId('goal-Emergency fund')).toContainText('$100.00 of $600.00');
 
   // the goal is a table row here, not a card as well
-  await expect(page.getByRole('link', { name: 'Emergency fund' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Emergency fund', exact: true })).toHaveCount(1);
 
   // the zero-based Overview shows categories as rings, the goal among them
   await page.goto('/dashboard');
