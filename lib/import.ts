@@ -1,5 +1,5 @@
 import { isLiabilityAccountType } from '@/lib/account-types';
-import { fromDateKey } from '@/lib/date';
+import { fromDateKey, todayDateKey } from '@/lib/date';
 
 /**
  * CSV sign convention differs by account type: checking/savings/cash
@@ -67,6 +67,25 @@ export const guessSplitColumns = (headers: string[]): { credit: string; debit: s
   };
 };
 
+/** Headers that look like dates, e.g. `Transaction Date` and `Posted Date`. */
+export const dateColumns = (headers: string[]): string[] =>
+  headers.filter((h) => /date/i.test(h) && !/update/i.test(h));
+
+/**
+ * Header guess for the date column. Banks that export two dates often list
+ * the posting date first, which runs a day or more after the purchase, so an
+ * explicit transaction date wins, then any date that isn't a posting one.
+ */
+export const guessDateColumn = (headers: string[]): string => {
+  const columns = dateColumns(headers);
+  return (
+    columns.find((h) => /trans|purchase/i.test(h)) ??
+    columns.find((h) => !/post|settle|process/i.test(h)) ??
+    columns[0] ??
+    ''
+  );
+};
+
 /**
  * Order of the numeric parts in a CSV date column: year-month-day
  * (`2026-10-05`, `20261005`), month-day-year (`10/05/2026`, US banks) or
@@ -115,7 +134,8 @@ const toKey = (year: number, month: number, day: number): string | null => {
 const fullYear = (raw: string): number => (raw.length === 2 ? 2000 + Number(raw) : Number(raw));
 
 // A date may be followed by a time (`2026-10-05 13:45`, `10/05/2026T08:00`),
-// which is ignored: the bank's calendar day is what gets stored.
+// which is ignored: the bank's calendar day is what gets stored. The one
+// exception is a time marked as UTC, see `utcTimestampDay`.
 const END = String.raw`(?=$|[T\s,])`;
 const NUMERIC = new RegExp(String.raw`^(\d{1,4})[-/.](\d{1,2})[-/.](\d{1,4})${END}`);
 const COMPACT = new RegExp(String.raw`^(\d{4})(\d{2})(\d{2})${END}`);
@@ -128,6 +148,24 @@ const DAY_NAME_YEAR = new RegExp(
 const YEAR_NAME_DAY = new RegExp(
   String.raw`^(\d{4})[\s\-/.]+([A-Za-z]{3,9}\.?)[\s\-/.]+(\d{1,2})${END}`,
 );
+
+const UTC_TIMESTAMP =
+  /^(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(?:Z|UTC|[+-]00:?00)$/i;
+
+/**
+ * The viewer's calendar day for a cell stamped in UTC, or null when it is not
+ * one. `2026-10-06T02:30:00Z` is the evening of Oct 5 in Canada, which is the
+ * day the banking app shows. Exactly midnight UTC is a plain date written as a
+ * timestamp, so it keeps its own day, as do times with any other offset (the
+ * day is already the bank's local one).
+ */
+const utcTimestampDay = (text: string): string | null => {
+  const match = UTC_TIMESTAMP.exec(text);
+  if (!match || !fromDateKey(match[1])) return null;
+  const instant = new Date(`${match[1]}T${match[2]}Z`);
+  if (Number.isNaN(instant.getTime())) return null;
+  return instant.getTime() % 86_400_000 === 0 ? match[1] : todayDateKey(instant);
+};
 
 /**
  * A bank CSV date cell as a `YYYY-MM-DD` calendar date, or null when it does
@@ -162,6 +200,9 @@ export const parseCsvDate = (raw: string | undefined, format: CsvDateFormat): st
       ? toKey(Number(compact[1]), Number(compact[2]), Number(compact[3]))
       : null;
   }
+
+  const utcDay = format === 'YMD' ? utcTimestampDay(text) : null;
+  if (utcDay) return utcDay;
 
   const numeric = NUMERIC.exec(text);
   if (!numeric) return null;
