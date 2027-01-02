@@ -91,3 +91,26 @@ test('rows with an unreadable date are skipped and called out', async ({ page })
     page.getByText(/Skipped 1 row with a date that isn.t YYYY-MM-DD \(line 3\)/),
   ).toBeVisible();
 });
+
+test.describe('in a Canadian timezone', () => {
+  test.use({ timezoneId: 'America/Vancouver' });
+
+  test('a UTC evening timestamp keeps its local day, and the transaction date is preselected', async ({
+    page,
+  }) => {
+    await login(page);
+    await page.goto('/import');
+
+    const stamp = Date.now();
+    await chooseFile(
+      page,
+      `E2E-UTC-${stamp}.csv`,
+      `Posted Date,Transaction Date,Amount,Payee\n2025-06-09,2025-06-07T02:30:00Z,-10.00,E2E UTC ${stamp}\n`,
+    );
+    await expect(page.locator('#dateCol')).toHaveValue('Transaction Date');
+    await expect(page.getByText('This file has more than one date column.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Preview' }).click();
+    await expect(page.locator('.ledger-row').filter({ hasText: 'Jun 6, 2025' })).toBeVisible();
+  });
+});

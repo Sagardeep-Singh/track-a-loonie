@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   detectCsvDateFormat,
+  guessDateColumn,
   guessSplitColumns,
   parseCsvDate,
   parseCsvAmount,
@@ -97,13 +98,50 @@ describe('guessSplitColumns', () => {
   });
 });
 
+describe('guessDateColumn', () => {
+  it('prefers the transaction date over the posting date, whichever comes first', () => {
+    expect(guessDateColumn(['Posted Date', 'Transaction Date', 'Amount'])).toBe('Transaction Date');
+    expect(guessDateColumn(['Transaction Date', 'Posting Date'])).toBe('Transaction Date');
+    expect(guessDateColumn(['Posted Date', 'Date', 'Amount'])).toBe('Date');
+  });
+
+  it('takes the only date column, and nothing when there is none', () => {
+    expect(guessDateColumn(['Amount', 'Posted Date'])).toBe('Posted Date');
+    expect(guessDateColumn(['Last Updated', 'Amount'])).toBe('');
+  });
+});
+
+describe('parseCsvDate with UTC timestamps', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("stores the viewer's day, not the UTC one", () => {
+    vi.stubEnv('TZ', 'America/Vancouver');
+    expect(parseCsvDate('2026-10-06T02:30:00Z', 'YMD')).toBe('2026-10-05');
+    expect(parseCsvDate('2026-10-06 02:30:00.123 UTC', 'YMD')).toBe('2026-10-05');
+    expect(parseCsvDate('2026-10-06T02:30:00+00:00', 'YMD')).toBe('2026-10-05');
+    expect(parseCsvDate('2026-10-05T20:00:00Z', 'YMD')).toBe('2026-10-05');
+  });
+
+  it('keeps plain dates, local times and other offsets on the day as written', () => {
+    vi.stubEnv('TZ', 'America/Vancouver');
+    expect(parseCsvDate('2026-10-05', 'YMD')).toBe('2026-10-05');
+    expect(parseCsvDate('2026-10-05T00:00:00.000Z', 'YMD')).toBe('2026-10-05');
+    expect(parseCsvDate('2026-10-05 02:30', 'YMD')).toBe('2026-10-05');
+    expect(parseCsvDate('2026-10-05T01:30:00-04:00', 'YMD')).toBe('2026-10-05');
+  });
+
+  it('rejects a timestamp on a day that does not exist', () => {
+    expect(parseCsvDate('2026-02-30T02:30:00Z', 'YMD')).toBeNull();
+  });
+});
+
 describe('parseCsvDate', () => {
   it('reads ISO-style dates under YMD, with or without padding or a time', () => {
     expect(parseCsvDate('2026-10-05', 'YMD')).toBe('2026-10-05');
     expect(parseCsvDate('2026/10/5', 'YMD')).toBe('2026-10-05');
     expect(parseCsvDate('2026.10.05', 'YMD')).toBe('2026-10-05');
     expect(parseCsvDate('  2026-10-05 13:45:00 ', 'YMD')).toBe('2026-10-05');
-    expect(parseCsvDate('2026-10-05T23:30:00Z', 'YMD')).toBe('2026-10-05');
+    expect(parseCsvDate('2026-10-05T23:30:00', 'YMD')).toBe('2026-10-05');
     expect(parseCsvDate('20261005', 'YMD')).toBe('2026-10-05');
   });
 

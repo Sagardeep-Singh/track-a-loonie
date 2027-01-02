@@ -134,6 +134,22 @@ so it gets imported unless the commit re-check happens to catch it.
 - [x] `npm run format:fix && npm run lint`, `npm run test`.
 - [ ] `npm run test:e2e` (no database in the dev container; runs in CI).
 
+### Phase 3: dates that differ from the banking app
+
+A per-user timezone stays out: most exports hold plain calendar dates, which a
+timezone would shift to the wrong day.
+
+- [x] `parseCsvDate`: a cell stamped in UTC (`2026-10-06T02:30:00Z`) is stored as
+      the viewer's calendar day, using the browser's timezone. Exactly midnight
+      UTC is treated as a plain date.
+- [x] `guessDateColumn`: preselect the transaction date over the posting date, and
+      say so when a file has more than one date column.
+- [ ] Transactions already imported with a wrong date: repair depends on which
+      cause applies. `20261008120000_normalize_transaction_dates` also moved rows
+      whose CSV carried an afternoon time (stored as 13:45 UTC) to the next day,
+      and a transaction first imported as pending keeps its pending date because
+      the posted row is flagged as a duplicate.
+
 ## Open questions
 
 Decided: auto-detect, with a required pick only when the dates read both

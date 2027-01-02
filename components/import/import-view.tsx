@@ -15,7 +15,9 @@ import { cn } from '@/lib/cn';
 import { choiceClass } from '@/lib/ui/choice';
 import {
   CSV_DATE_FORMATS,
+  dateColumns,
   detectCsvDateFormat,
+  guessDateColumn,
   guessSplitColumns,
   parseCsvAmount,
   parseCsvDate,
@@ -114,7 +116,7 @@ export const ImportView = ({
         setRawRows(result.data);
         const guess = (needle: string): string =>
           cols.find((c) => c.toLowerCase().includes(needle)) ?? '';
-        setDateCol(guess('date'));
+        setDateCol(guessDateColumn(cols));
         const amount = guess('amount');
         const split = guessSplitColumns(cols);
         setAmountCol(amount);
@@ -136,6 +138,7 @@ export const ImportView = ({
   const selectedAccount = accounts.find((a) => a.id === accountId);
   const isCreditAccount = isLiabilityAccountType(selectedAccount?.type);
 
+  const hasSeveralDateColumns = dateColumns(headers).length > 1;
   const dateDetection = useMemo(
     () => (dateCol ? detectCsvDateFormat(rawRows.map((row) => row[dateCol])) : null),
     [rawRows, dateCol],
@@ -329,6 +332,7 @@ export const ImportView = ({
               <Select
                 id="dateCol"
                 value={dateCol}
+                aria-describedby={hasSeveralDateColumns ? 'dateColHint' : undefined}
                 onChange={(e) => {
                   setDateCol(e.target.value);
                   setDateFormatChoice('');
@@ -341,6 +345,11 @@ export const ImportView = ({
                   </option>
                 ))}
               </Select>
+              {hasSeveralDateColumns && (
+                <p id="dateColHint" className="text-ink-muted mt-1 text-xs">
+                  This file has more than one date column. Pick the one your banking app shows.
+                </p>
+              )}
             </div>
             {dateCol && (
               <div>
